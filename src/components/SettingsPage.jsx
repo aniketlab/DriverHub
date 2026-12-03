@@ -13,13 +13,17 @@ import {
   Bug, 
   ArrowLeft, 
   Loader2,
-  X,
   ArrowDownToLine,
   Sun,
   Moon,
   Monitor,
   BrandGithub
 } from 'pulsoicon-react';
+import { Switch as AstryxSwitch } from '@astryxdesign/core/Switch';
+import { Button } from '@astryxdesign/core/Button';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -29,27 +33,21 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-function Switch({ checked, onChange, disabled = false }) {
+function Switch({ checked, onChange, disabled = false, label = 'Toggle setting' }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => {
+    <AstryxSwitch
+      label={label}
+      isLabelHidden
+      size="sm"
+      value={Boolean(checked)}
+      isDisabled={disabled}
+      onChange={(nextChecked) => {
         if (!disabled) {
           haptic.tick();
-          onChange(!checked);
+          onChange(nextChecked);
         }
       }}
-      className={cn(
-        "clean-switch",
-        checked && "is-checked",
-        disabled && "opacity-50 cursor-not-allowed"
-      )}
-    >
-      <span className="clean-switch-thumb" />
-    </button>
+    />
   );
 }
 
@@ -110,6 +108,7 @@ export function SettingsPage({
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [lastCheckedTime, setLastCheckedTime] = useState('Today, 10:40 AM');
   const [showChangelogModal, setShowChangelogModal] = useState(false);
+  const themeClickEventRef = useRef(null);
 
   const navigateToAbout = () => {
     haptic.tick();
@@ -432,7 +431,17 @@ export function SettingsPage({
                       </span>
                     </div>
 
-                    <div className="inline-flex items-center bg-[#f4f4f5] dark:bg-[#0f0f10] p-1 rounded-lg border border-black/[0.06] dark:border-white/[0.06] gap-0.5 shrink-0">
+                    <SegmentedControl
+                      label={t('settings.theme')}
+                      value={settings.theme}
+                      onChange={(nextTheme) => {
+                        haptic.tick();
+                        updateSetting('theme', nextTheme, themeClickEventRef.current);
+                        themeClickEventRef.current = null;
+                      }}
+                      size="sm"
+                      className="shrink-0"
+                    >
                       {[
                         { id: 'light', label: t('settings.themeLight'), icon: Sun },
                         { id: 'dark', label: t('settings.themeDark'), icon: Moon },
@@ -441,26 +450,19 @@ export function SettingsPage({
                         const isCurrent = settings.theme === m.id;
                         const Icon = m.icon;
                         return (
-                          <button
+                          <SegmentedControlItem
                             key={m.id}
+                            value={m.id}
+                            label={m.label}
                             data-theme-btn={m.id}
                             onClick={(e) => {
-                              haptic.tick();
-                              updateSetting('theme', m.id, e);
+                              themeClickEventRef.current = e;
                             }}
-                            className={cn(
-                              "px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
-                              isCurrent
-                                ? "bg-white dark:bg-[#232325] text-neutral-900 dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-                                : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed]"
-                            )}
-                          >
-                            <Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
-                            <span>{m.label}</span>
-                          </button>
+                            icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
+                          />
                         );
                       })}
-                    </div>
+                    </SegmentedControl>
                   </div>
 
                   {/* Row 2: Language */}
@@ -578,12 +580,13 @@ export function SettingsPage({
                           {t('settings.downloadFolderDesc')}
                         </span>
                       </div>
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="md"
                         onClick={handleChangeDownloadFolder}
-                        className="h-8 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0"
-                      >
-                        {t('settings.change')}
-                      </button>
+                        label={t('settings.change')}
+                        className="px-3 rounded-lg text-xs shrink-0"
+                      />
                     </div>
                     <div 
                       className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate"
@@ -703,12 +706,13 @@ export function SettingsPage({
                   </div>
                 </div>
 
-                <button
+                <Button
+                  variant="secondary"
+                  size="lg"
                   onClick={navigateToAbout}
-                  className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors duration-150 cursor-pointer shrink-0"
-                >
-                  {t('settings.aboutUpdates')}
-                </button>
+                  label={t('settings.aboutUpdates')}
+                  className="px-3.5 rounded-lg text-xs shrink-0"
+                />
               </div>
 
             </div>
@@ -719,12 +723,13 @@ export function SettingsPage({
                 {t('settings.savedAuto')}
               </span>
 
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleResetToDefaults}
-                className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer"
-              >
-                {t('settings.resetDefaults')}
-              </button>
+                label={t('settings.resetDefaults')}
+                className="px-3.5 rounded-lg text-xs"
+              />
             </div>
           </div>
         ) : (
@@ -873,13 +878,15 @@ export function SettingsPage({
                 {/* Bottom Action Button */}
                 {updateStatus === 'update_available' ? (
                   <div className="flex flex-col gap-1.5">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      width="100%"
                       onClick={handleDownloadUpdate}
-                      className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <ArrowDownToLine className="w-3.5 h-3.5" />
-                      <span>{t('about.downloadOTA')}</span>
-                    </button>
+                      label={t('about.downloadOTA')}
+                      icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+                      className="rounded-lg text-xs"
+                    />
                     {updateInfo?.htmlUrl && (
                       <button
                         onClick={() => handleOpenUrl(updateInfo.htmlUrl)}
@@ -891,29 +898,35 @@ export function SettingsPage({
                     )}
                   </div>
                 ) : updateStatus === 'downloading' ? (
-                  <button
-                    disabled
-                    className="w-full h-9 bg-[#f4f4f5] dark:bg-[#232325] text-neutral-400 dark:text-[#85858b] font-medium text-xs rounded-lg flex items-center justify-center gap-2 cursor-not-allowed"
-                  >
-                    <span>Downloading</span>
-                  </button>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    width="100%"
+                    isDisabled
+                    label="Downloading"
+                    className="rounded-lg text-xs"
+                  />
                 ) : updateStatus === 'downloaded' ? (
-                  <button
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    width="100%"
                     onClick={handleInstallUpdate}
-                    className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <ArrowDownToLine className="w-3.5 h-3.5" />
-                    <span>{t('about.restartInstall')}</span>
-                  </button>
+                    label={t('about.restartInstall')}
+                    icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+                    className="rounded-lg text-xs"
+                  />
                 ) : (
-                  <button
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    width="100%"
+                    isDisabled={checkingUpdate}
                     onClick={handleCheckForUpdates}
-                    disabled={checkingUpdate}
-                    className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    <RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />
-                    <span>{checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}</span>
-                  </button>
+                    label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
+                    icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
+                    className="rounded-lg text-xs"
+                  />
                 )}
               </div>
 
@@ -1046,59 +1059,61 @@ export function SettingsPage({
       </div>
 
       {/* CHANGELOG MODAL */}
-      {showChangelogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] rounded-xl max-w-lg w-full p-6 shadow-xl flex flex-col gap-4 animate-motion-modal">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-neutral-900 dark:text-[#ededed]">
-                {t('changelog.title')} · v1.0.0
-              </h3>
-              <button
-                onClick={() => setShowChangelogModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#232325] flex items-center justify-center text-neutral-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-2.5 max-h-[60vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
-              {updateInfo?.releaseNotes && updateInfo.latestVersion && (
-                <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg">
-                  <span className="font-medium text-neutral-900 dark:text-[#ededed] block mb-1">
-                    Latest release on GitHub: {updateInfo.latestVersion}
-                  </span>
-                  <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] whitespace-pre-wrap leading-relaxed">
-                    {updateInfo.releaseNotes}
+      <Dialog
+        isOpen={showChangelogModal}
+        onOpenChange={setShowChangelogModal}
+        width={520}
+        purpose="info"
+      >
+        <Layout
+          header={
+            <DialogHeader
+              title={`${t('changelog.title')} · v1.0.0`}
+              onOpenChange={setShowChangelogModal}
+            />
+          }
+          content={
+            <LayoutContent>
+              <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-2.5 max-h-[60vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
+                {updateInfo?.releaseNotes && updateInfo.latestVersion && (
+                  <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg">
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed] block mb-1">
+                      Latest release on GitHub: {updateInfo.latestVersion}
+                    </span>
+                    <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] whitespace-pre-wrap leading-relaxed">
+                      {updateInfo.releaseNotes}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              <div className="p-3 bg-emerald-600/10 border border-emerald-600/20 rounded-lg">
-                <span className="font-medium text-emerald-800 dark:text-emerald-300 block mb-1">
-                  {t('changelog.launchTitle')}
-                </span>
-                <span>{t('changelog.launchDesc')}</span>
+                <div className="p-3 bg-emerald-600/10 border border-emerald-600/20 rounded-lg">
+                  <span className="font-medium text-emerald-800 dark:text-emerald-300 block mb-1">
+                    {t('changelog.launchTitle')}
+                  </span>
+                  <span>{t('changelog.launchDesc')}</span>
+                </div>
+
+                <ul className="list-disc pl-5 space-y-1.5 text-neutral-700 dark:text-[#a1a1a6]">
+                  <li><strong>Driver installer:</strong> Google USB, Android Bootloader, Qualcomm QDLoader 9008, MediaTek VCOM & BROM, and Unisoc SPD packages.</li>
+                  <li><strong>Live Device Monitor:</strong> Real-time USB bus telemetry, MTP/ADB/Fastboot/EDL detection, and Device Manager error recovery.</li>
+                  <li><strong>Platform Tools Hub:</strong> Bundled ADB and Fastboot with quick terminal commands, PATH toggle, and daemon controls.</li>
+                  <li><strong>System Restore Protection:</strong> Windows Restore Point backup option prior to modifying DriverStore.</li>
+                </ul>
               </div>
 
-              <ul className="list-disc pl-5 space-y-1.5 text-neutral-700 dark:text-[#a1a1a6]">
-                <li><strong>Driver installer:</strong> Google USB, Android Bootloader, Qualcomm QDLoader 9008, MediaTek VCOM & BROM, and Unisoc SPD packages.</li>
-                <li><strong>Live Device Monitor:</strong> Real-time USB bus telemetry, MTP/ADB/Fastboot/EDL detection, and Device Manager error recovery.</li>
-                <li><strong>Platform Tools Hub:</strong> Bundled ADB and Fastboot with quick terminal commands, PATH toggle, and daemon controls.</li>
-                <li><strong>System Restore Protection:</strong> Windows Restore Point backup option prior to modifying DriverStore.</li>
-              </ul>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <button
-                onClick={() => setShowChangelogModal(false)}
-                className="h-9 px-4 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018] font-medium text-xs rounded-lg cursor-pointer transition-colors"
-              >
-                {t('changelog.close')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="flex justify-end pt-4">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => setShowChangelogModal(false)}
+                  label={t('changelog.close')}
+                  className="px-4 rounded-lg text-xs"
+                />
+              </div>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
 
     </div>
   );

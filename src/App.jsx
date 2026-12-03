@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import { 
   Download, 
@@ -20,8 +20,17 @@ import {
   CheckCircle2,
   Cpu,
   ExternalLink,
-  Radio
+  Radio,
+  Search
 } from 'pulsoicon-react';
+import { Theme } from '@astryxdesign/core/theme';
+import { neutralTheme } from '@astryxdesign/theme-neutral/built';
+import { LayerProvider } from '@astryxdesign/core/Layer';
+import { useToast } from '@astryxdesign/core/Toast';
+import { Button } from '@astryxdesign/core/Button';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { CommandPalette } from '@astryxdesign/core/CommandPalette';
+import { createStaticSource } from '@astryxdesign/core/Typeahead';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
@@ -35,22 +44,20 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-function App() {
+function App({ theme, setTheme }) {
   const { t } = useLanguage();
+  const showToast = useToast();
+  const showToastRef = useRef(showToast);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
   const [activeTab, setActiveTab] = useState('Dashboard');
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [installingTarget, setInstallingTarget] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isElevating, setIsElevating] = useState(false);
-
-  // Theme Management (Light / Dark / System)
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem('driverhub_theme') || 'light';
-    } catch {
-      return 'light';
-    }
-  });
 
   const darkOriginRef = useRef(null);
   const viewsContainerRef = useRef(null);
@@ -94,11 +101,30 @@ function App() {
       const text = logs.map(l => `[${l.time || ''}] [${l.type}] ${l.text}`).join('\n');
       navigator.clipboard.writeText(text);
       setCopiedLogs(true);
+      showToast({
+        uniqueID: 'logs-copied',
+        collisionBehavior: 'overwrite',
+        body: 'Terminal logs copied to clipboard',
+        isAutoHide: true,
+        autoHideDuration: 2500
+      });
       setTimeout(() => setCopiedLogs(false), 2000);
     } catch (e) {
       console.warn('Copy logs failed:', e);
     }
   };
+
+  // Global Cmd/Ctrl+K shortcut to open Command Palette
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Universal Tab Scroll Memory Reset:
   // When switching away and returning to any section, start cleanly from the top
@@ -135,8 +161,12 @@ function App() {
     const commitThemeChange = () => {
       if (isDarkAfter) {
         document.documentElement.classList.add('dark');
+        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.style.colorScheme = 'dark';
       } else {
         document.documentElement.classList.remove('dark');
+        document.documentElement.dataset.theme = 'light';
+        document.documentElement.style.colorScheme = 'light';
       }
 
       setTheme(targetTheme);
@@ -501,14 +531,38 @@ function App() {
         const isNowConnected = status.connected;
 
         if (!wasConnected && isNowConnected) {
-          const deviceLabel = status.model ? `${status.brand || ''} ${status.model}` : (status.brand || 'Android Device');
+          const deviceLabel = status.model ? `${status.brand || ''} ${status.model}`.trim() : (status.brand || 'Android Device');
           if (status.driverError) {
             addLog('warning', `USB Plugged: ${deviceLabel} detected (${status.mode || 'Device'}). Driver missing in Windows Device Manager.`);
+            showToastRef.current({
+              uniqueID: 'device-connection',
+              collisionBehavior: 'overwrite',
+              type: 'error',
+              body: `${deviceLabel}: driver missing (Code ${status.missingDriverInfo?.errorCode || '28'})`,
+              isAutoHide: true,
+              autoHideDuration: 6000
+            });
           } else {
             addLog('success', `USB Plugged: ${deviceLabel} connected (${status.mode || 'USB'}).`);
+            showToastRef.current({
+              uniqueID: 'device-connection',
+              collisionBehavior: 'overwrite',
+              type: 'info',
+              body: `${deviceLabel} connected (${status.mode || 'USB'})`,
+              isAutoHide: true,
+              autoHideDuration: 4000
+            });
           }
         } else if (wasConnected && !isNowConnected) {
           addLog('info', 'USB Unplugged: Device disconnected.');
+          showToastRef.current({
+            uniqueID: 'device-connection',
+            collisionBehavior: 'overwrite',
+            type: 'info',
+            body: 'USB device disconnected',
+            isAutoHide: true,
+            autoHideDuration: 3000
+          });
         } else if (wasConnected && isNowConnected) {
           if (!prevDeviceRef.current.adb && status.adb) {
             addLog('success', 'ADB Debugging mode activated.');
@@ -656,10 +710,25 @@ function App() {
       }
       // Hold 100% completion state for a smooth visual transition
       await new Promise(r => setTimeout(r, 600));
+      showToast({
+        uniqueID: 'driver-install',
+        collisionBehavior: 'overwrite',
+        body: 'Selected drivers installed successfully',
+        isAutoHide: true,
+        autoHideDuration: 4000
+      });
       handleScan();
     } catch (err) {
       console.error('Installation error:', err);
       addLog('error', `Installation interrupted: ${err.message || 'Unknown error'}`);
+      showToast({
+        uniqueID: 'driver-install',
+        collisionBehavior: 'overwrite',
+        type: 'error',
+        body: `Install failed: ${err.message || 'Unknown error'}`,
+        isAutoHide: true,
+        autoHideDuration: 5500
+      });
     } finally {
       setIsInstalling(false);
     }
@@ -679,6 +748,13 @@ function App() {
         const res = results[installTarget] || (driverKey && results[driverKey]) || Object.values(results).find(r => r && r.success);
         if (res && res.success) {
           addLog('success', `Driver fixed and registered in DriverStore: ${res.name || installTarget}`);
+          showToast({
+            uniqueID: 'driver-install',
+            collisionBehavior: 'overwrite',
+            body: `${res.name || installTarget} fixed and registered`,
+            isAutoHide: true,
+            autoHideDuration: 4500
+          });
           if (driverKey) {
             setDriverStates(prev => ({
               ...prev,
@@ -697,6 +773,14 @@ function App() {
     } catch (err) {
       console.error('Quick fix failed:', err);
       addLog('error', `Quick-fix error: ${err.message || 'Unknown error'}`);
+      showToast({
+        uniqueID: 'driver-install',
+        collisionBehavior: 'overwrite',
+        type: 'error',
+        body: `Quick-fix failed: ${err.message || 'Unknown error'}`,
+        isAutoHide: true,
+        autoHideDuration: 5500
+      });
     } finally {
       setIsInstalling(false);
       setIsQuickFixing(false);
@@ -732,6 +816,13 @@ function App() {
         });
 
         addLog('success', `Installation completed successfully for: ${targets.join(', ')}.`);
+        showToast({
+          uniqueID: 'driver-install',
+          collisionBehavior: 'overwrite',
+          body: `Installed ${targets.map(t => t.toUpperCase()).join(', ')}`,
+          isAutoHide: true,
+          autoHideDuration: 4000
+        });
       } else {
         addLog('warning', `Driver install simulated for: ${targets.join(', ')} (Mock mode).`);
       }
@@ -739,6 +830,14 @@ function App() {
     } catch (err) {
       console.error('Driver installation error:', err);
       addLog('error', `Installation interrupted: ${err.message || 'Unknown error'}`);
+      showToast({
+        uniqueID: 'driver-install',
+        collisionBehavior: 'overwrite',
+        type: 'error',
+        body: err.message || 'Driver installation failed',
+        isAutoHide: true,
+        autoHideDuration: 5500
+      });
     } finally {
       setIsInstalling(false);
       setInstallingTarget(null);
@@ -821,6 +920,93 @@ function App() {
 
   const isAnyDeviceConnected = deviceStatus.connected;
 
+  const commandItems = useMemo(() => {
+    const items = [
+      { id: 'nav:Dashboard', label: 'Go to Dashboard', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['home', 'overview', 'main'] } },
+      { id: 'nav:Drivers', label: 'Go to Drivers', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['packages', 'adb', 'mtk', 'qualcomm', 'unisoc', 'restore'] } },
+      { id: 'nav:Platform Tools', label: 'Go to Platform Tools', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['adb', 'fastboot', 'terminal', 'shell', 'path'] } },
+      { id: 'nav:Device Monitor', label: 'Go to Device Monitor', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['usb', 'diagnostics', 'live', 'phone', 'reboot'] } },
+      { id: 'nav:Settings', label: 'Go to Settings', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['theme', 'language', 'preferences', 'about'] } },
+      { id: 'action:scan', label: 'Scan PC for installed drivers', auxiliaryData: { group: 'Drivers', hint: 'Action', aliases: ['scan', 'refresh', 'detect', 'check'] } },
+      { id: 'action:install-selected', label: `Install selected drivers (${selectedCount})`, auxiliaryData: { group: 'Drivers', hint: 'Install', aliases: ['install', 'setup', 'fix'] } },
+      { id: 'action:copy-logs', label: 'Copy terminal console logs', auxiliaryData: { group: 'Utilities', hint: 'Clipboard', aliases: ['copy', 'logs', 'console'] } },
+      { id: 'action:device-manager', label: 'Open Windows Device Manager', auxiliaryData: { group: 'Utilities', hint: 'devmgmt.msc', aliases: ['devmgmt', 'windows', 'ports'] } }
+    ];
+
+    if (deviceStatus.driverError && deviceStatus.missingDriverInfo) {
+      items.push({
+        id: 'action:quick-fix',
+        label: `Fix missing driver (${deviceStatus.missingDriverInfo.driverKey || 'Device'})`,
+        auxiliaryData: { group: 'Quick Fix', hint: `Code ${deviceStatus.missingDriverInfo.errorCode || '28'}`, aliases: ['fix', 'code 28', 'repair'] }
+      });
+    }
+
+    if (deviceStatus.adb) {
+      items.push(
+        { id: 'device:reboot-bootloader', label: 'Reboot device to Bootloader', auxiliaryData: { group: 'Connected Device', hint: 'Fastboot', aliases: ['fastboot', 'bootloader', 'restart'] } },
+        { id: 'device:reboot-recovery', label: 'Reboot device to Recovery', auxiliaryData: { group: 'Connected Device', hint: 'Recovery', aliases: ['recovery', 'restart'] } },
+        { id: 'device:open-storage', label: 'Open phone internal storage', auxiliaryData: { group: 'Connected Device', hint: 'Explorer', aliases: ['files', 'mtp', 'explorer', 'sdcard'] } }
+      );
+    }
+
+    items.push(
+      { id: 'theme:light', label: 'Switch theme to Light', auxiliaryData: { group: 'Appearance', hint: 'Light', aliases: ['light', 'bright', 'day'] } },
+      { id: 'theme:dark', label: 'Switch theme to Dark', auxiliaryData: { group: 'Appearance', hint: 'Dark', aliases: ['dark', 'night'] } },
+      { id: 'theme:system', label: 'Use System theme preference', auxiliaryData: { group: 'Appearance', hint: 'Auto', aliases: ['system', 'windows', 'auto'] } }
+    );
+
+    return items;
+  }, [selectedCount, deviceStatus.adb, deviceStatus.driverError, deviceStatus.missingDriverInfo]);
+
+  const commandSource = useMemo(
+    () => createStaticSource(commandItems, { keywords: (item) => item.auxiliaryData?.aliases ?? [] }),
+    [commandItems]
+  );
+
+  const handleCommandSelect = (commandId) => {
+    if (!commandId) return;
+    haptic.tick();
+    if (commandId.startsWith('nav:')) {
+      setActiveTab(commandId.slice(4));
+      return;
+    }
+    if (commandId === 'action:scan') {
+      if (!isScanning && !isInstalling) handleScan();
+      return;
+    }
+    if (commandId === 'action:install-selected') {
+      if (!isInstalling && !isScanning && selectedCount > 0) handleInstall();
+      return;
+    }
+    if (commandId === 'action:copy-logs') {
+      copyLogsToClipboard();
+      return;
+    }
+    if (commandId === 'action:device-manager') {
+      window.electronAPI?.openDeviceManager?.();
+      return;
+    }
+    if (commandId === 'action:quick-fix') {
+      handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey);
+      return;
+    }
+    if (commandId === 'device:reboot-bootloader') {
+      handleRebootDevice('bootloader');
+      return;
+    }
+    if (commandId === 'device:reboot-recovery') {
+      handleRebootDevice('recovery');
+      return;
+    }
+    if (commandId === 'device:open-storage') {
+      handleOpenPhoneStorage();
+      return;
+    }
+    if (commandId.startsWith('theme:')) {
+      applyTheme(commandId.slice(6), null, false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-screen w-full bg-[#fafafa] dark:bg-[#141415] text-neutral-900 dark:text-[#ededed] overflow-hidden font-sans relative transition-colors duration-200 select-none">
       {/* Subtle Emerald Brand Atmosphere (Crisp gradient tint, no heavy blurry blobs) */}
@@ -848,8 +1034,27 @@ function App() {
             </span>
           </div>
         </div>
-        {/* Windows Titlebar Controls Placement Area */}
-        <div className="w-28 h-full" />
+        {/* Quick Command Palette Trigger + Windows Titlebar Controls Placement Area */}
+        <div className="flex items-center gap-2 shrink-0 h-full">
+          <div className="no-drag-region flex items-center" data-icon-trigger>
+            <Tooltip content="Quick command palette (Ctrl+K)" placement="below">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tick();
+                  setIsCommandPaletteOpen(true);
+                }}
+                className="h-6 px-2 rounded-md bg-neutral-100 hover:bg-neutral-200/75 dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.1] flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer active:scale-[0.98]"
+                aria-label="Open command palette (Ctrl+K)"
+              >
+                <Search className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
+                <span>Commands</span>
+                <kbd className="text-[10px] font-mono px-1 rounded bg-white/80 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.08] text-neutral-500 dark:text-[#85858b]">Ctrl+K</kbd>
+              </button>
+            </Tooltip>
+          </div>
+          <div className="w-32 h-full" />
+        </div>
       </header>
 
       {/* 2. BODY CONTAINER BELOW TITLE BAR */}
@@ -985,9 +1190,9 @@ function App() {
               <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-4">
           
           {/* Header Row */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
+              <h2 className="text-[21px] font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight whitespace-nowrap">
                 {t('dashboard.title')}
               </h2>
               <p className="text-neutral-500 dark:text-[#a1a1a6] text-xs mt-1 font-normal">
@@ -995,39 +1200,41 @@ function App() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button 
+            <div className="flex items-center gap-2 shrink-0" data-icon-trigger>
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={isScanning || isInstalling}
                 onClick={handleScan}
-                disabled={isScanning || isInstalling}
-                className="h-9 px-3.5 bg-white dark:bg-[#19191b] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors duration-150 text-xs whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
-                title="Scan PC for installed drivers"
-              >
-                {isScanning ? (
+                tooltip="Scan PC for installed drivers"
+                label={isScanning ? t('dashboard.scanning') : t('drivers.scanAll')}
+                icon={isScanning ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <RefreshCw className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                 )}
-                <span>{isScanning ? t('dashboard.scanning') : t('drivers.scanAll')}</span>
-              </button>
+                className="px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed]"
+              />
 
-              <button 
+              <Button
+                variant="primary"
+                size="lg"
+                isDisabled={isInstalling || isScanning || selectedCount === 0}
                 onClick={handleInstall}
-                disabled={isInstalling || isScanning || selectedCount === 0}
-                className="h-9 px-4 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg transition-colors duration-150 text-xs whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2"
-                title={selectedCount === 0 ? "Select at least one driver to install" : "Install selected drivers"}
-              >
-                {isInstalling ? (
+                tooltip={selectedCount === 0 ? 'Select at least one driver to install' : 'Install selected drivers'}
+                label={isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}
+                icon={isInstalling ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Download className="w-3.5 h-3.5 stroke-[1.75]" />
                 )}
-                <span>{isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}</span>
-                {selectedCount > 0 && !isInstalling && (
+                endContent={selectedCount > 0 && !isInstalling ? (
                   <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono font-medium tabular-nums leading-none">
                     {selectedCount}
                   </span>
-                )}
-              </button>
+                ) : null}
+                className="px-3.5 rounded-lg text-xs"
+              />
             </div>
           </div>
 
@@ -1074,31 +1281,30 @@ function App() {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5 shrink-0 sm:self-center">
-                      <button
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        isDisabled={isInstalling || isQuickFixing}
                         onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
-                        disabled={isInstalling || isQuickFixing}
-                        className="h-9 px-3.5 bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-medium rounded-lg transition-colors duration-150 text-xs whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-                      >
-                        {isQuickFixing ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                            <span>Fixing driver</span>
-                          </>
+                        tooltip="Automatically install missing Windows driver"
+                        label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
+                        icon={isQuickFixing ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
-                          <>
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Fix and install driver</span>
-                          </>
+                          <Zap className="w-3.5 h-3.5" />
                         )}
-                      </button>
-                      <button
-                        onClick={() => window.electronAPI?.openDeviceManager?.()}
-                        className="text-[11px] text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] underline flex items-center gap-1 transition-colors cursor-pointer"
-                        title="Open Windows Device Manager (devmgmt.msc)"
-                      >
-                        <span>Open Device Manager</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
+                        style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                      <Tooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
+                        <button
+                          onClick={() => window.electronAPI?.openDeviceManager?.()}
+                          className="text-[11px] text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] underline flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <span>Open Device Manager</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
 
@@ -1152,13 +1358,15 @@ function App() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="md"
                       onClick={() => setActiveTab('Device Monitor')}
-                      className="h-8 px-3 bg-[#f4f4f5] dark:bg-[#232325] hover:bg-neutral-200/70 dark:hover:bg-[#2c2c30] text-neutral-800 dark:text-[#ededed] border border-black/[0.08] dark:border-white/[0.08] rounded-lg text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Diagnostics</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                    </button>
+                      tooltip="Inspect live USB telemetry and ADB controls"
+                      label="Diagnostics"
+                      endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3 rounded-lg text-xs"
+                    />
                   </div>
                 </div>
               )}
@@ -1356,24 +1564,25 @@ function App() {
             <div className="flex items-center justify-between mb-2 shrink-0">
               <h4 className="font-medium text-neutral-800 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={copyLogsToClipboard}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-sans font-medium bg-[#f4f4f5] hover:bg-neutral-200/80 dark:bg-[#232325] dark:hover:bg-[#2c2c30] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer border border-black/[0.06] dark:border-white/[0.06] active:scale-[0.98]"
-                  title="Copy terminal logs to clipboard"
-                >
-                  {copiedLogs ? (
-                    <>
-                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      <span className="text-emerald-700 dark:text-emerald-400 font-medium">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                      <span>Copy logs</span>
-                    </>
-                  )}
-                </button>
+                <Tooltip content="Copy terminal logs to clipboard" placement="above">
+                  <button
+                    type="button"
+                    onClick={copyLogsToClipboard}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-sans font-medium bg-[#f4f4f5] hover:bg-neutral-200/80 dark:bg-[#232325] dark:hover:bg-[#2c2c30] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer border border-black/[0.06] dark:border-white/[0.06] active:scale-[0.98]"
+                  >
+                    {copiedLogs ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
+                        <span>Copy logs</span>
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
                 <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-sans">Console</span>
               </div>
             </div>
@@ -1487,6 +1696,27 @@ function App() {
     </div>
   </div>
 </div>
+
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onOpenChange={setIsCommandPaletteOpen}
+        searchSource={commandSource}
+        onValueChange={handleCommandSelect}
+        label="Driver Hub commands"
+        width={540}
+        maxHeight={420}
+        emptySearchText="No matching commands"
+        renderItem={(item) => (
+          <div className="flex items-center justify-between gap-3 w-full">
+            <span className="truncate">{item.label}</span>
+            {item.auxiliaryData?.hint && (
+              <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] shrink-0">
+                {item.auxiliaryData.hint}
+              </span>
+            )}
+          </div>
+        )}
+      />
 </div>
   );
 }
@@ -1581,13 +1811,15 @@ function DriverCard({
 
         <div className="flex items-center gap-3 shrink-0 ml-2">
           {onExplore && (
-            <button 
-              onClick={onExplore}
-              title="Open folder in File Explorer"
-              className="text-xs font-normal text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] transition-colors flex items-center gap-1 cursor-pointer">
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>Explore</span>
-            </button>
+            <Tooltip content="Open folder in File Explorer" placement="above">
+              <button 
+                type="button"
+                onClick={onExplore}
+                className="text-xs font-normal text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] transition-colors flex items-center gap-1 cursor-pointer">
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Explore</span>
+              </button>
+            </Tooltip>
           )}
           <div className={cn("px-2 py-0.5 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors duration-150 whitespace-nowrap", statusColor)}>
             {isScanning && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -1871,8 +2103,6 @@ function DeviceMonitorVisual({ connected, hasError }) {
   );
 }
 
-import React from 'react';
-
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -1907,9 +2137,21 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function SafeApp() {
+  const [rootTheme, setRootTheme] = useState(() => {
+    try {
+      return localStorage.getItem('driverhub_theme') || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
   return (
     <ErrorBoundary>
-      <App />
+      <Theme theme={neutralTheme} mode={rootTheme}>
+        <LayerProvider toast={{ position: 'topEnd', maxVisible: 3 }} inset={{ blockStart: 44 }}>
+          <App theme={rootTheme} setTheme={setRootTheme} />
+        </LayerProvider>
+      </Theme>
     </ErrorBoundary>
   );
 }

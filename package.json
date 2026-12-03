@@ -65,6 +65,9 @@
     }
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
+    "@stylexjs/stylex": "^0.19.2",
     "clsx": "^2.1.1",
     "lucide-react": "^1.54.0",
     "pulsoicon-react": "^6.2.1",
@@ -73,6 +76,7 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.17",
     "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",

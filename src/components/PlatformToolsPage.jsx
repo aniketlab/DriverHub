@@ -11,6 +11,8 @@ import {
   AlertCircle,
   Smartphone
 } from 'pulsoicon-react';
+import { Button } from '@astryxdesign/core/Button';
+import { Switch } from '@astryxdesign/core/Switch';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -295,15 +297,16 @@ export function PlatformToolsPage({
             </p>
           </div>
 
-          <button
+          <Button
+            variant="secondary"
+            size="lg"
+            isDisabled={checkingUpdates || isInstallingAdb}
             onClick={handleCheckUpdates}
-            disabled={checkingUpdates || isInstallingAdb}
-            className="h-9 px-3.5 bg-white dark:bg-[#19191b] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-60"
-            title="Check Google repository for Platform-Tools updates"
-          >
-            <RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />
-            <span>{checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}</span>
-          </button>
+            tooltip="Check Google repository for Platform-Tools updates"
+            label={checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}
+            icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />}
+            className="px-3.5 rounded-lg text-xs shrink-0"
+          />
         </div>
 
         {/* ROW 1: 2 MAIN CARDS (Platform-Tools Info + ADB Server) */}
@@ -356,61 +359,70 @@ export function PlatformToolsPage({
 
             {/* 2 Switch Toggles */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-              <label 
-                onClick={handleTogglePath}
-                className="flex items-center gap-2.5 cursor-pointer group"
-              >
-                <span className={cn("clean-switch", status.inPath && "is-checked")}>
-                  <span className="clean-switch-thumb" />
-                </span>
-                <span className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors">
+              <div className="flex items-center gap-2.5 group">
+                <Switch
+                  label={t('tools.systemPath')}
+                  isLabelHidden
+                  size="sm"
+                  value={status.inPath}
+                  onChange={() => handleTogglePath()}
+                />
+                <span
+                  onClick={handleTogglePath}
+                  className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none cursor-pointer group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors"
+                >
                   {t('tools.systemPath')}
                 </span>
-              </label>
+              </div>
 
-              <label 
-                onClick={handleToggleAutoUpdate}
-                className="flex items-center gap-2.5 cursor-pointer group"
-              >
-                <span className={cn("clean-switch", status.autoUpdate && "is-checked")}>
-                  <span className="clean-switch-thumb" />
-                </span>
-                <span className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors">
+              <div className="flex items-center gap-2.5 group">
+                <Switch
+                  label={t('tools.autoUpdate')}
+                  isLabelHidden
+                  size="sm"
+                  value={status.autoUpdate}
+                  onChange={() => handleToggleAutoUpdate()}
+                />
+                <span
+                  onClick={handleToggleAutoUpdate}
+                  className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none cursor-pointer group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors"
+                >
                   {t('tools.autoUpdate')}
                 </span>
-              </label>
+              </div>
             </div>
 
             {/* Bottom 3 Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleOpenFolder}
-                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Open platform-tools folder in Windows File Explorer"
-              >
-                <FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
-                <span>Open folder</span>
-              </button>
+                tooltip="Open platform-tools folder in Windows File Explorer"
+                label="Open folder"
+                icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
+                className="px-3.5 rounded-lg text-xs"
+              />
 
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleChangeLocation}
-                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Select a custom platform-tools directory"
-              >
-                <span>{t('tools.change')}</span>
-              </button>
+                tooltip="Select a custom platform-tools directory"
+                label={t('tools.change')}
+                className="px-3.5 rounded-lg text-xs"
+              />
 
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={isInstallingAdb}
                 onClick={handleReinstall}
-                disabled={isInstallingAdb}
-                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-                title="Re-extract and verify official platform-tools binaries"
-              >
-                {isInstallingAdb ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-                ) : null}
-                <span>{isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}</span>
-              </button>
+                tooltip="Re-extract and verify official platform-tools binaries"
+                label={isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}
+                icon={isInstallingAdb ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" /> : null}
+                className="px-3.5 rounded-lg text-xs"
+              />
             </div>
 
           </div>
@@ -476,34 +488,31 @@ export function PlatformToolsPage({
 
             {/* Bottom 2 Buttons */}
             <div className="flex items-center gap-2 mt-4">
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={serverBusy}
                 onClick={() => handleServerAction('restart')}
-                disabled={serverBusy}
-                className="flex-1 h-9 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
-                title="Restart ADB daemon"
-              >
-                <RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />
-                <span>{t('tools.restartServer')}</span>
-              </button>
+                tooltip="Restart ADB daemon"
+                label={t('tools.restartServer')}
+                icon={<RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />}
+                className="flex-1 rounded-lg text-xs"
+              />
 
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={serverBusy}
                 onClick={() => handleServerAction(status.serverRunning ? 'stop' : 'start')}
-                disabled={serverBusy}
-                className="flex-1 h-9 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
-                title={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"}
-              >
-                {status.serverRunning ? (
-                  <>
-                    <Square className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                    <span>{t('tools.killServer')}</span>
-                  </>
+                tooltip={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"}
+                label={status.serverRunning ? t('tools.killServer') : t('tools.startServer')}
+                icon={status.serverRunning ? (
+                  <Square className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
                 ) : (
-                  <>
-                    <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                    <span>{t('tools.startServer')}</span>
-                  </>
+                  <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                 )}
-              </button>
+                className="flex-1 rounded-lg text-xs"
+              />
             </div>
 
           </div>
@@ -613,16 +622,15 @@ export function PlatformToolsPage({
               />
             </div>
 
-            <button
+            <Button
+              variant="primary"
+              size="lg"
+              isDisabled={terminalRunning || !command.trim()}
               onClick={() => handleRunCommand()}
-              disabled={terminalRunning || !command.trim()}
-              className="h-9 px-5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50"
-            >
-              {terminalRunning ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : null}
-              <span>{terminalRunning ? 'Running' : t('tools.terminalRun')}</span>
-            </button>
+              label={terminalRunning ? 'Running' : t('tools.terminalRun')}
+              icon={terminalRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+              className="px-5 rounded-lg text-xs shrink-0"
+            />
           </div>
 
           {/* Terminal Output Screen */}

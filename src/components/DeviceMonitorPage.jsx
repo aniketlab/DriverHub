@@ -8,9 +8,11 @@ import {
   ShieldCheck, 
   Smartphone,
   Laptop,
-  FolderOpen,
-  X
+  FolderOpen
 } from 'pulsoicon-react';
+import { Button } from '@astryxdesign/core/Button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -113,14 +115,16 @@ export function DeviceMonitorPage({
             )}
 
             {/* Refresh Button */}
-            <button
+            <Button
+              variant="secondary"
+              size="lg"
+              isDisabled={isRefreshing}
               onClick={onRefresh}
-              disabled={isRefreshing}
-              className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />
-              <span>{t('monitor.refresh')}</span>
-            </button>
+              tooltip="Refresh live hardware and driver status"
+              label={t('monitor.refresh')}
+              icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
+              className="px-3.5 rounded-lg text-xs"
+            />
           </div>
         </div>
 
@@ -680,128 +684,141 @@ export function DeviceMonitorPage({
                 {/* Bottom Section: Context-Aware Dynamic Action Buttons */}
                 {isMtp ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="lg"
                       onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Open phone storage folder in Windows File Explorer"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5" />
-                      <span>Browse phone in Explorer</span>
-                    </button>
+                      tooltip="Open phone storage folder in Windows File Explorer"
+                      label="Browse phone in Explorer"
+                      icon={<FolderOpen className="w-3.5 h-3.5" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={() => setShowUsbGuide(true)}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Learn how to turn on USB debugging"
-                    >
-                      <Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>Enable USB debugging</span>
-                    </button>
+                      tooltip="Learn how to turn on USB debugging"
+                      label="Enable USB debugging"
+                      icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      isDisabled={isRefreshing}
                       onClick={onRefresh}
-                      disabled={isRefreshing}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-600 dark:text-[#a1a1a6] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-                      title="Refresh hardware status"
-                    >
-                      <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
-                      <span>Refresh</span>
-                    </button>
+                      tooltip="Refresh hardware status"
+                      label="Refresh"
+                      icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
                   </div>
                 ) : isAdb ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="lg"
                       onClick={onRebootBootloader}
-                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: adb reboot bootloader"
-                    >
-                      <ArrowDownToLine className="w-3.5 h-3.5" />
-                      <span>{t('monitor.rebootBootloader')}</span>
-                    </button>
+                      tooltip="Execute: adb reboot bootloader"
+                      label={t('monitor.rebootBootloader')}
+                      icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={onRebootRecovery}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: adb reboot recovery"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>{t('monitor.rebootRecovery')}</span>
-                    </button>
+                      tooltip="Execute: adb reboot recovery"
+                      label={t('monitor.rebootRecovery')}
+                      icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={onOpenShell}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Open interactive cmd.exe adb shell terminal"
-                    >
-                      <Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>{t('monitor.openShell')}</span>
-                    </button>
+                      tooltip="Open interactive cmd.exe adb shell terminal"
+                      label={t('monitor.openShell')}
+                      icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={onRebootSystem}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: adb reboot"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>{t('monitor.rebootSystem')}</span>
-                    </button>
+                      tooltip="Execute: adb reboot"
+                      label={t('monitor.rebootSystem')}
+                      icon={<RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
                   </div>
                 ) : isFastboot ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="lg"
                       onClick={onRebootSystem}
-                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: fastboot reboot"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{t('monitor.rebootSystem')}</span>
-                    </button>
+                      tooltip="Execute: fastboot reboot"
+                      label={t('monitor.rebootSystem')}
+                      icon={<RefreshCw className="w-3.5 h-3.5" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={onRebootBootloader}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: fastboot reboot-bootloader"
-                    >
-                      <ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>{t('monitor.rebootBootloader')}</span>
-                    </button>
+                      tooltip="Execute: fastboot reboot-bootloader"
+                      label={t('monitor.rebootBootloader')}
+                      icon={<ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       onClick={onRebootRecovery}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                      title="Execute: fastboot reboot recovery"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                      <span>{t('monitor.rebootRecovery')}</span>
-                    </button>
+                      tooltip="Execute: fastboot reboot recovery"
+                      label={t('monitor.rebootRecovery')}
+                      icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      isDisabled={isRefreshing}
                       onClick={onRefresh}
-                      disabled={isRefreshing}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-600 dark:text-[#a1a1a6] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-                      title="Refresh hardware status"
-                    >
-                      <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
-                      <span>{t('monitor.refresh')}</span>
-                    </button>
+                      tooltip="Refresh hardware status"
+                      label={t('monitor.refresh')}
+                      icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="lg"
                       onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5" />
-                      <span>{t('monitor.openStorage')}</span>
-                    </button>
-                    <button
+                      label={t('monitor.openStorage')}
+                      icon={<FolderOpen className="w-3.5 h-3.5" />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      isDisabled={isRefreshing}
                       onClick={onRefresh}
-                      disabled={isRefreshing}
-                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-60"
-                    >
-                      <RefreshCw className={cn("w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />
-                      <span>{t('monitor.refresh')}</span>
-                    </button>
+                      label={t('monitor.refresh')}
+                      icon={<RefreshCw className={cn("w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
+                      className="px-3.5 rounded-lg text-xs"
+                    />
                   </div>
                 )}
 
@@ -921,72 +938,78 @@ export function DeviceMonitorPage({
       </div>
 
       {/* HOW TO ENABLE USB DEBUGGING MODAL DIALOG */}
-      {showUsbGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] rounded-xl max-w-md w-full p-6 shadow-xl relative animate-motion-modal">
-            <button 
-              onClick={() => setShowUsbGuide(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#232325] cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
+      <Dialog
+        isOpen={showUsbGuide}
+        onOpenChange={setShowUsbGuide}
+        width={440}
+        purpose="info"
+      >
+        <Layout
+          header={
+            <DialogHeader
+              title="Enable USB debugging"
+              subtitle="Unlocks Fastboot, Recovery, and shell access"
+              startContent={
+                <div className="w-8 h-8 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <Terminal className="w-4 h-4" />
+                </div>
+              }
+              onOpenChange={setShowUsbGuide}
+            />
+          }
+          content={
+            <LayoutContent>
+              <div className="flex flex-col gap-2 text-xs text-neutral-600 dark:text-[#a1a1a6]">
+                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">1</span>
+                  <div>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Settings</span>
+                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Go to Settings &gt; About phone</p>
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <Terminal className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-neutral-900 dark:text-[#ededed] leading-tight">Enable USB debugging</h3>
-                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5">Unlocks Fastboot, Recovery, and shell access</p>
-              </div>
-            </div>
+                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">2</span>
+                  <div>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Tap Build Number 7 times</span>
+                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Tap Build Number until Developer Options unlocks</p>
+                  </div>
+                </div>
 
-            <div className="flex flex-col gap-2 my-4 text-xs text-neutral-600 dark:text-[#a1a1a6]">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">1</span>
-                <div>
-                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Settings</span>
-                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Go to Settings &gt; About phone</p>
+                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">3</span>
+                  <div>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Developer Options</span>
+                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Navigate to System &gt; Developer options</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">4</span>
+                  <div>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Enable USB debugging</span>
+                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Toggle USB debugging ON and tap Allow on your phone</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">2</span>
-                <div>
-                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Tap Build Number 7 times</span>
-                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Tap Build Number until Developer Options unlocks</p>
-                </div>
+              <div className="mt-4">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  width="100%"
+                  onClick={() => {
+                    setShowUsbGuide(false);
+                    onRefresh?.();
+                  }}
+                  label="Done"
+                  className="rounded-lg text-xs"
+                />
               </div>
-
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">3</span>
-                <div>
-                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Developer Options</span>
-                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Navigate to System &gt; Developer options</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">4</span>
-                <div>
-                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Enable USB debugging</span>
-                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Toggle USB debugging ON and tap Allow on your phone</p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                setShowUsbGuide(false);
-                onRefresh?.();
-              }}
-              className="w-full h-9 mt-1 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+            </LayoutContent>
+          }
+        />
+      </Dialog>
     </div>
   );
 }

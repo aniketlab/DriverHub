@@ -1,6 +1,91 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Astryx Design System Emerald + Graphite Brand Overrides */
+@layer astryx-theme {
+  :root {
+    --font-family-body: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    --font-family-heading: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+
+    --color-accent: light-dark(#16a34a, #10b981);
+    --color-accent-muted: light-dark(rgba(22, 163, 74, 0.14), rgba(16, 185, 129, 0.18));
+    --color-on-accent: light-dark(#ffffff, #0f0f10);
+    --color-text-accent: light-dark(#15803d, #34d399);
+    --color-icon-accent: light-dark(#16a34a, #10b981);
+    --focus-outline-color: light-dark(#16a34a, #34d399);
+
+    --color-background-body: light-dark(#fafafa, #141415);
+    --color-background-surface: light-dark(#ffffff, #1c1c1f);
+    --color-background-card: light-dark(#ffffff, #19191b);
+    --color-background-popover: light-dark(#ffffff, #19191b);
+    --color-background-muted: light-dark(#f4f4f5, #0f0f10);
+    --color-background-inverted: light-dark(#171717, #232325);
+
+    --color-text-primary: light-dark(#171717, #ededed);
+    --color-text-secondary: light-dark(#525252, #a1a1a6);
+    --color-text-disabled: light-dark(#737373, #6f7077);
+
+    --color-border: light-dark(rgba(23, 23, 23, 0.08), rgba(237, 237, 237, 0.08));
+    --color-border-emphasized: light-dark(rgba(23, 23, 23, 0.14), rgba(237, 237, 237, 0.16));
+    --color-border-control: light-dark(#8a8a93, #5a5a62);
+    --color-track: light-dark(#d4d4d8, #27272a);
+    --color-neutral: light-dark(rgba(23, 23, 23, 0.07), rgba(237, 237, 237, 0.1));
+    --color-overlay: light-dark(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.65));
+  }
+
+  @scope ([data-astryx-theme="neutral"]) to ([data-astryx-theme]) {
+    :scope {
+      --font-family-body: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-family-heading: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+
+      --color-accent: light-dark(#16a34a, #10b981);
+      --color-accent-muted: light-dark(rgba(22, 163, 74, 0.14), rgba(16, 185, 129, 0.18));
+      --color-on-accent: light-dark(#ffffff, #0f0f10);
+      --color-text-accent: light-dark(#15803d, #34d399);
+      --color-icon-accent: light-dark(#16a34a, #10b981);
+      --focus-outline-color: light-dark(#16a34a, #34d399);
+
+      --color-background-body: light-dark(#fafafa, #141415);
+      --color-background-surface: light-dark(#ffffff, #1c1c1f);
+      --color-background-card: light-dark(#ffffff, #19191b);
+      --color-background-popover: light-dark(#ffffff, #19191b);
+      --color-background-muted: light-dark(#f4f4f5, #0f0f10);
+      --color-background-inverted: light-dark(#171717, #232325);
+
+      --color-text-primary: light-dark(#171717, #ededed);
+      --color-text-secondary: light-dark(#525252, #a1a1a6);
+      --color-text-disabled: light-dark(#737373, #6f7077);
+
+      --color-border: light-dark(rgba(23, 23, 23, 0.08), rgba(237, 237, 237, 0.08));
+      --color-border-emphasized: light-dark(rgba(23, 23, 23, 0.14), rgba(237, 237, 237, 0.16));
+      --color-border-control: light-dark(#8a8a93, #5a5a62);
+      --color-track: light-dark(#d4d4d8, #27272a);
+      --color-neutral: light-dark(rgba(23, 23, 23, 0.07), rgba(237, 237, 237, 0.1));
+      --color-overlay: light-dark(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.65));
+    }
+
+    .astryx-button[data-variant="secondary"] {
+      background-color: light-dark(#ffffff, #19191b);
+      box-shadow: inset 0 0 0 1px light-dark(rgba(23, 23, 23, 0.1), rgba(237, 237, 237, 0.12));
+    }
+
+    .astryx-toast {
+      width: auto;
+      min-width: 220px;
+      max-width: 288px;
+      padding-block: 10px;
+      padding-inline: 14px;
+      font-size: 12.5px;
+      border: 1px solid light-dark(rgba(255, 255, 255, 0.1), rgba(237, 237, 237, 0.14));
+    }
+  }
+}
 
 /* Neutral Graphite Tokens (Light & Dark) */
 :root {
@@ -14,9 +99,10 @@
   --card: #ffffff;
   --card-foreground: #171717;
   --border: rgba(23, 23, 23, 0.08);
-  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-ease-in-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-spring: cubic-bezier(0.24, 1, 0.4, 1);
+  --motion-ease-out: cubic-bezier(0.24, 1, 0.4, 1);
+  --motion-ease-in-out: cubic-bezier(0.24, 1, 0.4, 1);
+  --motion-ease-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
 .dark {

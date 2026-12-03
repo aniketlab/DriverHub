@@ -305,7 +305,7 @@ DriverHub/
 │   ├── App.jsx               # Primary application state, navigation, and theme orchestrator
 │   └── index.css             # Tailwind CSS v4 styling, custom scrollbars & glassmorphism
 ├── LICENSE                   # Open-source MIT License
-├── THIRD_PARTY_NOTICES.md    # Third-party attributions & upstream licenses (PulsoIcon, Unslop, Lucide, etc.)
+├── THIRD_PARTY_NOTICES.md    # Third-party attributions & upstream licenses (Meta Astryx, PulsoIcon, Unslop, etc.)
 ├── package.json              # Project dependencies, scripts, and build metadata
 └── README.md                 # Primary documentation and repository showcase
 ```
@@ -332,6 +332,7 @@ Contributions make the open-source community an amazing place to learn, inspire,
 
 Driver Hub stands on the shoulders of awesome open-source libraries, UI craftspeople, and the Android repair community:
 
+- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): Powers accessible UI primitives, tactile `175ms` press-release button/switch/segmented controls, `Dialog`, `Toast`, `Tooltip`, and the `Ctrl+K` `CommandPalette` (`@astryxdesign/core`, `@astryxdesign/theme-neutral`).
 - **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icon library (`pulsoicon-react`) powering interactive hover and telemetry icon motion across Driver Hub (with shapes based on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
 - **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): Used for disciplined 4px spacing scale, neutral graphite hierarchy, typography polish, and visual restraint across the app.
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special gratitude to the MFDL team for their open community smartphone database (17,000+ devices, chipsets, model numbers, and SoC specifications).

@@ -15,6 +15,9 @@ import {
   Volume2,
   VolumeX
 } from 'pulsoicon-react';
+import { Button } from '@astryxdesign/core/Button';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { Switch } from '@astryxdesign/core/Switch';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { haptic } from '../utils/soundEffects';
@@ -408,38 +411,40 @@ export function DriversPage({
             </div>
 
             {/* Refresh Status Button */}
-            <button
-              onClick={() => {
-                haptic.tick();
-                onScan?.();
-              }}
-              disabled={isScanning || isInstalling}
-              title="Re-scan DriverStore"
-              className="w-9 h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
-            </button>
+            <Tooltip content="Re-scan DriverStore" placement="above">
+              <button
+                onClick={() => {
+                  haptic.tick();
+                  onScan?.();
+                }}
+                disabled={isScanning || isInstalling}
+                className="w-9 h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+              </button>
+            </Tooltip>
 
             {/* Tactile Audio Toggle */}
-            <button
-              onClick={() => {
-                const next = haptic.toggle();
-                setSoundEnabled(next);
-              }}
-              title={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"}
-              className={cn(
-                "w-9 h-9 border rounded-lg transition-colors duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-center",
-                soundEnabled 
-                  ? "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-emerald-600 dark:text-emerald-400 hover:bg-neutral-50 dark:hover:bg-[#232325]" 
-                  : "bg-[#f4f4f5] dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-400 dark:text-[#85858b] hover:bg-neutral-200/70 dark:hover:bg-[#232325]"
-              )}
-            >
-              {soundEnabled ? (
-                <Volume2 className="w-4 h-4 stroke-[1.75]" />
-              ) : (
-                <VolumeX className="w-4 h-4 stroke-[1.75]" />
-              )}
-            </button>
+            <Tooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
+              <button
+                onClick={() => {
+                  const next = haptic.toggle();
+                  setSoundEnabled(next);
+                }}
+                className={cn(
+                  "w-9 h-9 border rounded-lg transition-colors duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-center",
+                  soundEnabled 
+                    ? "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-emerald-600 dark:text-emerald-400 hover:bg-neutral-50 dark:hover:bg-[#232325]" 
+                    : "bg-[#f4f4f5] dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-400 dark:text-[#85858b] hover:bg-neutral-200/70 dark:hover:bg-[#232325]"
+                )}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-4 h-4 stroke-[1.75]" />
+                ) : (
+                  <VolumeX className="w-4 h-4 stroke-[1.75]" />
+                )}
+              </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -669,19 +674,14 @@ export function DriversPage({
           
           {/* Left: Restore Point Toggle */}
           <div className="flex items-center gap-3 select-none">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={createRestorePoint}
-              onClick={handleToggleRestorePoint}
-              className={cn(
-                "clean-switch",
-                createRestorePoint && "is-checked"
-              )}
-            >
-              <span className="clean-switch-thumb" />
-            </button>
-            <div className="flex flex-col">
+            <Switch
+              label={t('settings.restorePoint')}
+              isLabelHidden
+              size="sm"
+              value={createRestorePoint}
+              onChange={() => handleToggleRestorePoint()}
+            />
+            <div className="flex flex-col cursor-pointer" onClick={handleToggleRestorePoint}>
               <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                 {t('settings.restorePoint')}
               </span>
@@ -697,39 +697,29 @@ export function DriversPage({
               {selectedIds.size} selected
             </span>
 
-            <button
+            <Button
+              variant="secondary"
+              size="lg"
               onClick={handleToggleSelectAll}
-              className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors duration-150 cursor-pointer"
-            >
-              {isAllVisibleSelected ? "Deselect all" : "Select all"}
-            </button>
+              label={isAllVisibleSelected ? 'Deselect all' : 'Select all'}
+              className="px-3.5 rounded-lg text-xs"
+            />
 
-            <button
+            <Button
+              variant="primary"
+              size="lg"
+              isDisabled={selectedIds.size === 0 || isInstalling}
               onClick={handleInstallSelected}
-              disabled={selectedIds.size === 0 || isInstalling}
-              className={cn(
-                "h-9 px-4 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center gap-2",
-                isInstalling
-                  ? "bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/35 text-emerald-700 dark:text-emerald-400 min-w-[168px] justify-between"
-                  : "bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] disabled:opacity-45 disabled:cursor-not-allowed"
-              )}
-            >
-              {isInstalling ? (
-                <>
-                  <span className="font-mono text-xs">Installing drivers</span>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                </>
-              ) : (
-                <div className="flex items-center gap-1.5">
-                  <span>{t('dashboard.installSelected')}</span>
-                  {selectedIds.size > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono tabular-nums leading-none">
-                      {selectedIds.size}
-                    </span>
-                  )}
-                </div>
-              )}
-            </button>
+              tooltip={selectedIds.size === 0 ? 'Select at least one package to install' : 'Install selected driver packages'}
+              label={isInstalling ? 'Installing drivers' : t('dashboard.installSelected')}
+              icon={isInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+              endContent={!isInstalling && selectedIds.size > 0 ? (
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono tabular-nums leading-none">
+                  {selectedIds.size}
+                </span>
+              ) : null}
+              className={cn("px-4 rounded-lg text-xs", isInstalling && "min-w-[168px]")}
+            />
           </div>
 
         </div>
