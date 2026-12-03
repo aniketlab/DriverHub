@@ -34,7 +34,9 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "THIRD_PARTY_NOTICES.md",
+      "LICENSE"
     ],
     "asarUnpack": [
       "electron/bin/**/*",
@@ -65,6 +67,7 @@
   "dependencies": {
     "clsx": "^2.1.1",
     "lucide-react": "^1.54.0",
+    "pulsoicon-react": "^6.2.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwind-merge": "^3.7.0"

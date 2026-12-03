@@ -6,10 +6,11 @@ import {
   Play, 
   Square, 
   RotateCw, 
+  Terminal,
   Loader2,
   AlertCircle,
   Smartphone
-} from 'lucide-react';
+} from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -312,9 +313,9 @@ export function PlatformToolsPage({
           <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
             
             {/* Header */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-mono font-semibold text-sm shrink-0">
-                {'>_'}
+            <div className="flex items-center gap-3 min-w-0" data-icon-trigger>
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/12 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Terminal className="w-5 h-5 stroke-[1.75]" play={isInstallingAdb} />
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
@@ -519,7 +520,8 @@ export function PlatformToolsPage({
             {status.tools.map((tool) => (
               <div 
                 key={tool.name}
-                className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[88px] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-colors"
+                data-icon-trigger
+                className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[88px] hover:border-emerald-500/35 dark:hover:border-emerald-500/35 transition-colors"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-medium text-neutral-900 dark:text-[#ededed] text-[13px]">

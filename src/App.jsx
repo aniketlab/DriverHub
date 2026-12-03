@@ -21,7 +21,7 @@ import {
   Cpu,
   ExternalLink,
   Radio
-} from 'lucide-react';
+} from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
@@ -66,6 +66,28 @@ function App() {
   };
 
   const [copiedLogs, setCopiedLogs] = useState(false);
+  const [ambientCardIdx, setAmbientCardIdx] = useState(-1);
+
+  // Subtle staggered PulsoIcon breathing rhythm across Dashboard driver cards
+  useEffect(() => {
+    if (activeTab !== 'Dashboard') return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let step = 0;
+    let restTimer;
+    const triggerPulse = () => {
+      const idx = step % 5;
+      step += 1;
+      setAmbientCardIdx(idx);
+      restTimer = setTimeout(() => setAmbientCardIdx(-1), 850);
+    };
+    const startTimer = setTimeout(triggerPulse, 900);
+    const interval = setInterval(triggerPulse, 2300);
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(restTimer);
+      clearInterval(interval);
+    };
+  }, [activeTab]);
 
   const copyLogsToClipboard = () => {
     try {
@@ -801,13 +823,25 @@ function App() {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#fafafa] dark:bg-[#141415] text-neutral-900 dark:text-[#ededed] overflow-hidden font-sans relative transition-colors duration-200 select-none">
+      {/* Subtle Emerald Brand Atmosphere (Crisp gradient tint, no heavy blurry blobs) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-90"
+        style={{
+          backgroundImage:
+            'radial-gradient(64% 48% at 14% 6%, rgba(16, 185, 129, 0.075), transparent 72%), radial-gradient(52% 45% at 88% 92%, rgba(16, 185, 129, 0.06), transparent 74%)'
+        }}
+      />
+
       {/* 1. TOP UNIFIED TITLE BAR */}
-      <header className="h-10 w-full bg-white dark:bg-[#0f0f10] border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between px-4 select-none drag-region shrink-0 z-40 transition-colors">
-        <div className="flex items-center gap-2 no-drag-region">
-          <MonitorSmartphone className="w-4 h-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
+      <header className="h-10 w-full bg-white/95 dark:bg-[#0f0f10]/95 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between px-4 select-none drag-region shrink-0 z-40 transition-colors">
+        <div className="flex items-center gap-2 no-drag-region" data-icon-trigger>
+          <span className="w-6 h-6 rounded-md bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center shrink-0">
+            <MonitorSmartphone className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
+          </span>
           <div className="flex items-baseline gap-2">
             <span className="font-semibold text-[15px] tracking-tight leading-none text-neutral-900 dark:text-[#ededed]">
-              Driver Hub
+              <span className="text-emerald-600 dark:text-emerald-400">Driver</span> Hub
             </span>
             <span className="text-xs text-neutral-500 dark:text-[#85858b] font-normal leading-none">
               {t('header.subtitle')}
@@ -821,7 +855,7 @@ function App() {
       {/* 2. BODY CONTAINER BELOW TITLE BAR */}
       <div className="flex flex-1 overflow-hidden h-[calc(100vh-40px)] w-full relative z-10">
         {/* LEFT SIDEBAR */}
-        <div className="w-60 bg-[#f4f4f5] dark:bg-[#0f0f10] border-r border-black/[0.08] dark:border-white/[0.08] flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
+        <div className="w-60 bg-[#f4f4f5]/95 dark:bg-[#0f0f10]/95 border-r border-black/[0.08] dark:border-white/[0.08] flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
           <nav className="flex flex-col gap-1">
             <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
             <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
@@ -833,19 +867,21 @@ function App() {
           <div className="pt-2">
             {isAdmin ? (
               <div 
-                className="w-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 text-xs relative overflow-hidden transition-colors"
+                data-icon-trigger
+                className="w-full bg-emerald-500/[0.08] dark:bg-emerald-950/30 border border-emerald-500/25 dark:border-emerald-500/30 rounded-xl p-3 text-xs relative overflow-hidden transition-colors"
                 title="Driver Hub is running with Administrator privileges"
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-1.5 font-medium text-neutral-900 dark:text-[#ededed] whitespace-nowrap">
+                  <div className="flex items-center gap-1.5 font-medium text-emerald-950 dark:text-emerald-200 whitespace-nowrap">
                     <ShieldCheck className="w-4 h-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{t('sidebar.windows')}</span>
                   </div>
-                  <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20 shrink-0">
+                  <span className="flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     {t('sidebar.admin')}
                   </span>
                 </div>
-                <div className="text-neutral-500 dark:text-[#85858b] text-[11px] leading-snug">
+                <div className="text-emerald-800/80 dark:text-emerald-400/80 text-[11px] leading-snug">
                   {t('sidebar.adminActive')}
                 </div>
               </div>
@@ -997,7 +1033,7 @@ function App() {
 
           {/* DYNAMIC SMART CARD (DEVICE DETECTION & INSTANT QUICK-FIX) */}
           {deviceStatus.connected && (
-            <div className={cn(
+            <div data-icon-trigger className={cn(
               "rounded-xl p-4 transition-colors duration-150 relative",
               deviceStatus.driverError
                 ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
@@ -1134,7 +1170,13 @@ function App() {
             
             {/* 1. ADB Card */}
             <DriverCard 
-              icon={<Terminal className="w-4 h-4 stroke-[1.75]" />}
+              icon={
+                <Terminal
+                  className="w-4 h-4 stroke-[1.75]"
+                  play={activeTab === 'Dashboard' && (driverStates.adb.scanning || (isInstalling && selectedDrivers.adb) || ambientCardIdx === 0)}
+                />
+              }
+              iconBg="bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400"
               title="ADB Platform-Tools"
               desc="ADB and fastboot in PATH"
               isScanning={driverStates.adb.scanning}
@@ -1159,13 +1201,19 @@ function App() {
               checkboxLabel={driverStates.adb.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.adb}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, adb: !prev.adb }))}
-              borderColor="border-black/[0.08] dark:border-white/[0.08]"
+              borderColor={driverStates.adb.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
               onExplore={driverStates.adb.installed && driverStates.adb.path ? () => window.electronAPI.openFolder(driverStates.adb.path) : null}
             />
 
             {/* 2. Google USB Card */}
             <DriverCard 
-              icon={<Download className="w-4 h-4 stroke-[1.75]" />}
+              icon={
+                <Download
+                  className="w-4 h-4 stroke-[1.75]"
+                  play={activeTab === 'Dashboard' && (driverStates.google.scanning || (isInstalling && selectedDrivers.google) || ambientCardIdx === 1)}
+                />
+              }
+              iconBg="bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400"
               title="Google USB & Bootloader"
               desc="WinUSB for ADB and Fastboot mode"
               isScanning={driverStates.google.scanning}
@@ -1190,12 +1238,18 @@ function App() {
               checkboxLabel={driverStates.google.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.google}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, google: !prev.google }))}
-              borderColor="border-black/[0.08] dark:border-white/[0.08]"
+              borderColor={driverStates.google.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
 
             {/* 3. Qualcomm HS-USB QDLoader 9008 Card */}
             <DriverCard 
-              icon={<Cpu className="w-4 h-4 stroke-[1.75]" />}
+              icon={
+                <Cpu
+                  className="w-4 h-4 stroke-[1.75]"
+                  play={activeTab === 'Dashboard' && (driverStates.qualcomm.scanning || (isInstalling && selectedDrivers.qualcomm) || ambientCardIdx === 2)}
+                />
+              }
+              iconBg="bg-rose-500/12 dark:bg-rose-500/15 border-rose-500/25 text-rose-600 dark:text-rose-400"
               title="Qualcomm HS-USB QDLoader 9008"
               desc="Snapdragon EDL 9008 unbrick port"
               isScanning={driverStates.qualcomm.scanning}
@@ -1220,12 +1274,18 @@ function App() {
               checkboxLabel={driverStates.qualcomm.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.qualcomm}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, qualcomm: !prev.qualcomm }))}
-              borderColor="border-black/[0.08] dark:border-white/[0.08]"
+              borderColor={driverStates.qualcomm.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
 
             {/* 4. MediaTek MTK Card */}
             <DriverCard 
-              icon={<Database className="w-4 h-4 stroke-[1.75]" />}
+              icon={
+                <Database
+                  className="w-4 h-4 stroke-[1.75]"
+                  play={activeTab === 'Dashboard' && (driverStates.mtk.scanning || (isInstalling && selectedDrivers.mtk) || ambientCardIdx === 3)}
+                />
+              }
+              iconBg="bg-blue-500/12 dark:bg-sky-500/15 border-blue-500/25 dark:border-sky-500/25 text-blue-600 dark:text-sky-400"
               title="MediaTek (MTK) Drivers"
               desc="VCOM, Preloader, and BROM ports"
               isScanning={driverStates.mtk.scanning}
@@ -1250,12 +1310,18 @@ function App() {
               checkboxLabel={driverStates.mtk.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.mtk}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, mtk: !prev.mtk }))}
-              borderColor="border-black/[0.08] dark:border-white/[0.08]"
+              borderColor={driverStates.mtk.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
 
             {/* 5. Unisoc / Spreadtrum (SPD) Card */}
             <DriverCard 
-              icon={<Radio className="w-4 h-4 stroke-[1.75]" />}
+              icon={
+                <Radio
+                  className="w-4 h-4 stroke-[1.75]"
+                  play={activeTab === 'Dashboard' && (driverStates.unisoc.scanning || (isInstalling && selectedDrivers.unisoc) || ambientCardIdx === 4)}
+                />
+              }
+              iconBg="bg-cyan-500/12 dark:bg-cyan-500/15 border-cyan-500/25 text-cyan-600 dark:text-cyan-400"
               title="Unisoc / Spreadtrum (SPD)"
               desc="SPRD Diag and Flash USB driver"
               isScanning={driverStates.unisoc.scanning}
@@ -1280,7 +1346,7 @@ function App() {
               checkboxLabel={driverStates.unisoc.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.unisoc}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, unisoc: !prev.unisoc }))}
-              borderColor="border-black/[0.08] dark:border-white/[0.08]"
+              borderColor={driverStates.unisoc.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
 
           </div>
@@ -1435,7 +1501,7 @@ function NavItem({ icon: Icon, label, active, onClick }) {
       className={cn(
         "group flex items-center gap-2.5 h-9 px-3 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap cursor-pointer border text-left active:scale-[0.98]",
         active 
-          ? "bg-white dark:bg-[#19191b] text-neutral-900 dark:text-[#ededed] font-medium border-black/[0.08] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)]" 
+          ? "bg-emerald-500/[0.10] dark:bg-emerald-500/[0.12] text-emerald-900 dark:text-emerald-200 font-medium border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_2px_rgba(16,185,129,0.06)]" 
           : "border-transparent text-neutral-600 dark:text-[#a1a1a6] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-[#ededed]"
       )}
     >
@@ -1449,6 +1515,7 @@ function NavItem({ icon: Icon, label, active, onClick }) {
 
 function DriverCard({ 
   icon, 
+  iconBg = "bg-[#f4f4f5] dark:bg-[#232325] border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6]",
   title, 
   desc, 
   status, 
@@ -1465,12 +1532,18 @@ function DriverCard({
   const showProgress = progress > 0 && progress <= 100;
 
   return (
-    <div className={cn(
-      "bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 relative overflow-hidden transition-colors duration-150 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-black/[0.14] dark:hover:border-white/[0.14]",
-      borderColor
-    )}>
+    <div
+      data-icon-trigger
+      className={cn(
+        "group bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 relative overflow-hidden transition-colors duration-150 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-emerald-500/35 dark:hover:border-emerald-500/35",
+        borderColor
+      )}
+    >
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center shrink-0">
+        <div className={cn(
+          "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
+          iconBg
+        )}>
           {icon}
         </div>
         
@@ -1543,18 +1616,18 @@ function MonitorStatus({ label, connected, hasError }) {
     <div className={cn(
       "flex items-center justify-between h-9 px-3 rounded-lg border transition-colors duration-150",
       connected 
-        ? "bg-white dark:bg-[#19191b] border-emerald-600/35 dark:border-emerald-500/35 text-neutral-900 dark:text-[#ededed]" 
+        ? "bg-emerald-500/[0.08] dark:bg-emerald-950/35 border-emerald-500/30 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-200" 
         : isMissingDriver
-          ? "bg-white dark:bg-[#19191b] border-amber-500/40 dark:border-amber-500/35 text-neutral-900 dark:text-[#ededed]"
+          ? "bg-amber-500/[0.08] dark:bg-amber-950/30 border-amber-500/35 dark:border-amber-500/35 text-amber-950 dark:text-amber-200"
           : "bg-white dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6]"
     )}>
       <div className="flex items-center gap-2 min-w-0 pr-2">
         <span className={cn(
           "w-1.5 h-1.5 rounded-full shrink-0 transition-colors",
           connected 
-            ? "bg-emerald-500" 
+            ? "bg-emerald-500 animate-pulse" 
             : isMissingDriver 
-              ? "bg-amber-500" 
+              ? "bg-amber-500 animate-pulse" 
               : "bg-neutral-300 dark:bg-[#85858b]/40"
         )} />
         <span className="text-xs font-medium truncate">{label}</span>
@@ -1578,43 +1651,57 @@ function DeviceMonitorVisual({ connected, hasError }) {
     return (
       <div className="rounded-xl aspect-square w-full flex items-center justify-center relative mb-3 overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]">
         <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] relative z-10">
-          {/* Symmetrical Theme Guide Rings */}
+          {/* Outer Guide & Animated Scan Rings */}
           <circle cx="80" cy="80" r="60" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
-          <circle cx="80" cy="80" r="44" fill="none" stroke="#E4E4E7" className="stroke-neutral-200 dark:stroke-white/[0.08]" strokeWidth="1.2" strokeDasharray="3 3" />
+          <circle cx="80" cy="80" r="44" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="3 3">
+            <animate attributeName="strokeDashoffset" values="0; 12" dur="6s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="80" cy="80" r="32" fill="none" stroke="#10B981" strokeWidth="0.9">
+            <animate attributeName="r" values="30; 58" dur="3.2s" repeatCount="indefinite" />
+            <animate attributeName="strokeOpacity" values="0.3; 0" dur="3.2s" repeatCount="indefinite" />
+          </circle>
 
-          {/* Phone + Cable Group */}
+          {/* Animated Phone + Cable Group (Gentle floating & USB-C ready plug motion) */}
           <g>
+            <animateTransform attributeName="transform" type="translate" values="0 0; 0 -2.2; 0 0" dur="3.2s" repeatCount="indefinite" />
+
             {/* Phone Chassis */}
-            <rect x="67.5" y="55" width="25" height="44" rx="5.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.5" />
+            <rect x="67.5" y="53" width="25" height="44" rx="5.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.5" />
 
             {/* Screen */}
-            <rect x="70" y="57.5" width="20" height="39" rx="3.5" fill="#FAFAFA" stroke="#E4E4E7" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" strokeWidth="0.8" />
+            <rect x="70" y="55.5" width="20" height="39" rx="3.5" fill="#FAFAFA" stroke="#E4E4E7" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" strokeWidth="0.8" />
 
             {/* Speaker Notch */}
-            <rect x="76" y="56.5" width="8" height="1" rx="0.5" fill="#A1A1AA" />
+            <rect x="76" y="54.5" width="8" height="1" rx="0.5" fill="#A1A1AA" />
 
-            {/* USB Symbol inside screen */}
-            <g opacity="0.85">
-              <line x1="80" y1="67" x2="80" y2="82" stroke="#10B981" strokeWidth="1.2" strokeLinecap="round" />
-              <path d="M 78 69.5 L 80 66 L 82 69.5 Z" fill="#10B981" />
-              <path d="M 80 75 L 76 72 L 76 69" stroke="#10B981" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              <rect x="75" y="68" width="2" height="2" fill="#10B981" rx="0.4" />
-              <path d="M 80 77 L 84 74 L 84 71" stroke="#10B981" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              <circle cx="84" cy="70" r="1.1" fill="#10B981" />
-              <circle cx="80" cy="83" r="1.3" fill="#10B981" />
+            {/* USB Symbol inside screen with calm pulse */}
+            <g opacity="0.9">
+              <animate attributeName="opacity" values="0.5; 1; 0.5" dur="2.4s" repeatCount="indefinite" />
+              <line x1="80" y1="65" x2="80" y2="80" stroke="#10B981" strokeWidth="1.2" strokeLinecap="round" />
+              <path d="M 78 67.5 L 80 64 L 82 67.5 Z" fill="#10B981" />
+              <path d="M 80 73 L 76 70 L 76 67" stroke="#10B981" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <rect x="75" y="66" width="2" height="2" fill="#10B981" rx="0.4" />
+              <path d="M 80 75 L 84 72 L 84 69" stroke="#10B981" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <circle cx="84" cy="68" r="1.1" fill="#10B981" />
+              <circle cx="80" cy="81" r="1.3" fill="#10B981" />
             </g>
 
             {/* Gesture Bar */}
-            <rect x="76" y="93.5" width="8" height="0.7" rx="0.35" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+            <rect x="76" y="91.5" width="8" height="0.7" rx="0.35" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
 
             {/* USB Port Cutout */}
-            <rect x="77" y="98" width="6" height="1" rx="0.5" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+            <rect x="77" y="96" width="6" height="1" rx="0.5" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
 
-            {/* USB Cable & Plug */}
-            <line x1="80" y1="99" x2="80" y2="106.5" stroke="#10B981" strokeWidth="1.3" strokeDasharray="1.8 1.8" />
-            <rect x="77.5" y="106.5" width="5" height="5.5" rx="1.1" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1" />
-            <line x1="79" y1="108.5" x2="81" y2="108.5" stroke="#10B981" strokeWidth="0.7" />
-            <line x1="80" y1="112" x2="80" y2="116" stroke="#A1A1AA" strokeWidth="1.4" strokeLinecap="round" />
+            {/* Animated Connecting USB-C Plug (Subtle plug-in motion) */}
+            <g>
+              <animateTransform attributeName="transform" type="translate" values="0 2.5; 0 -1.5; 0 2.5" dur="2.2s" repeatCount="indefinite" />
+              <line x1="80" y1="98.5" x2="80" y2="106.5" stroke="#10B981" strokeWidth="1.3" strokeDasharray="1.8 1.8">
+                <animate attributeName="strokeDashoffset" values="0; 7.2" dur="1.1s" repeatCount="indefinite" />
+              </line>
+              <rect x="77.5" y="106.5" width="5" height="5.5" rx="1.1" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1" />
+              <line x1="79" y1="108.5" x2="81" y2="108.5" stroke="#10B981" strokeWidth="0.7" />
+              <line x1="80" y1="112" x2="80" y2="117" stroke="#A1A1AA" strokeWidth="1.4" strokeLinecap="round" />
+            </g>
           </g>
         </svg>
       </div>
@@ -1623,10 +1710,10 @@ function DeviceMonitorVisual({ connected, hasError }) {
 
   return (
     <div className={cn(
-      "rounded-xl aspect-square w-full flex items-center justify-center relative mb-3 overflow-hidden transition-colors duration-200 bg-white dark:bg-[#19191b]",
+      "rounded-xl aspect-square w-full flex items-center justify-center relative mb-3 overflow-hidden transition-colors duration-200",
       hasError 
-        ? "border border-amber-500/40"
-        : "border border-emerald-600/35"
+        ? "bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/40"
+        : "bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-500/35"
     )}>
       {/* Vector Display */}
       <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] relative z-10">
@@ -1639,16 +1726,18 @@ function DeviceMonitorVisual({ connected, hasError }) {
           stroke={hasError ? "#F59E0B" : "#10B981"} 
           strokeWidth="1" 
           strokeDasharray="3 3" 
-          opacity="0.35"
-        />
+          opacity="0.45"
+        >
+          <animate attributeName="strokeDashoffset" values="0; 12" dur="5s" repeatCount="indefinite" />
+        </circle>
         
         {/* Inner Circle */}
         <circle 
           cx="80" 
           cy="80" 
           r="44" 
-          fill={hasError ? "rgba(245, 158, 11, 0.06)" : "rgba(16, 185, 129, 0.06)"} 
-          stroke={hasError ? "rgba(245, 158, 11, 0.2)" : "rgba(16, 185, 129, 0.2)"}
+          fill={hasError ? "rgba(245, 158, 11, 0.08)" : "rgba(16, 185, 129, 0.08)"} 
+          stroke={hasError ? "rgba(245, 158, 11, 0.28)" : "rgba(16, 185, 129, 0.28)"}
           strokeWidth="1" 
         />
 
@@ -1687,14 +1776,17 @@ function DeviceMonitorVisual({ connected, hasError }) {
           <rect x="76" y="54.4" width="8" height="0.9" rx="0.45" fill="#A1A1AA" />
           <circle cx="73.8" cy="54.8" r="0.45" fill="#A1A1AA" />
 
-          {/* Screen Center: Verified / Status Badge */}
+          {/* Screen Center: Verified / Status Badge with Soft Pulse Aura */}
           <circle 
             cx="80" 
             cy="74" 
             r="9.8" 
             fill={hasError ? "#F59E0B" : "#10B981"} 
-            fillOpacity="0.12"
-          />
+            fillOpacity="0.14"
+          >
+            <animate attributeName="r" values="8.5; 11.5; 8.5" dur="2.4s" repeatCount="indefinite" />
+            <animate attributeName="fillOpacity" values="0.18; 0.05; 0.18" dur="2.4s" repeatCount="indefinite" />
+          </circle>
 
           {/* Badge Body */}
           <circle 
@@ -1759,6 +1851,20 @@ function DeviceMonitorVisual({ connected, hasError }) {
             strokeWidth="1.8" 
             strokeLinecap="round" 
           />
+
+          {/* Live Data Flow Pulses Down Connected Cable */}
+          <line 
+            x1="80" 
+            y1="114.1" 
+            x2="80" 
+            y2="120" 
+            stroke="#FFFFFF" 
+            strokeWidth="1" 
+            strokeDasharray="1.8 2.5" 
+            strokeLinecap="round"
+          >
+            <animate attributeName="strokeDashoffset" values="0; -8.6" dur="1s" repeatCount="indefinite" />
+          </line>
         </g>
       </svg>
     </div>

@@ -305,6 +305,7 @@ DriverHub/
 │   ├── App.jsx               # Primary application state, navigation, and theme orchestrator
 │   └── index.css             # Tailwind CSS v4 styling, custom scrollbars & glassmorphism
 ├── LICENSE                   # Open-source MIT License
+├── THIRD_PARTY_NOTICES.md    # Third-party attributions & upstream licenses (PulsoIcon, Unslop, Lucide, etc.)
 ├── package.json              # Project dependencies, scripts, and build metadata
 └── README.md                 # Primary documentation and repository showcase
 ```
@@ -329,12 +330,16 @@ Contributions make the open-source community an amazing place to learn, inspire,
 
 ## 💖 Acknowledgements & Community Credits
 
-Driver Hub stands on the shoulders of the amazing Android open-source & repair community:
+Driver Hub stands on the shoulders of awesome open-source libraries, UI craftspeople, and the Android repair community:
 
+- **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icon library (`pulsoicon-react`) powering interactive hover and telemetry icon motion across Driver Hub (with shapes based on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
+- **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): Used for disciplined 4px spacing scale, neutral graphite hierarchy, typography polish, and visual restraint across the app.
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special gratitude to the MFDL team for their open community smartphone database (17,000+ devices, chipsets, model numbers, and SoC specifications).
 - **[Google Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools)**: Official Android Debug Bridge (ADB) and Fastboot binaries.
 - **[Daynix / Red Hat](https://github.com/daynix/UsbDk)**: UsbDk (USB Development Kit) open-source kernel filter driver.
-- **[Electron](https://www.electronjs.org/)** & **[Tailwind CSS](https://tailwindcss.com/)**: Desktop runtime and modern styling framework.
+- **[Electron](https://www.electronjs.org/)**, **[Motion](https://motion.dev/)**, & **[Tailwind CSS](https://tailwindcss.com/)**: Desktop runtime, animation engine, and styling framework.
+
+Full third-party license texts and upstream icon notices are distributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 <br />
 

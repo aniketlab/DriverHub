@@ -3,13 +3,14 @@ import {
   Terminal, 
   ArrowDownToLine, 
   Cpu, 
+  Database,
   RefreshCw, 
   ShieldCheck, 
   Smartphone,
   Laptop,
   FolderOpen,
   X
-} from 'lucide-react';
+} from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -101,12 +102,12 @@ export function DeviceMonitorPage({
             {/* Status Pill Badge */}
             {isConnected ? (
               <div className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span>{t('monitor.deviceConnected')}</span>
               </div>
             ) : (
               <div className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-normal bg-[#f4f4f5] dark:bg-[#19191b] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08]">
-                <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/70 animate-ping" />
                 <span>{t('dashboard.status.scanning')}</span>
               </div>
             )}
@@ -133,38 +134,53 @@ export function DeviceMonitorPage({
               /* DISCONNECTED HERO STATE */
               <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
                 
-                {/* Device Centerpiece */}
+                {/* Device Centerpiece (Animated Phone + USB Plug Readiness) */}
                 <div className="relative w-44 h-44 flex items-center justify-center mb-6">
                   <svg viewBox="0 0 200 200" className="w-full h-full relative z-10">
                     {/* Symmetrical Guide Rings */}
                     <circle cx="100" cy="100" r="76" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
-                    <circle cx="100" cy="100" r="56" fill="none" stroke="#E4E4E7" className="stroke-neutral-200 dark:stroke-white/[0.08]" strokeWidth="1.2" strokeDasharray="4 4" />
+                    <circle cx="100" cy="100" r="56" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="4 4">
+                      <animate attributeName="strokeDashoffset" values="0; 16" dur="6s" repeatCount="indefinite" />
+                    </circle>
 
-                    {/* Signal Ring */}
-                    <circle cx="100" cy="100" r="42" fill="none" stroke="#10B981" strokeWidth="1" opacity="0.25" />
+                    {/* Expanding Radar Signal Ring */}
+                    <circle cx="100" cy="100" r="42" fill="none" stroke="#10B981" strokeWidth="1">
+                      <animate attributeName="r" values="40; 76" dur="3.2s" repeatCount="indefinite" />
+                      <animate attributeName="strokeOpacity" values="0.35; 0" dur="3.2s" repeatCount="indefinite" />
+                    </circle>
 
-                    {/* Phone + Cable Group */}
+                    {/* Phone + Cable Group (Gentle floating motion) */}
                     <g>
-                      <rect x="84.5" y="68" width="31" height="52" rx="6.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.6" />
-                      <rect x="87.5" y="71" width="25" height="46" rx="4.5" fill="#FAFAFA" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" stroke="#E4E4E7" strokeWidth="0.8" />
-                      <rect x="94.5" y="69.8" width="11" height="1.4" rx="0.7" fill="#A1A1AA" />
+                      <animateTransform attributeName="transform" type="translate" values="0 0; 0 -3; 0 0" dur="3.2s" repeatCount="indefinite" />
 
-                      <g opacity="0.85">
-                        <line x1="100" y1="83" x2="100" y2="99" stroke="#10B981" strokeWidth="1.4" strokeLinecap="round" />
-                        <path d="M 97.5 85.5 L 100 82 L 102.5 85.5 Z" fill="#10B981" />
-                        <path d="M 100 91.5 L 95.5 88 L 95.5 85" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
-                        <rect x="94.2" y="83.8" width="2.6" height="2.6" rx="0.4" fill="#10B981" />
-                        <path d="M 100 93.5 L 104.5 90 L 104.5 87" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
-                        <circle cx="104.5" cy="86" r="1.3" fill="#10B981" />
-                        <circle cx="100" cy="100" r="1.6" fill="#10B981" />
+                      <rect x="84.5" y="66" width="31" height="52" rx="6.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.6" />
+                      <rect x="87.5" y="69" width="25" height="46" rx="4.5" fill="#FAFAFA" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" stroke="#E4E4E7" strokeWidth="0.8" />
+                      <rect x="94.5" y="67.8" width="11" height="1.4" rx="0.7" fill="#A1A1AA" />
+
+                      <g opacity="0.9">
+                        <animate attributeName="opacity" values="0.45; 1; 0.45" dur="2.4s" repeatCount="indefinite" />
+                        <line x1="100" y1="81" x2="100" y2="97" stroke="#10B981" strokeWidth="1.4" strokeLinecap="round" />
+                        <path d="M 97.5 83.5 L 100 80 L 102.5 83.5 Z" fill="#10B981" />
+                        <path d="M 100 89.5 L 95.5 86 L 95.5 83" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+                        <rect x="94.2" y="81.8" width="2.6" height="2.6" rx="0.4" fill="#10B981" />
+                        <path d="M 100 91.5 L 104.5 88 L 104.5 85" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+                        <circle cx="104.5" cy="84" r="1.3" fill="#10B981" />
+                        <circle cx="100" cy="98" r="1.6" fill="#10B981" />
                       </g>
 
-                      <rect x="94.5" y="112.5" width="11" height="0.8" rx="0.4" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
-                      <rect x="96" y="118.8" width="8" height="1.2" rx="0.6" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
-                      <line x1="100" y1="120" x2="100" y2="129" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2" />
-                      <rect x="96.8" y="129" width="6.4" height="6.5" rx="1.4" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.1" />
-                      <line x1="98.5" y1="131.5" x2="101.5" y2="131.5" stroke="#10B981" strokeWidth="0.8" />
-                      <line x1="100" y1="135.5" x2="100" y2="140" stroke="#A1A1AA" strokeWidth="1.6" strokeLinecap="round" />
+                      <rect x="94.5" y="110.5" width="11" height="0.8" rx="0.4" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+                      <rect x="96" y="116.8" width="8" height="1.2" rx="0.6" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+
+                      {/* Animated Connecting USB-C Plug */}
+                      <g>
+                        <animateTransform attributeName="transform" type="translate" values="0 3; 0 -2; 0 3" dur="2.2s" repeatCount="indefinite" />
+                        <line x1="100" y1="119" x2="100" y2="128" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2">
+                          <animate attributeName="strokeDashoffset" values="0; 8" dur="1.2s" repeatCount="indefinite" />
+                        </line>
+                        <rect x="96.8" y="128" width="6.4" height="6.5" rx="1.4" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.1" />
+                        <line x1="98.5" y1="130.5" x2="101.5" y2="130.5" stroke="#10B981" strokeWidth="0.8" />
+                        <line x1="100" y1="134.5" x2="100" y2="140" stroke="#A1A1AA" strokeWidth="1.6" strokeLinecap="round" />
+                      </g>
                     </g>
                   </svg>
                 </div>
@@ -251,6 +267,17 @@ export function DeviceMonitorPage({
                         <circle 
                           cx="80" 
                           cy="74" 
+                          r="10" 
+                          fill={hasError ? "#F59E0B" : "#10B981"} 
+                          fillOpacity="0.16"
+                        >
+                          <animate attributeName="r" values="9; 12.5; 9" dur="2.4s" repeatCount="indefinite" />
+                          <animate attributeName="fillOpacity" values="0.2; 0.05; 0.2" dur="2.4s" repeatCount="indefinite" />
+                        </circle>
+
+                        <circle 
+                          cx="80" 
+                          cy="74" 
                           r="8" 
                           fill={hasError ? "#F59E0B" : "#10B981"} 
                         />
@@ -298,6 +325,18 @@ export function DeviceMonitorPage({
                           strokeWidth="1.8" 
                           strokeLinecap="round" 
                         />
+                        <line 
+                          x1="80" 
+                          y1="117.3" 
+                          x2="80" 
+                          y2="125" 
+                          stroke="#FFFFFF" 
+                          strokeWidth="1" 
+                          strokeDasharray="1.8 2.5" 
+                          strokeLinecap="round"
+                        >
+                          <animate attributeName="strokeDashoffset" values="0; -8.6" dur="1s" repeatCount="indefinite" />
+                        </line>
                       </g>
                     </svg>
                   </div>
@@ -782,7 +821,8 @@ export function DeviceMonitorPage({
               {/* Stacked Mode Cards */}
               <div className="flex flex-col gap-2 min-w-0">
                 <ModeCard
-                  icon={<FolderOpen className="w-4 h-4 stroke-[1.75]" />}
+                  icon={<FolderOpen className="w-4 h-4 stroke-[1.75]" play={Boolean(deviceStatus?.mtp)} />}
+                  iconBg="bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400"
                   title="File Transfer (MTP)"
                   subtitle="Browse internal shared storage"
                   active={deviceStatus?.mtp}
@@ -791,7 +831,8 @@ export function DeviceMonitorPage({
                 />
 
                 <ModeCard
-                  icon={<Terminal className="w-4 h-4 stroke-[1.75]" />}
+                  icon={<Terminal className="w-4 h-4 stroke-[1.75]" play={Boolean(deviceStatus?.adb)} />}
+                  iconBg="bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400"
                   title="ADB"
                   subtitle="USB debugging interface"
                   active={deviceStatus?.adb}
@@ -800,7 +841,8 @@ export function DeviceMonitorPage({
                 />
 
                 <ModeCard
-                  icon={<ArrowDownToLine className="w-4 h-4 stroke-[1.75]" />}
+                  icon={<ArrowDownToLine className="w-4 h-4 stroke-[1.75]" play={Boolean(deviceStatus?.fastboot)} />}
+                  iconBg="bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400"
                   title="Fastboot"
                   subtitle="Bootloader flashing mode"
                   active={deviceStatus?.fastboot}
@@ -809,7 +851,8 @@ export function DeviceMonitorPage({
                 />
 
                 <ModeCard
-                  icon={<Cpu className="w-4 h-4 stroke-[1.75]" />}
+                  icon={<Database className="w-4 h-4 stroke-[1.75]" play={Boolean(deviceStatus?.mtk)} />}
+                  iconBg="bg-blue-500/12 dark:bg-sky-500/15 border-blue-500/25 dark:border-sky-500/25 text-blue-600 dark:text-sky-400"
                   title="MTK BROM / Preloader"
                   subtitle="Power off, then plug in"
                   active={deviceStatus?.mtk}
@@ -818,7 +861,8 @@ export function DeviceMonitorPage({
                 />
 
                 <ModeCard
-                  icon={<Cpu className="w-4 h-4 stroke-[1.75]" />}
+                  icon={<Cpu className="w-4 h-4 stroke-[1.75]" play={Boolean(deviceStatus?.qualcomm)} />}
+                  iconBg="bg-rose-500/12 dark:bg-rose-500/15 border-rose-500/25 text-rose-600 dark:text-rose-400"
                   title="Qualcomm EDL (9008)"
                   subtitle="Vol Up + Down, then plug in"
                   active={deviceStatus?.qualcomm}
@@ -947,24 +991,25 @@ export function DeviceMonitorPage({
   );
 }
 
-function ModeCard({ icon, title, subtitle, active, hasError, isConnected }) {
+function ModeCard({ icon, iconBg, title, subtitle, active, hasError, isConnected }) {
   return (
-    <div className={cn(
-      "border rounded-xl p-3 flex items-center justify-between transition-colors duration-150",
-      active
-        ? "bg-white dark:bg-[#19191b] border-emerald-600/40 dark:border-emerald-500/40 text-neutral-900 dark:text-[#ededed]"
-        : hasError
-          ? "bg-white dark:bg-[#19191b] border-amber-500/45 text-neutral-900 dark:text-[#ededed]"
-          : "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#a1a1a6]"
-    )}>
+    <div
+      data-icon-trigger
+      className={cn(
+        "group border rounded-xl p-3 flex items-center justify-between transition-colors duration-150",
+        active
+          ? "bg-emerald-500/[0.06] dark:bg-emerald-950/25 border-emerald-600/40 dark:border-emerald-500/40 text-neutral-900 dark:text-[#ededed]"
+          : hasError
+            ? "bg-amber-500/[0.06] dark:bg-amber-950/20 border-amber-500/45 text-neutral-900 dark:text-[#ededed]"
+            : "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:border-emerald-500/30 dark:hover:border-emerald-500/30 text-neutral-700 dark:text-[#a1a1a6]"
+      )}
+    >
       <div className="flex items-center gap-3 min-w-0 pr-2 flex-1">
         <div className={cn(
-          "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border",
-          active
-            ? "bg-emerald-600/10 border-emerald-600/20 text-emerald-600 dark:text-emerald-400"
-            : hasError
-              ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
-              : "bg-[#f4f4f5] dark:bg-[#232325] border-black/[0.06] dark:border-white/[0.06] text-neutral-500 dark:text-[#85858b]"
+          "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover:scale-[1.03]",
+          hasError
+            ? "bg-amber-500/12 border-amber-500/25 text-amber-600 dark:text-amber-400"
+            : iconBg || "bg-[#f4f4f5] dark:bg-[#232325] border-black/[0.06] dark:border-white/[0.06] text-neutral-500 dark:text-[#85858b]"
         )}>
           {icon}
         </div>

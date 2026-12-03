@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 're
 import { 
   Terminal, 
   Cpu, 
+  Database,
+  Radio,
+  Usb,
   Search, 
   Check, 
   RefreshCw, 
@@ -11,7 +14,7 @@ import {
   AlertCircle,
   Volume2,
   VolumeX
-} from 'lucide-react';
+} from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { haptic } from '../utils/soundEffects';
@@ -30,6 +33,7 @@ export const DRIVER_DEFS = [
     modeTag: 'ADB',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'terminal',
+    iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400',
   },
   {
     id: 'google_usb',
@@ -39,6 +43,7 @@ export const DRIVER_DEFS = [
     modeTag: 'ADB',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
+    iconBg: 'bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400',
   },
   {
     id: 'google_bootloader',
@@ -48,6 +53,7 @@ export const DRIVER_DEFS = [
     modeTag: 'Fastboot',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
+    iconBg: 'bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400',
   },
   {
     id: 'mtk_vcom',
@@ -56,7 +62,8 @@ export const DRIVER_DEFS = [
     desc: 'Preloader COM port driver for flashing MediaTek devices',
     modeTag: 'Preloader',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
-    iconType: 'chip',
+    iconType: 'database',
+    iconBg: 'bg-blue-500/12 dark:bg-sky-500/15 border-blue-500/25 dark:border-sky-500/25 text-blue-600 dark:text-sky-400',
   },
   {
     id: 'mtk_brom',
@@ -66,6 +73,7 @@ export const DRIVER_DEFS = [
     modeTag: 'BROM',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
+    iconBg: 'bg-blue-500/12 dark:bg-sky-500/15 border-blue-500/25 dark:border-sky-500/25 text-blue-600 dark:text-sky-400',
   },
   {
     id: 'unisoc_spd',
@@ -74,7 +82,8 @@ export const DRIVER_DEFS = [
     desc: 'Diag and Flash USB drivers for Unisoc Tiger and SC processors',
     modeTag: 'SPRD Diag',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
-    iconType: 'chip',
+    iconType: 'radio',
+    iconBg: 'bg-cyan-500/12 dark:bg-cyan-500/15 border-cyan-500/25 text-cyan-600 dark:text-cyan-400',
   },
   {
     id: 'qualcomm_9008',
@@ -84,6 +93,7 @@ export const DRIVER_DEFS = [
     modeTag: 'EDL 9008',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
+    iconBg: 'bg-rose-500/12 dark:bg-rose-500/15 border-rose-500/25 text-rose-600 dark:text-rose-400',
   },
   {
     id: 'usbdk',
@@ -92,7 +102,8 @@ export const DRIVER_DEFS = [
     desc: 'Kernel-level USB filter driver for BROM auth bypass and flashing',
     modeTag: 'Kernel filter',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
-    iconType: 'chip',
+    iconType: 'usb',
+    iconBg: 'bg-indigo-500/12 dark:bg-indigo-500/15 border-indigo-500/25 text-indigo-600 dark:text-indigo-400',
   }
 ];
 
@@ -338,15 +349,21 @@ export function DriversPage({
     onInstallDrivers?.(Array.from(selectedIds), { createRestorePoint });
   };
 
-  const renderIcon = (type) => {
+  const renderIcon = (type, activePlay = false) => {
     switch (type) {
       case 'terminal':
-        return <Terminal className="w-4 h-4 stroke-[1.75]" />;
+        return <Terminal className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
+      case 'database':
+        return <Database className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
+      case 'radio':
+        return <Radio className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
+      case 'usb':
+        return <Usb className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
       case 'chip':
-        return <Cpu className="w-4 h-4 stroke-[1.75]" />;
+        return <Cpu className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
       case 'download':
       default:
-        return <Download className="w-4 h-4 stroke-[1.75]" />;
+        return <Download className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
     }
   };
 
@@ -506,6 +523,7 @@ export function DriversPage({
                     return (
                       <div
                         key={item.id}
+                        data-icon-trigger
                         className={cn(
                           "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col gap-3 relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
                           isCardInstalling
@@ -533,9 +551,12 @@ export function DriversPage({
                               {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
                             </button>
 
-                            {/* Icon Box */}
-                            <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center shrink-0">
-                              {renderIcon(item.iconType)}
+                            {/* Colored Hardware Icon Box */}
+                            <div className={cn(
+                              "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
+                              item.iconBg
+                            )}>
+                              {renderIcon(item.iconType, isCardInstalling)}
                             </div>
 
                             {/* Title & Description */}

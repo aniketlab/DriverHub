@@ -193,7 +193,7 @@ export const translations = {
     'about.logs': 'View logs folder',
     'about.madeBy': 'Maintainer',
     'about.credits': 'Credits',
-    'about.creditsDesc': 'Uses Google Android Platform-Tools and Google USB Driver. MediaTek, Qualcomm, and Unisoc drivers belong to their respective owners.',
+    'about.creditsDesc': 'Built with Google Platform-Tools, PulsoIcon animated icons (CityPulso), and Unslop design principles (heydamir). MediaTek, Qualcomm, and Unisoc drivers belong to their respective owners.',
     'changelog.title': 'Release notes',
     'changelog.close': 'Close',
     'changelog.launchTitle': 'Driver Hub v1.0',
