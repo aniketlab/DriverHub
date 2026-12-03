@@ -373,6 +373,10 @@ function App() {
     { type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.' }
   ]);
 
+  const addLog = (type, text) => {
+    setLogs(prev => [...prev, { type, text, time: new Date().toLocaleTimeString() }]);
+  };
+
   const [copiedLogs, setCopiedLogs] = useState(false);
 
   const copyLogsToClipboard = () => {
@@ -577,29 +581,31 @@ function App() {
         addLog('success', `ADB Platform-Tools ready at: ${results.adb.path}`);
         addLog('success', 'Windows User PATH updated. ADB & Fastboot commands are globally available.');
       }
-      if (results.google && results.google.success) {
+      const gRes = results.google || results.google_usb || results.google_bootloader;
+      if (gRes && gRes.success) {
         setDriverStates(prev => ({
           ...prev,
           google: {
             ...prev.google,
             scanned: true,
             installed: true,
-            name: results.google.name || 'Google USB Bootloader Driver'
+            name: gRes.name || 'Google USB Bootloader Driver'
           }
         }));
-        addLog('success', `${results.google.name || 'Google USB Bootloader Driver'} installed into Windows DriverStore.`);
+        addLog('success', `${gRes.name || 'Google USB Bootloader Driver'} installed into Windows DriverStore.`);
       }
-      if (results.mtk && results.mtk.success) {
+      const mRes = results.mtk || results.mtk_vcom || results.mtk_brom;
+      if (mRes && mRes.success) {
         setDriverStates(prev => ({
           ...prev,
           mtk: {
             ...prev.mtk,
             scanned: true,
             installed: true,
-            name: results.mtk.name || 'MediaTek USB VCOM / Preloader Driver'
+            name: mRes.name || 'MediaTek USB VCOM / Preloader Driver'
           }
         }));
-        addLog('success', `${results.mtk.name || 'MediaTek Drivers'} installed into Windows DriverStore.`);
+        addLog('success', `${mRes.name || 'MediaTek Drivers'} installed into Windows DriverStore.`);
       }
       if ((results.qualcomm && results.qualcomm.success) || (results.qualcomm_9008 && results.qualcomm_9008.success)) {
         const qRes = results.qualcomm || results.qualcomm_9008;
@@ -649,7 +655,7 @@ function App() {
     try {
       if (window.electronAPI?.installDrivers) {
         const results = await window.electronAPI.installDrivers([installTarget]);
-        const res = results[installTarget] || (driverKey && results[driverKey]);
+        const res = results[installTarget] || (driverKey && results[driverKey]) || Object.values(results).find(r => r && r.success);
         if (res && res.success) {
           addLog('success', `⚡ Driver successfully fixed and registered in DriverStore: ${res.name || installTarget}`);
           if (driverKey) {
