@@ -6,13 +6,9 @@ import {
   Play, 
   Square, 
   RotateCw, 
-  Terminal, 
-  ExternalLink,
-  ChevronRight,
   Loader2,
   AlertCircle,
-  Smartphone,
-  Cpu
+  Smartphone
 } from 'lucide-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -34,7 +30,6 @@ export function PlatformToolsPage({
   addLog = () => {}
 }) {
   const { t } = useLanguage();
-  const [loading, setLoading] = useState(true);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [serverBusy, setServerBusy] = useState(false);
   const [terminalRunning, setTerminalRunning] = useState(false);
@@ -93,8 +88,6 @@ export function PlatformToolsPage({
       }
     } catch (err) {
       console.warn('Failed to fetch platform tools status:', err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -290,15 +283,13 @@ export function PlatformToolsPage({
     <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
       <div className="max-w-5xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
-        {/* ========================================================= */}
-        {/* TOP HEADER: Title, Subtitle & Check for Updates Button    */}
-        {/* ========================================================= */}
+        {/* TOP HEADER */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
               {t('tools.title')}
             </h2>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
+            <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 font-normal">
               {t('tools.subtitle')}
             </p>
           </div>
@@ -306,127 +297,103 @@ export function PlatformToolsPage({
           <button
             onClick={handleCheckUpdates}
             disabled={checkingUpdates || isInstallingAdb}
-            className="px-4 py-2 bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 active:scale-[0.98] border border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60"
+            className="h-9 px-3.5 bg-white dark:bg-[#19191b] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-60"
             title="Check Google repository for Platform-Tools updates"
           >
-            <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+            <RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />
             <span>{checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}</span>
           </button>
         </div>
 
-        {/* ========================================================= */}
-        {/* ROW 1: 2 MAIN CARDS (Platform-Tools Info + ADB Server)    */}
-        {/* ========================================================= */}
-        <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
+        {/* ROW 1: 2 MAIN CARDS (Platform-Tools Info + ADB Server) */}
+        <div className="grid grid-cols-12 gap-4 items-stretch w-full min-w-0">
           
-          {/* LEFT CARD: Platform-Tools installed & Controls (Cols 1-8) */}
-          <div className="col-span-12 lg:col-span-8 xl:col-span-8 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4.5 min-w-0 transition-colors">
+          {/* LEFT CARD: Platform-Tools Info (Cols 1-7) */}
+          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
             
-            {/* Header: Terminal Prompt Icon + Title + Status Pill */}
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100/90 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-mono font-bold text-lg shrink-0 shadow-2xs">
+            {/* Header */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-mono font-semibold text-sm shrink-0">
                 {'>_'}
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight leading-none">
+                <h3 className="text-base font-medium text-neutral-900 dark:text-[#ededed] tracking-tight leading-none">
                   {t('tools.statusInstalled')}
                 </h3>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shadow-2xs">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20">
                   {status.upToDate ? t('about.upToDate') : t('about.updateAvailable')}
                 </span>
               </div>
             </div>
 
             {/* Path Box */}
-            <div className="w-full bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-200 select-all truncate shadow-inner">
+            <div className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg px-3 py-2 font-mono text-xs text-neutral-700 dark:text-[#a1a1a6] select-all truncate">
               {status.path}
             </div>
 
-            {/* Real Download / Reinstall Progress Bar (Synchronized with Drivers & Dashboard tabs) */}
+            {/* Download / Reinstall Progress Bar */}
             {isInstallingAdb && (
-              <div className="w-full bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/90 dark:border-emerald-800/70 rounded-xl p-3 flex flex-col gap-1.5 transition-all">
+              <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/25 rounded-lg p-3 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 truncate max-w-[80%]">
+                  <span className="font-medium text-neutral-800 dark:text-[#ededed] flex items-center gap-1.5 truncate max-w-[80%]">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{adbProgress?.message || 'Deploying Platform-Tools...'}</span>
+                    <span>{adbProgress?.message || 'Deploying Platform-Tools'}</span>
                   </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                  <span className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
                     {adbProgress?.percent || 0}%
                   </span>
                 </div>
-                <div className="w-full bg-emerald-200/50 dark:bg-emerald-900/60 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-neutral-200 dark:bg-[#141415] h-1.5 rounded-full overflow-hidden">
                   <div 
-                    className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-all duration-300"
+                    className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-300"
                     style={{ width: `${adbProgress?.percent || 0}%` }}
                   />
                 </div>
               </div>
             )}
 
-            {/* 2 Switch Toggles: Add to system PATH & Auto-update on launch */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-7">
-              {/* Toggle 1: Add to system PATH */}
+            {/* 2 Switch Toggles */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
               <label 
                 onClick={handleTogglePath}
                 className="flex items-center gap-2.5 cursor-pointer group"
               >
-                <div 
-                  className={cn(
-                    "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                    status.inPath ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out",
-                      status.inPath ? "translate-x-4" : "translate-x-0"
-                    )}
-                  />
-                </div>
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 select-none group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                <span className={cn("clean-switch", status.inPath && "is-checked")}>
+                  <span className="clean-switch-thumb" />
+                </span>
+                <span className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors">
                   {t('tools.systemPath')}
                 </span>
               </label>
 
-              {/* Toggle 2: Auto-update on launch */}
               <label 
                 onClick={handleToggleAutoUpdate}
                 className="flex items-center gap-2.5 cursor-pointer group"
               >
-                <div 
-                  className={cn(
-                    "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                    status.autoUpdate ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out",
-                      status.autoUpdate ? "translate-x-4" : "translate-x-0"
-                    )}
-                  />
-                </div>
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 select-none group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                <span className={cn("clean-switch", status.autoUpdate && "is-checked")}>
+                  <span className="clean-switch-thumb" />
+                </span>
+                <span className="text-xs font-medium text-neutral-700 dark:text-[#a1a1a6] select-none group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors">
                   {t('tools.autoUpdate')}
                 </span>
               </label>
             </div>
 
             {/* Bottom 3 Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 onClick={handleOpenFolder}
-                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
+                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
                 title="Open platform-tools folder in Windows File Explorer"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                 <span>Open folder</span>
               </button>
 
               <button
                 onClick={handleChangeLocation}
-                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
+                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
                 title="Select a custom platform-tools directory"
               >
                 <span>{t('tools.change')}</span>
@@ -435,98 +402,98 @@ export function PlatformToolsPage({
               <button
                 onClick={handleReinstall}
                 disabled={isInstallingAdb}
-                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                 title="Re-extract and verify official platform-tools binaries"
               >
                 {isInstallingAdb ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
                 ) : null}
-                <span>{isInstallingAdb ? 'Reinstalling...' : t('tools.reinstall')}</span>
+                <span>{isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}</span>
               </button>
             </div>
 
           </div>
 
-          {/* RIGHT CARD: ADB SERVER (Cols 9-12) */}
-          <div className="col-span-12 lg:col-span-4 xl:col-span-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
+          {/* RIGHT CARD: ADB SERVER (Cols 8-12) */}
+          <div className="col-span-12 lg:col-span-5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
             
             {/* Top Label & Server State */}
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
                   {t('tools.adbServer')}
                 </span>
                 {status.serverRunning && (
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-800/60">
+                  <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 px-2 py-0.5 rounded border border-emerald-600/20">
                     tcp:{status.serverPort || 5037}
                   </span>
                 )}
               </div>
 
               {/* Status Header */}
-              <div className="flex items-center gap-2 mt-2">
+              <div className="flex items-center gap-2 mt-2.5">
                 <span className={cn(
-                  "w-2.5 h-2.5 rounded-full shrink-0",
-                  status.serverRunning ? "bg-emerald-500 animate-pulse" : "bg-slate-400 dark:bg-slate-600"
+                  "w-2 h-2 rounded-full shrink-0",
+                  status.serverRunning ? "bg-emerald-500" : "bg-neutral-400 dark:bg-[#85858b]"
                 )} />
-                <h4 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight leading-none">
+                <h4 className="text-2xl font-semibold text-neutral-900 dark:text-[#ededed] tracking-tight leading-none">
                   {status.serverRunning ? 'Running' : 'Stopped'}
                 </h4>
               </div>
 
-              {/* Live Connected Device Awareness inside ADB Server card (Only for real ADB devices) */}
+              {/* Live Connected Device Awareness */}
               {deviceStatus?.adb ? (
                 <div 
                   onClick={onNavigateToDeviceMonitor}
-                  className="mt-3.5 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-emerald-200 dark:hover:border-emerald-800 transition-all cursor-pointer flex items-center justify-between gap-2 group"
+                  className="mt-4 p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] hover:border-emerald-600/40 transition-colors cursor-pointer flex items-center justify-between gap-2 group"
                   title="Click to view full hardware telemetry in Device Monitor"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <div className="w-7 h-7 rounded-md bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                       <Smartphone className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate leading-tight group-hover:text-emerald-950 dark:group-hover:text-white">
+                      <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed] truncate leading-tight">
                         {deviceStatus.model || 'Android Phone'}
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 leading-none mt-0.5">
+                      <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 leading-none mt-1">
                         {deviceStatus.serial ? `${deviceStatus.serial} · ${deviceStatus.adbAuthorized !== false ? 'Authorized' : 'Unauthorized'}` : 'ADB Link Active'}
                       </span>
                     </div>
                   </div>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 </div>
               ) : (
-                <div className="mt-3.5 p-2 rounded-xl bg-slate-50/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2 text-slate-400 dark:text-slate-500">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
-                  <span className="text-[11px] font-mono truncate">
+                <div className="mt-4 p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-neutral-500 dark:text-[#85858b]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b] shrink-0" />
+                  <span className="text-xs font-mono truncate">
                     {deviceStatus?.fastboot ? 'Device in Fastboot Mode' : deviceStatus?.connected ? 'No ADB device (MTP Active)' : 'No devices attached'}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Bottom 2 Buttons: Restart & Stop */}
-            <div className="flex items-center gap-2.5 mt-5">
+            {/* Bottom 2 Buttons */}
+            <div className="flex items-center gap-2 mt-4">
               <button
                 onClick={() => handleServerAction('restart')}
                 disabled={serverBusy}
-                className="flex-1 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                title="Restart ADB daemon (kill-server followed by start-server)"
+                className="flex-1 h-9 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+                title="Restart ADB daemon"
               >
-                <RotateCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", serverBusy && "animate-spin")} />
+                <RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />
                 <span>{t('tools.restartServer')}</span>
               </button>
 
               <button
                 onClick={() => handleServerAction(status.serverRunning ? 'stop' : 'start')}
                 disabled={serverBusy}
-                className="flex-1 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                className="flex-1 h-9 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
                 title={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"}
               >
                 {status.serverRunning ? (
                   <>
-                    <Square className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                    <Square className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
                     <span>{t('tools.killServer')}</span>
                   </>
                 ) : (
@@ -542,32 +509,30 @@ export function PlatformToolsPage({
 
         </div>
 
-        {/* ========================================================= */}
-        {/* ROW 2: INCLUDED TOOLS (4 Cards Grid)                     */}
-        {/* ========================================================= */}
-        <div className="flex flex-col gap-2.5">
-          <h4 className="text-[11px] font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
-            INCLUDED TOOLS
+        {/* ROW 2: INCLUDED TOOLS */}
+        <div className="flex flex-col gap-2">
+          <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
+            Included tools
           </h4>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {status.tools.map((tool) => (
               <div 
                 key={tool.name}
-                className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-h-[92px] hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+                className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[88px] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-colors"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-slate-900 dark:text-white text-[13px]">
+                  <span className="font-mono font-medium text-neutral-900 dark:text-[#ededed] text-[13px]">
                     {tool.name}
                   </span>
                   {tool.exists ? (
-                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2.5} />
+                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2} />
                   ) : (
                     <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-2">
+                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-2">
                   {tool.desc}
                 </p>
               </div>
@@ -575,39 +540,36 @@ export function PlatformToolsPage({
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* ROW 3: QUICK TERMINAL (Preset Chips + Input + Output Box) */}
-        {/* ========================================================= */}
-        <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-3.5 transition-colors">
+        {/* ROW 3: QUICK TERMINAL */}
+        <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
           
-          {/* Header Row: Label + Live Device Badge + Preset Chips */}
+          {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="text-[11px] font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase mr-1">
+              <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
                 {t('tools.quickCommands')}
               </span>
 
-              {/* Real Live Hardware Telemetry Pill (Only for real ADB or Fastboot connections) */}
               {deviceStatus?.adb ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/70 shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   <span>{deviceStatus.model || 'Device'} Online (ADB)</span>
                 </span>
               ) : deviceStatus?.fastboot ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/90 dark:border-blue-800/70 shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                   <span>{deviceStatus.model || 'Device'} Online (Fastboot)</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/80">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-normal bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border border-black/[0.06] dark:border-white/[0.06]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b]" />
                   <span>{deviceStatus?.connected ? `${deviceStatus.model || 'Device'} (MTP Mode)` : 'Waiting for ADB / Fastboot device'}</span>
                 </span>
               )}
             </div>
 
             {/* Quick Command Chips */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {presetChips.map((chip) => {
                 const isSelected = command === chip;
                 return (
@@ -618,10 +580,10 @@ export function PlatformToolsPage({
                       handleRunCommand(chip);
                     }}
                     className={cn(
-                      "px-3 py-1 rounded-full font-mono text-xs font-medium border transition-all cursor-pointer shadow-2xs",
+                      "px-2.5 py-1 rounded-md font-mono text-xs border transition-colors cursor-pointer",
                       isSelected
-                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
-                        : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700/80"
+                        ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/25 font-medium"
+                        : "bg-[#fafafa] dark:bg-[#232325] hover:bg-neutral-100 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
                     )}
                   >
                     {chip}
@@ -632,9 +594,9 @@ export function PlatformToolsPage({
           </div>
 
           {/* Interactive Command Input Box */}
-          <div className="flex items-center gap-2.5">
-            <div className="flex-1 flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/10 shadow-2xs transition-all">
-              <span className="font-mono text-slate-400 dark:text-slate-500 text-xs font-bold mr-2 select-none">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 h-9 flex items-center bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg px-3 focus-within:border-emerald-600/60 dark:focus-within:border-emerald-500/60 transition-colors">
+              <span className="font-mono text-neutral-400 dark:text-[#85858b] text-xs font-medium mr-2 select-none">
                 {'>'}
               </span>
               <input
@@ -645,27 +607,26 @@ export function PlatformToolsPage({
                   if (e.key === 'Enter') handleRunCommand();
                 }}
                 placeholder="adb devices"
-                className="w-full font-mono text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-transparent focus:outline-none"
+                className="w-full font-mono text-xs text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 dark:placeholder:text-[#85858b] bg-transparent focus:outline-none"
               />
             </div>
 
             <button
               onClick={() => handleRunCommand()}
               disabled={terminalRunning || !command.trim()}
-              className="px-6 py-2 bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-600 active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+              className="h-9 px-5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50"
             >
               {terminalRunning ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : null}
-              <span>{terminalRunning ? 'Running...' : t('tools.terminalRun')}</span>
+              <span>{terminalRunning ? 'Running' : t('tools.terminalRun')}</span>
             </button>
           </div>
 
           {/* Terminal Output Screen */}
-          <div className="bg-slate-50/90 dark:bg-[#070b14] border border-slate-200/80 dark:border-slate-800/80 rounded-xl p-4 font-mono text-xs text-slate-800 dark:text-slate-200 leading-relaxed min-h-[92px] max-h-[190px] overflow-y-auto whitespace-pre-wrap select-text shadow-inner transition-colors custom-scrollbar-slim">
+          <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg p-3.5 font-mono text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed min-h-[88px] max-h-[180px] overflow-y-auto whitespace-pre-wrap select-text transition-colors custom-scrollbar-slim">
             {terminalOutput ? (
               terminalOutput.split('\n').map((line, idx) => {
-                // Syntax coloring for device lines
                 const isDeviceLine = /\bdevice\b/i.test(line) && !line.startsWith('List of');
                 const isUnauthorized = /\bunauthorized\b/i.test(line);
                 const isFastboot = /\bfastboot\b/i.test(line);
@@ -676,12 +637,12 @@ export function PlatformToolsPage({
                     {isDeviceLine ? (
                       <span>
                         {line.replace(/\bdevice\b/, '')}
-                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">device</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">device</span>
                       </span>
                     ) : isUnauthorized ? (
                       <span className="text-amber-600 dark:text-amber-400 font-medium">{line}</span>
                     ) : isFastboot ? (
-                      <span className="text-amber-600 dark:text-amber-400 font-bold">{line}</span>
+                      <span className="text-amber-600 dark:text-amber-400 font-medium">{line}</span>
                     ) : isError ? (
                       <span className="text-red-600 dark:text-red-400 font-medium">{line}</span>
                     ) : (
@@ -691,7 +652,7 @@ export function PlatformToolsPage({
                 );
               })
             ) : (
-              <span className="text-slate-400 dark:text-slate-500">Terminal ready. Type a command above and click Run.</span>
+              <span className="text-neutral-400 dark:text-[#85858b]">Terminal ready. Run an ADB or Fastboot command above.</span>
             )}
           </div>
 

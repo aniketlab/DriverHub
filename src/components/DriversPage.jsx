@@ -1,14 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { 
   Terminal, 
-  ArrowDownToLine, 
   Cpu, 
   Search, 
   Check, 
   RefreshCw, 
   Loader2, 
   X, 
-  ShieldCheck, 
   Download,
   AlertCircle,
   Volume2,
@@ -26,83 +24,75 @@ function cn(...inputs) {
 export const DRIVER_DEFS = [
   {
     id: 'adb',
-    category: 'PLATFORM TOOLS',
+    category: 'Platform Tools',
     title: 'ADB Platform-Tools',
-    desc: 'adb and fastboot binaries, PATH set up automatically',
+    desc: 'ADB and Fastboot binaries registered in system PATH',
     modeTag: 'ADB',
-    modeColor: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'terminal',
-    iconBg: 'bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/60 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 dark:shadow-[0_0_12px_rgba(16,185,129,0.2)]',
   },
   {
     id: 'google_usb',
-    category: 'GOOGLE',
+    category: 'Google',
     title: 'Google USB Driver',
-    desc: 'Detects your phone in ADB mode',
+    desc: 'WinUSB driver for ADB debugging over USB',
     modeTag: 'ADB',
-    modeColor: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
-    iconBg: 'bg-amber-50 dark:bg-amber-500/15 border border-amber-200/60 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 dark:shadow-[0_0_12px_rgba(245,158,11,0.2)]',
   },
   {
     id: 'google_bootloader',
-    category: 'GOOGLE',
+    category: 'Google',
     title: 'Google Bootloader Interface',
-    desc: 'Detects your phone in Fastboot mode',
+    desc: 'WinUSB driver for Fastboot and Bootloader mode',
     modeTag: 'Fastboot',
-    modeColor: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
-    iconBg: 'bg-amber-50 dark:bg-amber-500/15 border border-amber-200/60 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 dark:shadow-[0_0_12px_rgba(245,158,11,0.2)]',
   },
   {
     id: 'mtk_vcom',
-    category: 'MEDIATEK (MTK)',
+    category: 'MediaTek (MTK)',
     title: 'MTK VCOM Preloader',
-    desc: 'Preloader mode for flashing MTK phones',
+    desc: 'Preloader COM port driver for flashing MediaTek devices',
     modeTag: 'Preloader',
-    modeColor: 'bg-blue-50 dark:bg-sky-950/60 text-blue-700 dark:text-sky-300 border-blue-200/60 dark:border-sky-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
-    iconBg: 'bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-500/30 text-blue-600 dark:text-sky-400 dark:shadow-[0_0_12px_rgba(14,165,233,0.2)]',
   },
   {
     id: 'mtk_brom',
-    category: 'MEDIATEK (MTK)',
+    category: 'MediaTek (MTK)',
     title: 'MTK BROM Driver',
-    desc: 'BROM mode for unbricking MTK phones',
+    desc: 'BootROM USB driver for unbricking MediaTek devices',
     modeTag: 'BROM',
-    modeColor: 'bg-blue-50 dark:bg-sky-950/60 text-blue-700 dark:text-sky-300 border-blue-200/60 dark:border-sky-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
-    iconBg: 'bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-500/30 text-blue-600 dark:text-sky-400 dark:shadow-[0_0_12px_rgba(14,165,233,0.2)]',
   },
   {
     id: 'unisoc_spd',
-    category: 'UNISOC (SPREADTRUM)',
+    category: 'Unisoc (Spreadtrum)',
     title: 'Unisoc / Spreadtrum (SPD) Drivers',
-    desc: 'Diag & Flash mode for Unisoc SC9863, Tiger T606/T612/T616 budget phones',
+    desc: 'Diag and Flash USB drivers for Unisoc Tiger and SC processors',
     modeTag: 'SPRD Diag',
-    modeColor: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200/60 dark:border-purple-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
-    iconBg: 'bg-purple-50 dark:bg-purple-500/15 border border-purple-200/60 dark:border-purple-500/30 text-purple-600 dark:text-purple-400 dark:shadow-[0_0_12px_rgba(168,85,247,0.2)]',
   },
   {
     id: 'qualcomm_9008',
-    category: 'QUALCOMM (SNAPDRAGON)',
+    category: 'Qualcomm (Snapdragon)',
     title: 'Qualcomm HS-USB QDLoader 9008',
-    desc: 'Emergency Download (EDL) mode for unbricking and flashing Qualcomm Snapdragon devices (Hold Vol+ & Vol- and connect)',
+    desc: 'Emergency Download (EDL) driver for unbricking Snapdragon phones',
     modeTag: 'EDL 9008',
-    modeColor: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200/60 dark:border-rose-800/80',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
-    iconBg: 'bg-rose-50 dark:bg-rose-500/15 border border-rose-200/60 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 dark:shadow-[0_0_12px_rgba(244,63,94,0.2)]',
   },
   {
     id: 'usbdk',
-    category: 'KERNEL USB FILTER',
+    category: 'Kernel USB Filter',
     title: 'UsbDk USB Development Kit',
-    desc: 'Low-level USB driver for MediaTek BROM auth bypass & high-speed packet filtering',
-    modeTag: 'Kernel Hook',
-    modeColor: 'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border-cyan-200/60 dark:border-cyan-800/80',
+    desc: 'Kernel-level USB filter driver for BROM auth bypass and flashing',
+    modeTag: 'Kernel filter',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'chip',
-    iconBg: 'bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200/60 dark:border-cyan-500/30 text-cyan-600 dark:text-cyan-400 dark:shadow-[0_0_12px_rgba(6,182,212,0.2)]',
   }
 ];
 
@@ -351,42 +341,41 @@ export function DriversPage({
   const renderIcon = (type) => {
     switch (type) {
       case 'terminal':
-        return <Terminal className="w-5 h-5 stroke-[2.2] transition-transform duration-200 group-hover:scale-110" />;
+        return <Terminal className="w-4 h-4 stroke-[1.75]" />;
       case 'chip':
-        return <Cpu className="w-5 h-5 stroke-[2.2] transition-transform duration-200 group-hover:scale-110" />;
+        return <Cpu className="w-4 h-4 stroke-[1.75]" />;
       case 'download':
       default:
-        return <Download className="w-5 h-5 stroke-[2.2] transition-transform duration-200 group-hover:scale-110" />;
+        return <Download className="w-4 h-4 stroke-[1.75]" />;
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto no-drag-region p-6 pt-5 select-none min-w-0">
-      <div className="max-w-4xl w-full mx-auto flex flex-col gap-6 flex-1 min-w-0">
+    <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-hidden no-drag-region select-none min-w-0">
+      <div className="flex-1 overflow-y-auto p-6 pt-5 min-w-0">
+        <div className="max-w-4xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
-        {/* ========================================================= */}
-        {/* TOP HEADER & SEARCH                                       */}
-        {/* ========================================================= */}
+        {/* TOP HEADER & SEARCH */}
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
               {t('drivers.title')}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium transition-all duration-300">
+            <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 font-normal tabular-nums">
               {counts.all} packages · {counts.installed} installed · {counts.needAttention} need attention
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {/* Search Input Box with Focus Glow */}
-            <div className="relative w-64 group">
-              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200 group-focus-within:text-emerald-600 dark:group-focus-within:text-emerald-400" />
+          <div className="flex items-center gap-2">
+            {/* Search Input */}
+            <div className="relative w-60 group">
+              <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-150 group-focus-within:text-neutral-700 dark:group-focus-within:text-[#ededed]" />
               <input
                 type="text"
                 placeholder={t('drivers.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-7 py-2 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/90 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-500 shadow-2xs transition-all duration-200"
+                className="w-full h-9 pl-8 pr-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-lg text-xs text-neutral-900 dark:text-[#ededed] placeholder-neutral-400 dark:placeholder-[#85858b] focus:outline-none focus:border-emerald-600/60 dark:focus:border-emerald-500/60 transition-colors duration-150"
               />
               {searchQuery && (
                 <button 
@@ -394,14 +383,14 @@ export function DriversPage({
                     haptic.tick();
                     setSearchQuery('');
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 active:scale-75 transition-all cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-[#85858b] hover:text-neutral-700 dark:hover:text-[#ededed] cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
               )}
             </div>
 
-            {/* Quick Refresh Status Button with Haptic */}
+            {/* Refresh Status Button */}
             <button
               onClick={() => {
                 haptic.tick();
@@ -409,48 +398,46 @@ export function DriversPage({
               }}
               disabled={isScanning || isInstalling}
               title="Re-scan DriverStore"
-              className="p-2 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.96] rounded-xl text-slate-600 dark:text-slate-300 shadow-2xs transition-all duration-150 cursor-pointer disabled:opacity-50"
+              className="w-9 h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+              <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
             </button>
 
-            {/* Tactile Audio Mute / Unmute Toggle */}
+            {/* Tactile Audio Toggle */}
             <button
               onClick={() => {
                 const next = haptic.toggle();
                 setSoundEnabled(next);
               }}
-              title={soundEnabled ? "Tactile Audio: Enabled (Click to mute)" : "Tactile Audio: Muted (Click to unmute)"}
+              title={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"}
               className={cn(
-                "p-2 border rounded-xl shadow-2xs transition-all duration-150 cursor-pointer active:scale-[0.96] flex items-center justify-center",
+                "w-9 h-9 border rounded-lg transition-colors duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-center",
                 soundEnabled 
-                  ? "bg-white dark:bg-slate-800 border-slate-200/90 dark:border-slate-700/90 text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700" 
-                  : "bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700/60"
+                  ? "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-emerald-600 dark:text-emerald-400 hover:bg-neutral-50 dark:hover:bg-[#232325]" 
+                  : "bg-[#f4f4f5] dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-400 dark:text-[#85858b] hover:bg-neutral-200/70 dark:hover:bg-[#232325]"
               )}
             >
               {soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Volume2 className="w-4 h-4 stroke-[1.75]" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                <VolumeX className="w-4 h-4 stroke-[1.75]" />
               )}
             </button>
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* FILTER TABS / PILLS (MAGNETIC SLIDING INDICATOR)          */}
-        {/* ========================================================= */}
+        {/* FILTER TABS (SLIDING INDICATOR) */}
         <div 
           ref={tabsContainerRef} 
-          className="relative flex items-center p-1 bg-slate-200/50 dark:bg-slate-800/60 backdrop-blur-sm rounded-xl w-fit border border-slate-200/70 dark:border-slate-700/60 shadow-2xs select-none transition-colors"
+          className="relative flex items-center p-1 bg-[#f4f4f5] dark:bg-[#0f0f10] rounded-lg w-fit border border-black/[0.06] dark:border-white/[0.06] select-none transition-colors"
         >
-          {/* Smooth Sliding Magnetic Background Pill */}
+          {/* Sliding Pill */}
           <div
-            className="absolute left-0 top-1 bottom-1 bg-white dark:bg-slate-700 rounded-lg shadow-[0_1px_3px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.03)] border border-slate-900/[0.04] dark:border-slate-600/50 pointer-events-none transition-colors"
+            className="absolute left-0 top-1 bottom-1 bg-white dark:bg-[#232325] rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-black/[0.06] dark:border-white/[0.08] pointer-events-none transition-colors"
             style={{
               transform: `translateX(${indicatorStyle.left}px)`,
               width: `${indicatorStyle.width}px`,
-              transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1), width 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+              transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1)',
               opacity: indicatorStyle.ready ? 1 : 0,
             }}
           />
@@ -471,18 +458,18 @@ export function DriversPage({
                   setActiveFilter(tab.id);
                 }}
                 className={cn(
-                  "relative z-10 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-200 cursor-pointer flex items-center gap-1.5 active:scale-[0.98]",
+                  "relative z-10 h-7 px-3 rounded-md text-xs transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
                   isActive
-                    ? "text-slate-900 dark:text-white font-semibold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "text-neutral-900 dark:text-[#ededed] font-medium"
+                    : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed]"
                 )}
               >
                 <span>{tab.label}</span>
                 <span className={cn(
-                  "text-[10px] min-w-[18px] h-4.5 px-1 inline-flex items-center justify-center rounded-full font-mono transition-colors",
+                  "text-[11px] font-mono tabular-nums transition-colors",
                   isActive
-                    ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold"
-                    : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
+                    ? "text-neutral-600 dark:text-[#a1a1a6]"
+                    : "text-neutral-400 dark:text-[#85858b]"
                 )}>
                   {tab.count}
                 </span>
@@ -491,28 +478,26 @@ export function DriversPage({
           })}
         </div>
 
-        {/* ========================================================= */}
-        {/* DRIVERS LIST GROUPED BY CATEGORY (CASCADE ANIMATION)      */}
-        {/* ========================================================= */}
-        <div className="flex flex-col gap-5 flex-1 pb-16">
+        {/* DRIVERS LIST GROUPED BY CATEGORY */}
+        <div className="flex flex-col gap-5 pb-4">
           {groupedCategories.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center flex flex-col items-center justify-center gap-2 shadow-2xs my-4 animate-card-in">
-              <AlertCircle className="w-7 h-7 text-slate-400 dark:text-slate-500" />
-              <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t('drivers.noDrivers')}</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500 max-w-sm">
-                Try adjusting your search query or switching the filter tab.
+            <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2">
+              <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
+              <h4 className="text-sm font-medium text-neutral-800 dark:text-[#ededed]">{t('drivers.noDrivers')}</h4>
+              <p className="text-xs text-neutral-500 dark:text-[#85858b] max-w-sm">
+                Adjust the search query or switch filters above
               </p>
             </div>
           ) : (
-            groupedCategories.map(([category, items], catIdx) => (
-              <div key={category} className="flex flex-col gap-2.5">
+            groupedCategories.map(([category, items]) => (
+              <div key={category} className="flex flex-col gap-2">
                 {/* Category Header */}
-                <h3 className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase px-1 transition-opacity duration-300">
+                <h3 className="text-xs font-medium text-neutral-500 dark:text-[#85858b] px-1">
                   {category}
                 </h3>
 
                 {/* Category Cards */}
-                <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-2">
                   {items.map((item) => {
                     const isChecked = selectedIds.has(item.id);
                     const isCardInstalling = item.isThisInstalling;
@@ -522,66 +507,61 @@ export function DriversPage({
                       <div
                         key={item.id}
                         className={cn(
-                          "group bg-white dark:bg-slate-900/95 rounded-2xl p-4 transition-all duration-300 shadow-2xs flex flex-col gap-3 relative overflow-hidden",
-                          isCardInstalling && "animate-card-installing border-emerald-500/80 ring-2 ring-emerald-500/20",
-                          isRecentlyInstalled && "animate-shockwave-burst border-emerald-500 ring-4 ring-emerald-500/25",
-                          !isCardInstalling && !isRecentlyInstalled && (
-                            isChecked 
-                              ? "border-2 border-emerald-500 ring-4 ring-emerald-500/10 shadow-xs" 
-                              : "border border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs"
-                          )
+                          "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col gap-3 relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+                          isCardInstalling
+                            ? "border-emerald-600/60 dark:border-emerald-500/60"
+                            : isChecked
+                              ? "border-emerald-600/45 dark:border-emerald-500/45 bg-emerald-600/[0.02] dark:bg-emerald-500/[0.03]"
+                              : "border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.14] dark:hover:border-white/[0.14]"
                         )}
                       >
                         <div className="flex items-center justify-between gap-4">
                           
                           {/* Left: Checkbox + Icon + Details */}
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            {/* Checkbox with Smooth Pop */}
+                          <div className="flex items-center gap-3 min-w-0">
+                            {/* Checkbox */}
                             <button
                               type="button"
                               onClick={() => handleToggleSelect(item.id)}
                               className={cn(
-                                "w-5 h-5 rounded-md border flex items-center justify-center transition-all duration-150 cursor-pointer shrink-0 active:scale-90",
+                                "w-4 h-4 rounded border flex items-center justify-center transition-colors duration-150 cursor-pointer shrink-0 active:scale-95",
                                 isChecked
-                                  ? "bg-emerald-600 border-emerald-600 text-white shadow-2xs"
-                                  : "border-slate-300 dark:border-slate-600 hover:border-slate-400 bg-white dark:bg-slate-800"
+                                  ? "bg-emerald-600 dark:bg-emerald-500 border-emerald-600 dark:border-emerald-500 text-white dark:text-[#092018]"
+                                  : "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 bg-white dark:bg-[#232325]"
                               )}
                             >
-                              {isChecked && <Check className="w-3.5 h-3.5 stroke-[3] animate-check-pop" />}
+                              {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
                             </button>
 
-                            {/* Icon Squircle */}
-                            <div className={cn(
-                              "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs transition-transform duration-200 group-hover:scale-[1.03]",
-                              item.iconBg
-                            )}>
+                            {/* Icon Box */}
+                            <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center shrink-0">
                               {renderIcon(item.iconType)}
                             </div>
 
                             {/* Title & Description */}
                             <div className="flex flex-col min-w-0">
                               <div className="flex items-center gap-2">
-                                <h4 className="text-[13px] font-bold text-slate-800 dark:text-white truncate">
+                                <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
                                   {item.title}
                                 </h4>
                                 {item.version && (
-                                  <span className="text-[10px] text-slate-400 dark:text-slate-400 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">
+                                  <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.06]">
                                     v{item.version}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] truncate mt-0.5">
                                 {item.desc}
                               </p>
                             </div>
                           </div>
 
-                          {/* Right: Mode Badge + Status Badge + Morphing Action Capsule */}
-                          <div className="flex items-center gap-3 shrink-0">
+                          {/* Right: Mode Tag + Status + Action */}
+                          <div className="flex items-center gap-2.5 shrink-0">
                             
                             {/* Mode Tag */}
                             <span className={cn(
-                              "text-[11px] font-semibold px-3 py-1 rounded-full border border-transparent select-none",
+                              "text-[11px] font-mono px-2 py-0.5 rounded-md border select-none",
                               item.modeColor
                             )}>
                               {item.modeTag}
@@ -589,53 +569,36 @@ export function DriversPage({
 
                             {/* Status Badge */}
                             <span className={cn(
-                              "text-xs font-medium px-3.5 py-1 rounded-full select-none transition-all duration-200",
-                              item.status === 'installed' && "bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300",
-                              item.status === 'updates' && "bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 animate-pulse",
-                              item.status === 'not_installed' && "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                              "text-[11px] font-medium px-2 py-0.5 rounded-md border select-none transition-colors",
+                              item.status === 'installed' && "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/20",
+                              item.status === 'updates' && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+                              item.status === 'not_installed' && "bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border-black/[0.06] dark:border-white/[0.06]"
                             )}>
                               {item.statusLabel}
                             </span>
 
-                            {/* Morphing Action Engine: Idle -> Cyber-Capsule -> SVG Locked */}
+                            {/* Action Control */}
                             {isCardInstalling ? (
-                              <div className="relative min-w-[145px] h-8 bg-slate-950 border border-emerald-500/50 rounded-xl overflow-hidden flex items-center justify-between px-3 shadow-inner animate-luxury-in">
-                                {/* Staging Fill Level */}
-                                <div 
-                                  className="absolute inset-y-0 left-0 bg-emerald-600/35 transition-all duration-300 pointer-events-none"
-                                  style={{ width: `${Math.max(item.progress, 12)}%` }}
-                                />
-                                {/* Laser Shimmer Sweep */}
-                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/25 to-transparent w-full pointer-events-none animate-laser-sweep" />
-                                
-                                {/* Left Telemetry Tag */}
-                                <div className="relative z-10 flex items-center gap-1.5 text-emerald-400 text-[10px] font-mono tracking-wider font-semibold">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                                  <span>STAGING</span>
-                                </div>
-
-                                {/* Right Percentage */}
-                                <span className="relative z-10 text-emerald-300 font-mono font-bold text-xs tracking-tight">
+                              <div className="min-w-[112px] h-8 px-2.5 bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/30 rounded-lg flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-medium text-neutral-700 dark:text-[#ededed]">Installing</span>
+                                <span className="text-emerald-700 dark:text-emerald-400 font-mono font-medium tabular-nums text-xs">
                                   {item.progress}%
                                 </span>
                               </div>
                             ) : isRecentlyInstalled ? (
-                              <div className="min-w-[105px] h-8 px-2.5 bg-emerald-500/10 dark:bg-emerald-950/60 border border-emerald-500/40 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs animate-luxury-in font-medium text-xs select-none">
-                                <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                                  <circle className="animate-draw-circle" cx="12" cy="12" r="10" />
-                                  <path className="animate-draw-check" d="M8 12.5l2.5 2.5 5.5-5.5" />
-                                </svg>
-                                <span className="font-mono text-[11px] font-bold tracking-tight text-emerald-800 dark:text-emerald-300">SIGNED</span>
+                              <div className="min-w-[84px] h-8 px-2.5 bg-emerald-600/10 border border-emerald-600/25 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center justify-center gap-1.5 text-xs font-medium select-none">
+                                <Check className="w-3.5 h-3.5 stroke-[2.2]" />
+                                <span>Verified</span>
                               </div>
                             ) : (
                               <button
                                 onClick={() => handleInstallSingle(item.id)}
                                 disabled={isInstalling}
                                 className={cn(
-                                  "min-w-[84px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed",
+                                  "min-w-[84px] h-8 px-3 text-xs font-medium rounded-lg transition-colors duration-150 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed",
                                   item.status === 'installed'
-                                    ? "bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300"
-                                    : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-700/20 hover:shadow-xs"
+                                    ? "bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:bg-neutral-50 dark:hover:bg-[#2c2c30]"
+                                    : "bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018]"
                                 )}
                               >
                                 <span>{item.actionLabel}</span>
@@ -646,28 +609,22 @@ export function DriversPage({
 
                         </div>
 
-                        {/* Inline Cyber-Clean Progress Bar & Live Kernel Telemetry */}
+                        {/* Inline Progress Bar */}
                         {isCardInstalling && (
-                          <div className="mt-1 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2 animate-luxury-in">
+                          <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5 animate-luxury-in">
                             <div className="flex items-center justify-between text-[11px] font-mono">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
-                                <span className="text-slate-600 dark:text-slate-300 font-mono text-[10px] truncate max-w-md">
-                                  {item.progressMessage || 'Injecting INF package into Windows DriverStore...'}
-                                </span>
-                                <span className="text-emerald-500 font-bold animate-cursor-blink text-[10px]">█</span>
-                              </div>
-                              <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono text-xs shrink-0">
+                              <span className="text-neutral-600 dark:text-[#a1a1a6] truncate max-w-md">
+                                {item.progressMessage || 'Injecting INF package into Windows DriverStore'}
+                              </span>
+                              <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums text-xs shrink-0">
                                 {item.progress}%
                               </span>
                             </div>
-                            <div className="relative w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                            <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] h-1.5 rounded-full overflow-hidden">
                               <div 
-                                className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-full transition-all duration-300 relative overflow-hidden"
+                                className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-300"
                                 style={{ width: `${Math.max(item.progress, 5)}%` }}
-                              >
-                                <div className="absolute inset-0 bg-white/40 animate-laser-sweep pointer-events-none" />
-                              </div>
+                              />
                             </div>
                           </div>
                         )}
@@ -682,15 +639,14 @@ export function DriversPage({
           )}
         </div>
 
+        </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* FLOATING STICKY ACTION BAR AT BOTTOM                      */}
-      {/* ========================================================= */}
-      <div className="sticky bottom-0 left-0 right-0 mt-auto pt-2 pb-1 bg-gradient-to-t from-slate-50 dark:from-[#0a0f1d] via-slate-50/90 dark:via-[#0a0f1d]/90 to-transparent">
-        <div className="max-w-4xl mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-3.5 px-5 shadow-lg flex items-center justify-between gap-4 transition-colors">
+      {/* DOCKED BOTTOM ACTION FOOTER (Never overlaps driver cards) */}
+      <div className="shrink-0 bg-white dark:bg-[#0f0f10] border-t border-black/[0.08] dark:border-white/[0.08] px-6 py-3 transition-colors">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
           
-          {/* Left: Spring Toggle Switch for Restore Point */}
+          {/* Left: Restore Point Toggle */}
           <div className="flex items-center gap-3 select-none">
             <button
               type="button"
@@ -698,36 +654,31 @@ export function DriversPage({
               aria-checked={createRestorePoint}
               onClick={handleToggleRestorePoint}
               className={cn(
-                "w-11 h-6 rounded-full transition-colors duration-200 cursor-pointer focus:outline-none shrink-0 p-0.5 shadow-inner flex items-center active:scale-[0.96]",
-                createRestorePoint ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                "clean-switch",
+                createRestorePoint && "is-checked"
               )}
             >
-              <span
-                className={cn(
-                  "w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ease-out pointer-events-none",
-                  createRestorePoint ? "translate-x-5" : "translate-x-0"
-                )}
-              />
+              <span className="clean-switch-thumb" />
             </button>
             <div className="flex flex-col">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">
+              <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                 {t('settings.restorePoint')}
               </span>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 leading-tight">
+              <span className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-tight">
                 {t('settings.restorePointDesc')}
               </span>
             </div>
           </div>
 
           {/* Right: Selection Counter + Select All + Install Selected */}
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 font-sans transition-all duration-200">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-normal text-neutral-500 dark:text-[#85858b] tabular-nums">
               {selectedIds.size} selected
             </span>
 
             <button
               onClick={handleToggleSelectAll}
-              className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs shadow-2xs transition-all duration-150 cursor-pointer"
+              className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors duration-150 cursor-pointer"
             >
               {isAllVisibleSelected ? "Deselect all" : "Select all"}
             </button>
@@ -736,26 +687,22 @@ export function DriversPage({
               onClick={handleInstallSelected}
               disabled={selectedIds.size === 0 || isInstalling}
               className={cn(
-                "relative overflow-hidden px-5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-300 cursor-pointer flex items-center gap-2",
+                "h-9 px-4 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center gap-2",
                 isInstalling
-                  ? "bg-slate-950 border border-emerald-500/50 text-emerald-400 shadow-inner min-w-[215px] justify-between"
-                  : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-sm shadow-emerald-700/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
+                  ? "bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/35 text-emerald-700 dark:text-emerald-400 min-w-[168px] justify-between"
+                  : "bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] disabled:opacity-45 disabled:cursor-not-allowed"
               )}
             >
               {isInstalling ? (
                 <>
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/20 to-transparent animate-laser-sweep pointer-events-none" />
-                  <div className="relative z-10 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                    <span className="font-mono text-emerald-300 text-[11px] tracking-wide">STAGING DRIVERS...</span>
-                  </div>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400 relative z-10" />
+                  <span className="font-mono text-xs">Installing drivers</span>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 </>
               ) : (
                 <div className="flex items-center gap-1.5">
                   <span>{t('dashboard.installSelected')}</span>
                   {selectedIds.size > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-white/25 border border-white/20 rounded-full text-[11px] font-bold text-white tabular-nums leading-none shadow-2xs">
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono tabular-nums leading-none">
                       {selectedIds.size}
                     </span>
                   )}

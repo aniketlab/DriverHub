@@ -3,7 +3,6 @@ import {
   Check, 
   RefreshCw, 
   FolderOpen, 
-  ShieldCheck, 
   ShieldAlert,
   CheckCircle2,
   AlertCircle, 
@@ -13,14 +12,9 @@ import {
   FileText, 
   Bug, 
   ArrowLeft, 
-  RotateCcw, 
-  Smartphone, 
   Loader2,
   X,
-  Sparkles,
-  Download,
   ArrowDownToLine,
-  Rocket,
   Sun,
   Moon,
   Monitor
@@ -32,7 +26,7 @@ import { haptic } from '../utils/soundEffects';
 
 function GithubIcon(props) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
       <path d="M9 18c-4.51 2-5-2-7-2" />
     </svg>
@@ -41,6 +35,30 @@ function GithubIcon(props) {
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
+}
+
+function Switch({ checked, onChange, disabled = false }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => {
+        if (!disabled) {
+          haptic.tick();
+          onChange(!checked);
+        }
+      }}
+      className={cn(
+        "clean-switch",
+        checked && "is-checked",
+        disabled && "opacity-50 cursor-not-allowed"
+      )}
+    >
+      <span className="clean-switch-thumb" />
+    </button>
+  );
 }
 
 function formatBytes(bytes) {
@@ -96,8 +114,6 @@ export function SettingsPage({
   const { language, setLanguage, t, supportedLanguages } = useLanguage();
   const [currentView, setCurrentView] = useState('settings'); // 'settings' | 'about'
   const [viewTransition, setViewTransition] = useState('forward'); // 'forward' | 'backward'
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [isElevating, setIsElevating] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [lastCheckedTime, setLastCheckedTime] = useState('Today, 10:40 AM');
@@ -199,8 +215,6 @@ export function SettingsPage({
         }
       } catch (err) {
         console.warn('Could not load settings:', err);
-      } finally {
-        if (isMounted) setLoading(false);
       }
     };
     loadRealSettings();
@@ -388,70 +402,45 @@ export function SettingsPage({
     }
   };
 
-  // Clean, Smooth Physics Switch Toggle (Zero external glow, pure silky GPU slide)
-  const Switch = ({ checked, onChange, disabled = false }) => (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => {
-        if (!disabled) {
-          haptic.tick();
-          onChange(!checked);
-        }
-      }}
-      className={cn(
-        "clean-switch",
-        checked && "is-checked",
-        disabled && "opacity-50 cursor-not-allowed"
-      )}
-    >
-      <span className="clean-switch-thumb" />
-    </button>
-  );
-
   return (
     <div ref={pageContainerRef} className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
       <div className="max-w-5xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
-        {/* ========================================================= */}
-        {/* VIEW 1: SETTINGS OVERVIEW PAGE                            */}
-        {/* ========================================================= */}
+        {/* VIEW 1: SETTINGS OVERVIEW PAGE */}
         {currentView === 'settings' ? (
           <div className={cn("flex flex-col gap-5 min-w-0", viewTransition === 'backward' ? "animate-motion-slide-backward" : "animate-motion-tab-enter")}>
             {/* Header */}
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
                 {t('settings.title')}
               </h2>
-              <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
+              <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 font-normal">
                 {t('settings.subtitle')}
               </p>
             </div>
 
-            {/* Top 2 Cards: GENERAL & INSTALLATION */}
+            {/* Top 2 Cards: General & Installation */}
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* 1. GENERAL CARD (Cols 1-6) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-4 transition-colors">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('settings.general')}
                 </span>
 
                 <div className="flex flex-col gap-4">
-                  {/* Row 1: Theme Selector (Light, Dark, System) */}
+                  {/* Row 1: Theme Selector */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.theme')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.themeDesc')}
                       </span>
                     </div>
 
-                    <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/60 shadow-2xs gap-0.5">
+                    <div className="inline-flex items-center bg-[#f4f4f5] dark:bg-[#0f0f10] p-1 rounded-lg border border-black/[0.06] dark:border-white/[0.06] gap-0.5 shrink-0">
                       {[
                         { id: 'light', label: t('settings.themeLight'), icon: Sun },
                         { id: 'dark', label: t('settings.themeDark'), icon: Moon },
@@ -468,13 +457,13 @@ export function SettingsPage({
                               updateSetting('theme', m.id, e);
                             }}
                             className={cn(
-                              "px-2.5 py-1 text-xs font-semibold rounded-lg capitalize transition-all duration-200 cursor-pointer active:scale-95 flex items-center gap-1.5",
+                              "px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
                               isCurrent
-                                ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
-                                : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                ? "bg-white dark:bg-[#232325] text-neutral-900 dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                                : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed]"
                             )}
                           >
-                            <Icon className={cn("w-3.5 h-3.5", isCurrent ? "text-emerald-500" : "opacity-70")} />
+                            <Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
                             <span>{m.label}</span>
                           </button>
                         );
@@ -485,10 +474,10 @@ export function SettingsPage({
                   {/* Row 2: Language */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.language')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.languageDesc')}
                       </span>
                     </div>
@@ -501,7 +490,7 @@ export function SettingsPage({
                           setLanguage(newLang);
                           updateSetting('language', newLang);
                         }}
-                        className="appearance-none bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-xl pl-3 pr-8 py-1.5 shadow-2xs focus:outline-none focus:border-emerald-500 cursor-pointer"
+                        className="appearance-none h-8 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] text-neutral-800 dark:text-[#ededed] text-xs font-medium rounded-lg pl-3 pr-8 focus:outline-none focus:border-emerald-600/60 cursor-pointer"
                       >
                         {supportedLanguages.map(l => (
                           <option key={l.code} value={l.code}>
@@ -509,17 +498,17 @@ export function SettingsPage({
                           </option>
                         ))}
                       </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
 
                   {/* Row 3: Start with Windows */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.startWithWindows')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.startWithWindowsDesc')}
                       </span>
                     </div>
@@ -532,10 +521,10 @@ export function SettingsPage({
                   {/* Row 4: Minimize to tray */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.minimizeToTray')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.minimizeToTrayDesc')}
                       </span>
                     </div>
@@ -548,8 +537,8 @@ export function SettingsPage({
               </div>
 
               {/* 2. INSTALLATION CARD (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-4 transition-colors">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('settings.installation')}
                 </span>
 
@@ -557,10 +546,10 @@ export function SettingsPage({
                   {/* Row 1: Create restore point */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.restorePoint')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.restorePointDesc')}
                       </span>
                     </div>
@@ -573,10 +562,10 @@ export function SettingsPage({
                   {/* Row 2: Check for driver updates */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.checkUpdates')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.checkUpdatesDesc')}
                       </span>
                     </div>
@@ -587,46 +576,44 @@ export function SettingsPage({
                   </div>
 
                   {/* Row 3: Download folder */}
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
-                        {t('settings.downloadFolder')}
-                      </span>
-                    </div>
+                  <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug shrink-0">
-                        {t('settings.downloadFolderDesc')}
-                      </span>
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span 
-                          className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2.5 py-1 text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate max-w-[150px]"
-                          title={settings.downloadFolder}
-                        >
-                          {settings.downloadFolder}
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.downloadFolder')}
                         </span>
-                        <button
-                          onClick={handleChangeDownloadFolder}
-                          className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer"
-                        >
-                          {t('settings.change')}
-                        </button>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.downloadFolderDesc')}
+                        </span>
                       </div>
+                      <button
+                        onClick={handleChangeDownloadFolder}
+                        className="h-8 px-3 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0"
+                      >
+                        {t('settings.change')}
+                      </button>
+                    </div>
+                    <div 
+                      className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate"
+                      title={settings.downloadFolder}
+                    >
+                      {settings.downloadFolder}
                     </div>
                   </div>
 
                   {/* Row 4: Run as Administrator */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.runAsAdmin')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.runAsAdminDesc')}
                       </span>
                     </div>
                     {Boolean(propIsAdmin ?? settings.isAdmin) ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 rounded-xl shadow-2xs">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 border border-emerald-600/20 rounded-lg shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                         {t('settings.adminElevated')}
                       </span>
                     ) : (
@@ -634,17 +621,17 @@ export function SettingsPage({
                         type="button"
                         onClick={handleElevate}
                         disabled={isElevating}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 rounded-lg transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60 shrink-0"
                         title="Click to relaunch Driver Hub as Administrator"
                       >
                         {isElevating ? (
                           <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600 dark:text-amber-400" />
-                            <span>Requesting...</span>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Requesting</span>
                           </>
                         ) : (
                           <>
-                            <ShieldAlert className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                            <ShieldAlert className="w-3.5 h-3.5" />
                             <span>{t('settings.restartAsAdmin')}</span>
                           </>
                         )}
@@ -656,23 +643,22 @@ export function SettingsPage({
 
             </div>
 
-            {/* Bottom 2 Cards: DEVICE DETECTION & ABOUT APP TILE */}
+            {/* Bottom 2 Cards: Device Detection & About Tile */}
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* 3. DEVICE DETECTION (Cols 1-6) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-4 transition-colors">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('settings.deviceDetection')}
                 </span>
 
                 <div className="flex flex-col gap-4">
-                  {/* Row 1: Auto-detect devices */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.autoDetect')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.autoDetectDesc')}
                       </span>
                     </div>
@@ -682,13 +668,12 @@ export function SettingsPage({
                     />
                   </div>
 
-                  {/* Row 2: Connection notifications */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.notifications')}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
                         {t('settings.notificationsDesc')}
                       </span>
                     </div>
@@ -701,11 +686,10 @@ export function SettingsPage({
               </div>
 
               {/* 4. DRIVER HUB APP TILE (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex items-center justify-between gap-4 transition-colors">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-4 transition-colors">
                 
                 <div className="flex items-center gap-3.5 min-w-0">
-                  {/* Real Original Driver Hub App Icon from /logo/ */}
-                  <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow-2xs border border-emerald-200/80 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center p-1">
+                  <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
                     <img 
                       src="./logo/driverhub_app_icon_squircle.png" 
                       alt="Driver Hub" 
@@ -718,18 +702,18 @@ export function SettingsPage({
                   </div>
 
                   <div className="flex flex-col min-w-0">
-                    <h4 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                    <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                       Driver Hub
                     </h4>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Version 1.0.0 · {t('about.upToDate')}
+                    <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums whitespace-nowrap">
+                      v1.0.0 · {t('about.upToDate')}
                     </span>
                   </div>
                 </div>
 
                 <button
                   onClick={navigateToAbout}
-                  className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.95] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer shrink-0"
+                  className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors duration-150 cursor-pointer shrink-0"
                 >
                   {t('settings.aboutUpdates')}
                 </button>
@@ -737,39 +721,37 @@ export function SettingsPage({
 
             </div>
 
-            {/* Footer Row: Changes saved automatically & Reset to defaults */}
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-slate-400 dark:text-slate-500">
+            {/* Footer Row */}
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-neutral-400 dark:text-[#85858b]">
                 {t('settings.savedAuto')}
               </span>
 
               <button
                 onClick={handleResetToDefaults}
-                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl shadow-2xs transition-all cursor-pointer"
+                className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg transition-colors cursor-pointer"
               >
                 {t('settings.resetDefaults')}
               </button>
             </div>
           </div>
         ) : (
-          /* ========================================================= */
-          /* VIEW 2: ABOUT & UPDATES SUB-PAGE                          */
-          /* ========================================================= */
+          /* VIEW 2: ABOUT & UPDATES SUB-PAGE */
           <div className="flex flex-col gap-5 min-w-0 animate-motion-slide-forward">
             {/* Header & Breadcrumb Nav */}
             <div className="flex flex-col gap-1">
               <button
                 type="button"
                 onClick={navigateToSettings}
-                className="group inline-flex items-center gap-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer w-fit"
+                className="group inline-flex items-center gap-2 py-1 text-xs font-medium text-neutral-500 dark:text-[#85858b] hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer w-fit"
               >
-                <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-1 text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
+                <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5" />
                 <span>{t('nav.settings')}</span>
-                <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
-                <span className="text-slate-800 dark:text-slate-200 font-semibold">{t('settings.aboutUpdates')}</span>
+                <span className="text-neutral-300 dark:text-neutral-600 font-normal">/</span>
+                <span className="text-neutral-800 dark:text-[#ededed] font-medium">{t('settings.aboutUpdates')}</span>
               </button>
 
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight mt-1">
+              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight mt-1">
                 {t('about.title')}
               </h2>
             </div>
@@ -778,9 +760,8 @@ export function SettingsPage({
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* Left Hero Card (Cols 1-8) */}
-              <div className="col-span-12 lg:col-span-8 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-6 shadow-xs flex items-center gap-5 transition-colors">
-                {/* Real Original Driver Hub App Icon from /logo/ */}
-                <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 shadow-xs border border-emerald-200/80 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center p-1.5">
+              <div className="col-span-12 lg:col-span-8 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-5 transition-colors">
+                <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1.5">
                   <img 
                     src="./logo/driverhub_app_icon_squircle.png" 
                     alt="Driver Hub" 
@@ -793,18 +774,18 @@ export function SettingsPage({
                 </div>
 
                 <div className="flex flex-col min-w-0">
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white leading-tight tracking-tight">
+                  <h3 className="text-2xl font-semibold text-neutral-900 dark:text-[#ededed] leading-tight tracking-tight">
                     Driver Hub
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                  <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 leading-snug">
                     {t('about.subtitle')}
                   </p>
                   
                   <div className="flex items-center gap-2 mt-3 flex-wrap">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
                       Version 1.0.0
                     </span>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
                       Windows 10 / 11
                     </span>
                   </div>
@@ -812,23 +793,23 @@ export function SettingsPage({
               </div>
 
               {/* Right Update Card (Cols 9-12) */}
-              <div className="col-span-12 lg:col-span-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4 transition-colors">
+              <div className="col-span-12 lg:col-span-4 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 transition-colors">
                 <div>
                   {updateStatus === 'update_available' ? (
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                          <Sparkles className="w-3 h-3" />
+                        <div className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                          <ArrowDownToLine className="w-3 h-3" />
                         </div>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
                           {t('about.updateAvailable')} ({updateInfo?.latestVersion})
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block font-medium">
-                        {updateInfo?.assetSize ? formatBytes(updateInfo.assetSize) : 'New Release'} · GitHub OTA
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 block font-mono tabular-nums">
+                        {updateInfo?.assetSize ? formatBytes(updateInfo.assetSize) : 'Release'} · GitHub OTA
                       </span>
                       {updateInfo?.releaseNotes && (
-                        <div className="mt-2.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl text-[10.5px] text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
+                        <div className="mt-2.5 p-2.5 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg text-[11px] text-neutral-600 dark:text-[#a1a1a6] line-clamp-3 leading-relaxed">
                           {updateInfo.releaseNotes}
                         </div>
                       )}
@@ -837,17 +818,17 @@ export function SettingsPage({
                     <div>
                       <div className="flex items-center gap-2">
                         <Loader2 className="w-4 h-4 text-emerald-500 animate-spin shrink-0" />
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
-                          Downloading OTA Update...
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
+                          Downloading update
                         </span>
                       </div>
-                      <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 mt-2.5 overflow-hidden">
+                      <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] rounded-full h-1.5 mt-2.5 overflow-hidden">
                         <div 
-                          className="bg-emerald-500 h-full rounded-full transition-all duration-150"
+                          className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-150"
                           style={{ width: `${downloadProgress}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                      <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 font-mono tabular-nums">
                         <span>{downloadProgress}%</span>
                         {downloadSpeed > 0 && <span>{formatBytes(downloadSpeed)}/s</span>}
                       </div>
@@ -855,45 +836,43 @@ export function SettingsPage({
                   ) : updateStatus === 'downloaded' ? (
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <Check className="w-3 h-3" strokeWidth={3} />
+                        <div className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                          <Check className="w-3 h-3" strokeWidth={2.5} />
                         </div>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
                           {t('about.restartInstall')}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block font-medium">
-                        Package downloaded. Click below to restart & update.
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 block">
+                        Package ready to install
                       </span>
                     </div>
                   ) : updateStatus === 'error' ? (
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <div className="w-5 h-5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                           <AlertCircle className="w-3 h-3" />
                         </div>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
-                          Check Failed
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
+                          Check failed
                         </span>
                       </div>
-                      <span className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 block font-medium truncate" title={updateError}>
+                      <span className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 block truncate" title={updateError}>
                         {updateError || 'Could not connect to GitHub'}
                       </span>
                     </div>
                   ) : (
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <Check className="w-3 h-3" strokeWidth={3} />
+                        <div className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                          <Check className="w-3 h-3" strokeWidth={2.5} />
                         </div>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
                           {t('about.upToDate')}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block font-medium">
-                        {updateInfo?.status === 'no_releases'
-                          ? 'GitHub repo active · ' + t('about.lastChecked') + ' ' + lastCheckedTime
-                          : t('about.lastChecked') + ' ' + lastCheckedTime}
+                      <span className="text-[11px] text-neutral-400 dark:text-[#85858b] mt-1 block tabular-nums">
+                        {t('about.lastChecked')} {lastCheckedTime}
                       </span>
                     </div>
                   )}
@@ -904,7 +883,7 @@ export function SettingsPage({
                   <div className="flex flex-col gap-1.5">
                     <button
                       onClick={handleDownloadUpdate}
-                      className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2"
+                      className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
                     >
                       <ArrowDownToLine className="w-3.5 h-3.5" />
                       <span>{t('about.downloadOTA')}</span>
@@ -912,9 +891,9 @@ export function SettingsPage({
                     {updateInfo?.htmlUrl && (
                       <button
                         onClick={() => handleOpenUrl(updateInfo.htmlUrl)}
-                        className="w-full py-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                        className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        <span>View Release Notes</span>
+                        <span>View release notes</span>
                         <ExternalLink className="w-3 h-3" />
                       </button>
                     )}
@@ -922,23 +901,23 @@ export function SettingsPage({
                 ) : updateStatus === 'downloading' ? (
                   <button
                     disabled
-                    className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 cursor-not-allowed"
+                    className="w-full h-9 bg-[#f4f4f5] dark:bg-[#232325] text-neutral-400 dark:text-[#85858b] font-medium text-xs rounded-lg flex items-center justify-center gap-2 cursor-not-allowed"
                   >
-                    <span>Downloading in background...</span>
+                    <span>Downloading</span>
                   </button>
                 ) : updateStatus === 'downloaded' ? (
                   <button
                     onClick={handleInstallUpdate}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Rocket className="w-3.5 h-3.5" />
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
                     <span>{t('about.restartInstall')}</span>
                   </button>
                 ) : (
                   <button
                     onClick={handleCheckForUpdates}
                     disabled={checkingUpdate}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full h-9 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />
                     <span>{checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}</span>
@@ -948,127 +927,123 @@ export function SettingsPage({
 
             </div>
 
-            {/* Middle 2 Cards: APP DETAILS & LINKS */}
+            {/* Middle 2 Cards: App Details & Links */}
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
-              {/* APP DETAILS (Cols 1-6) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-3 transition-colors">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+              {/* APP DETAILS */}
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.appDetails')}
                 </span>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
                   <div className="flex items-center justify-between py-2.5 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">{t('about.version')}</span>
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">1.0.0</span>
+                    <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.version')}</span>
+                    <span className="font-mono font-medium tabular-nums text-neutral-900 dark:text-[#ededed]">1.0.0</span>
                   </div>
 
                   <div className="flex items-center justify-between py-2.5 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">{t('about.platform')}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">Windows 10 / 11, 64-bit</span>
+                    <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.platform')}</span>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Windows 10 / 11, 64-bit</span>
                   </div>
 
                   <div className="flex items-center justify-between py-2.5 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">{t('about.bundledTools')}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">ADB, Fastboot</span>
+                    <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.bundledTools')}</span>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">ADB, Fastboot</span>
                   </div>
 
                   <div className="flex items-center justify-between py-2.5 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">{t('about.driverPacks')}</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">Google USB, MediaTek</span>
+                    <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.driverPacks')}</span>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Google USB, Qualcomm, MTK, Unisoc</span>
                   </div>
                 </div>
               </div>
 
-              {/* LINKS (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col gap-3 transition-colors">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+              {/* LINKS */}
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.links')}
                 </span>
 
                 <div className="flex flex-col gap-1">
-                  {/* What is new (changelog) */}
                   <button
                     onClick={() => setShowChangelogModal(true)}
-                    className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors text-left cursor-pointer group"
+                    className="w-full h-9 flex items-center justify-between px-2.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-[#232325] transition-colors text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <FileText className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 transition-colors" />
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                      <FileText className="w-4 h-4 stroke-[1.75] text-neutral-500 dark:text-[#85858b] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                      <span className="text-xs font-medium text-neutral-700 dark:text-[#ededed]">
                         {t('about.changelog')}
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-neutral-400 dark:text-[#85858b] group-hover:translate-x-0.5 transition-transform" />
                   </button>
 
-                  {/* Report an issue */}
                   <button
                     onClick={() => handleOpenUrl('https://github.com/aniketlab/DriverHub/issues')}
-                    className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors text-left cursor-pointer group"
+                    className="w-full h-9 flex items-center justify-between px-2.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-[#232325] transition-colors text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Bug className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 transition-colors" />
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                      <Bug className="w-4 h-4 stroke-[1.75] text-neutral-500 dark:text-[#85858b] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                      <span className="text-xs font-medium text-neutral-700 dark:text-[#ededed]">
                         {t('about.reportIssue')}
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-neutral-400 dark:text-[#85858b] group-hover:translate-x-0.5 transition-transform" />
                   </button>
 
-                  {/* Open source on GitHub */}
                   <button
                     onClick={() => handleOpenUrl('https://github.com/aniketlab/DriverHub')}
-                    className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors text-left cursor-pointer group"
+                    className="w-full h-9 flex items-center justify-between px-2.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-[#232325] transition-colors text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <GithubIcon className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 transition-colors" />
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                      <GithubIcon className="w-4 h-4 text-neutral-500 dark:text-[#85858b] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                      <span className="text-xs font-medium text-neutral-700 dark:text-[#ededed]">
                         {t('about.github')}
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-neutral-400 dark:text-[#85858b] group-hover:translate-x-0.5 transition-transform" />
                   </button>
 
-                  {/* View logs folder */}
                   <button
                     onClick={handleOpenLogs}
-                    className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors text-left cursor-pointer group"
+                    className="w-full h-9 flex items-center justify-between px-2.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-[#232325] transition-colors text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <FolderOpen className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 transition-colors" />
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                      <FolderOpen className="w-4 h-4 stroke-[1.75] text-neutral-500 dark:text-[#85858b] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                      <span className="text-xs font-medium text-neutral-700 dark:text-[#ededed]">
                         {t('about.logs')}
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-neutral-400 dark:text-[#85858b] group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
               </div>
 
             </div>
 
-            {/* Bottom Card: MADE BY & CREDITS */}
-            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 transition-colors">
+            {/* Bottom Card: Maintainer & Credits */}
+            <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-6 transition-colors">
               <div className="flex flex-col min-w-[160px]">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.madeBy')}
                 </span>
-                <span className="text-sm font-bold text-slate-900 dark:text-white mt-1">
+                <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] mt-1">
                   Aniket Sharma
                 </span>
                 <button
                   onClick={() => handleOpenUrl('https://github.com/aniketlab')}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-mono text-left cursor-pointer mt-0.5"
+                  className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-mono text-left cursor-pointer mt-0.5"
                 >
                   github.com/aniketlab
                 </button>
               </div>
 
               <div className="flex flex-col md:max-w-md">
-                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase block">
+                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.credits')}
                 </span>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mt-1">
+                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed mt-1">
                   {t('about.creditsDesc')}
                 </p>
               </div>
@@ -1080,52 +1055,51 @@ export function SettingsPage({
 
       {/* CHANGELOG MODAL */}
       {showChangelogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-xl flex flex-col gap-4 animate-motion-modal">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] rounded-xl max-w-lg w-full p-6 shadow-xl flex flex-col gap-4 animate-motion-modal">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-neutral-900 dark:text-[#ededed]">
                 {t('changelog.title')} · v1.0.0
               </h3>
               <button
                 onClick={() => setShowChangelogModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
+                className="w-7 h-7 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#232325] flex items-center justify-center text-neutral-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5 max-h-[60vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
+            <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-2.5 max-h-[60vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
               {updateInfo?.releaseNotes && updateInfo.latestVersion && (
-                <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/80 rounded-xl">
-                  <span className="font-bold text-indigo-800 dark:text-indigo-300 block mb-1">
-                    🚀 Latest Release on GitHub: {updateInfo.latestVersion}
+                <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg">
+                  <span className="font-medium text-neutral-900 dark:text-[#ededed] block mb-1">
+                    Latest release on GitHub: {updateInfo.latestVersion}
                   </span>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] whitespace-pre-wrap leading-relaxed">
                     {updateInfo.releaseNotes}
                   </div>
                 </div>
               )}
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/80 rounded-xl">
-                <span className="font-bold text-emerald-800 dark:text-emerald-300 block mb-1">
-                  🎉 {t('changelog.launchTitle')}
+              <div className="p-3 bg-emerald-600/10 border border-emerald-600/20 rounded-lg">
+                <span className="font-medium text-emerald-800 dark:text-emerald-300 block mb-1">
+                  {t('changelog.launchTitle')}
                 </span>
                 <span>{t('changelog.launchDesc')}</span>
               </div>
 
-              <ul className="list-disc pl-5 space-y-1.5 text-slate-700 dark:text-slate-300">
-                <li><strong>All-in-one Driver Installer:</strong> Google USB Driver, Android Bootloader Interface, MediaTek VCOM & Preloader BROM.</li>
-                <li><strong>Live Device Monitor:</strong> Real-time USB hardware bus telemetry, MTP/ADB/Fastboot auto-detection, and live battery/specs reading.</li>
-                <li><strong>Platform Tools Hub:</strong> Bundled ADB & Fastboot with interactive quick terminal, PATH management, and TCP socket server controls.</li>
-                <li><strong>System Restore Protection:</strong> Automatic Windows Restore Point creation prior to any DriverStore modifications.</li>
-                <li><strong>Dark & Light Themes:</strong> Polished high-contrast dark theme with calibrated responsive ambient glows.</li>
+              <ul className="list-disc pl-5 space-y-1.5 text-neutral-700 dark:text-[#a1a1a6]">
+                <li><strong>Driver installer:</strong> Google USB, Android Bootloader, Qualcomm QDLoader 9008, MediaTek VCOM & BROM, and Unisoc SPD packages.</li>
+                <li><strong>Live Device Monitor:</strong> Real-time USB bus telemetry, MTP/ADB/Fastboot/EDL detection, and Device Manager error recovery.</li>
+                <li><strong>Platform Tools Hub:</strong> Bundled ADB and Fastboot with quick terminal commands, PATH toggle, and daemon controls.</li>
+                <li><strong>System Restore Protection:</strong> Windows Restore Point backup option prior to modifying DriverStore.</li>
               </ul>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end pt-1">
               <button
                 onClick={() => setShowChangelogModal(false)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-xs cursor-pointer"
+                className="h-9 px-4 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018] font-medium text-xs rounded-lg cursor-pointer transition-colors"
               >
                 {t('changelog.close')}
               </button>

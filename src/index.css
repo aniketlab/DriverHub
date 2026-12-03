@@ -2,31 +2,41 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Custom modern variables based on the UI design */
+/* Neutral Graphite Tokens (Light & Dark) */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --primary: #10b981;
+  --background: #fafafa;
+  --surface-subtle: #f4f4f5;
+  --foreground: #171717;
+  --foreground-secondary: #525252;
+  --foreground-muted: #737373;
+  --primary: #16a34a;
   --primary-foreground: #ffffff;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --border: #e2e8f0;
+  --card-foreground: #171717;
+  --border: rgba(23, 23, 23, 0.08);
+  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-in-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --background: #0a0f1d;
-  --foreground: #f8fafc;
+  --background: #141415;
+  --surface-subtle: #0f0f10;
+  --foreground: #ededed;
+  --foreground-secondary: #a1a1a6;
+  --foreground-muted: #85858b;
   --primary: #10b981;
-  --primary-foreground: #ffffff;
-  --card: #111827;
-  --card-foreground: #f8fafc;
-  --border: #1f293d;
+  --primary-foreground: #0f0f10;
+  --card: #19191b;
+  --card-foreground: #ededed;
+  --border: rgba(237, 237, 237, 0.08);
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -40,11 +50,11 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* Silky smooth 60fps micro-transitions (Apple / Linear style) */
+/* Controlled 60fps micro-transitions using single ease-out curve */
 @keyframes luxuryFadeIn {
   0% {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   100% {
     opacity: 1;
@@ -54,81 +64,23 @@ body {
 
 @keyframes checkScaleIn {
   0% {
-    transform: scale(0.88);
+    transform: scale(0.92);
   }
   100% {
     transform: scale(1);
   }
 }
 
-@keyframes pulseGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
-  }
-}
-
 .animate-luxury-in {
-  animation: luxuryFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: luxuryFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-card-in {
-  animation: luxuryFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: luxuryFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-check-pop {
-  animation: checkScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-pop-bounce {
-  animation: checkScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 2.5s infinite;
-}
-
-/* Option B: Cyber-Clean Industrial Installation Motion Graphics */
-@keyframes laserSweep {
-  0% { transform: translateX(-150%); }
-  100% { transform: translateX(250%); }
-}
-
-.animate-laser-sweep {
-  animation: laserSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-@keyframes activeCardPulse {
-  0%, 100% {
-    border-color: rgba(16, 185, 129, 0.45);
-    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.15), 0 4px 20px -2px rgba(16, 185, 129, 0.1);
-  }
-  50% {
-    border-color: rgba(16, 185, 129, 0.85);
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3), 0 8px 28px 0px rgba(16, 185, 129, 0.2);
-  }
-}
-
-.animate-card-installing {
-  animation: activeCardPulse 2s ease-in-out infinite;
-}
-
-@keyframes shockwaveBurst {
-  0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 0 20px rgba(16, 185, 129, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 0 12px rgba(16, 185, 129, 0), 0 0 24px rgba(16, 185, 129, 0.15);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 0 0 rgba(16, 185, 129, 0);
-  }
-}
-
-.animate-shockwave-burst {
-  animation: shockwaveBurst 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: checkScaleIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes drawCircle {
@@ -152,91 +104,79 @@ body {
 .animate-draw-circle {
   stroke-dasharray: 70;
   stroke-dashoffset: 70;
-  animation: drawCircle 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: drawCircle 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-draw-check {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: drawCheck 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.18s forwards;
+  animation: drawCheck 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
 }
 
 @keyframes cursorBlink {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  50% { opacity: 0.2; }
 }
 
 .animate-cursor-blink {
-  animation: cursorBlink 0.8s infinite;
+  animation: cursorBlink 1s ease-in-out infinite;
 }
 
-/* ==========================================================================
-   DRIVER HUB COMPREHENSIVE MOTION & PHYSICS ENGINE
-   (Fluid Deceleration + Natural Spring Physics + Tactile Micro-Interactions)
-   ========================================================================== */
-
-/* 1. Global Deceleration & Spring Easing Curves */
-:root {
-  --motion-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
-  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --motion-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* 2. Tab Navigation Transition (Smooth vertical float + soft fade) */
+/* Tab Navigation Transition */
 @keyframes motionTabEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.994);
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-motion-tab-enter {
-  animation: motionTabEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: motionTabEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
-/* 3. Directional Sub-Page Slides (Settings <-> About) */
+/* Directional Sub-Page Slides (Settings <-> About) */
 @keyframes motionSlideForward {
   0% {
     opacity: 0;
-    transform: translate3d(26px, 0, 0) scale(0.988);
+    transform: translate3d(12px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes motionSlideBackward {
   0% {
     opacity: 0;
-    transform: translate3d(-26px, 0, 0) scale(0.988);
+    transform: translate3d(-12px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-motion-slide-forward {
-  animation: motionSlideForward 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: motionSlideForward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .animate-motion-slide-backward {
-  animation: motionSlideBackward 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: motionSlideBackward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
-/* 4. Modal & Dialog Spring Animation */
+/* Modal Entrance */
 @keyframes motionModalEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.94);
+    transform: translate3d(0, 8px, 0) scale(0.98);
   }
   100% {
     opacity: 1;
@@ -245,17 +185,17 @@ body {
 }
 
 .animate-motion-modal {
-  animation: motionModalEnter 0.28s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+  animation: motionModalEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
-/* 5. Staggered Card Entrances */
+/* Staggered Card Entrances */
 .stagger-1 { animation-delay: 40ms; }
 .stagger-2 { animation-delay: 80ms; }
 .stagger-3 { animation-delay: 120ms; }
 .stagger-4 { animation-delay: 160ms; }
 
-/* 6. Clean, Smooth Physics Switch Toggle (Zero Glow, Pure Silk GPU Slide) */
+/* Clean Switch Toggle (Graphite Neutral + Semantic Emerald) */
 .clean-switch {
   position: relative;
   display: inline-flex;
@@ -266,28 +206,28 @@ body {
   cursor: pointer;
   border-radius: 9999px;
   padding: 2px;
-  background-color: #cbd5e1;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  transition: background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.12s ease-out;
+  background-color: #d4d4d8;
+  border: 1px solid rgba(23, 23, 23, 0.08);
+  transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
   outline: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .clean-switch:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 .dark .clean-switch {
-  background-color: #334155;
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: #27272a;
+  border-color: rgba(237, 237, 237, 0.1);
 }
 
 .clean-switch.is-checked {
-  background-color: #10b981;
-  border-color: #059669;
+  background-color: #16a34a;
+  border-color: #15803d;
 }
 
 .dark .clean-switch.is-checked {
@@ -302,9 +242,9 @@ body {
   height: 16px;
   border-radius: 9999px;
   background-color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
   transform: translate3d(0px, 0, 0);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 

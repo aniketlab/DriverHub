@@ -115,9 +115,9 @@ function createWindow() {
     },
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: isDark ? '#090d16' : '#ffffff',
-      symbolColor: isDark ? '#f8fafc' : '#1e293b',
-      height: 38
+      color: isDark ? '#0f0f10' : '#ffffff',
+      symbolColor: isDark ? '#ededed' : '#171717',
+      height: 40
     }
   });
 
@@ -361,8 +361,8 @@ function setupIpc() {
       const isDark = theme === 'dark';
       try {
         mainWindow.setTitleBarOverlay({
-          color: isDark ? '#090d16' : '#ffffff',
-          symbolColor: isDark ? '#f8fafc' : '#1e293b'
+          color: isDark ? '#0f0f10' : '#ffffff',
+          symbolColor: isDark ? '#ededed' : '#171717'
         });
       } catch {}
     }

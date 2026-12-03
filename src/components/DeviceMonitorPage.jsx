@@ -4,17 +4,11 @@ import {
   ArrowDownToLine, 
   Cpu, 
   RefreshCw, 
-  Check, 
-  Battery, 
-  Usb, 
   ShieldCheck, 
-  HardDrive,
-  Sparkles,
   Smartphone,
   Laptop,
   FolderOpen,
-  X,
-  ExternalLink
+  X
 } from 'lucide-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -90,29 +84,29 @@ export function DeviceMonitorPage({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
-      <div className="max-w-6xl w-full mx-auto flex flex-col gap-6 min-w-0">
+      <div className="max-w-6xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
         {/* TOP HEADER */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
               {t('monitor.title')}
             </h2>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1">
               {t('monitor.subtitle')}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {/* Status Pill Badge */}
             {isConnected ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <div className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span>{t('monitor.deviceConnected')}</span>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-ping opacity-75" />
+              <div className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-normal bg-[#f4f4f5] dark:bg-[#19191b] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08]">
+                <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b]" />
                 <span>{t('dashboard.status.scanning')}</span>
               </div>
             )}
@@ -121,9 +115,9 @@ export function DeviceMonitorPage({
             <button
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="px-3.5 py-1.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="h-9 px-3.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] text-xs font-medium rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
-              <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", isRefreshing && "animate-spin")} />
+              <RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />
               <span>{t('monitor.refresh')}</span>
             </button>
           </div>
@@ -132,53 +126,30 @@ export function DeviceMonitorPage({
         {/* MAIN 2-COLUMN GRID */}
         <div className="grid grid-cols-12 gap-5 items-start w-full min-w-0">
           
-          {/* ========================================================= */}
-          {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7)   */}
-          {/* ========================================================= */}
-          <div className="col-span-12 lg:col-span-7 xl:col-span-7 bg-white/94 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col justify-between min-h-[490px] min-w-0 transition-colors">
+          {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7) */}
+          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors">
             
             {!isConnected ? (
-              /* --- DISCONNECTED HERO STATE --- */
+              /* DISCONNECTED HERO STATE */
               <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
                 
-                {/* Clean Theme-Integrated Device Showcase Centerpiece */}
-                <div className="relative w-48 h-48 flex items-center justify-center mb-6">
-                  {/* Ambient Soothing Emerald Aura */}
-                  <div className="absolute w-32 h-32 rounded-full bg-emerald-400/10 blur-xl pointer-events-none" />
-
+                {/* Device Centerpiece */}
+                <div className="relative w-44 h-44 flex items-center justify-center mb-6">
                   <svg viewBox="0 0 200 200" className="w-full h-full relative z-10">
                     {/* Symmetrical Guide Rings */}
-                    <circle cx="100" cy="100" r="76" fill="none" stroke="#F1F5F9" strokeWidth="1.5" />
-                    <circle cx="100" cy="100" r="56" fill="none" stroke="#E2E8F0" strokeWidth="1.2" strokeDasharray="4 4" />
+                    <circle cx="100" cy="100" r="76" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
+                    <circle cx="100" cy="100" r="56" fill="none" stroke="#E4E4E7" className="stroke-neutral-200 dark:stroke-white/[0.08]" strokeWidth="1.2" strokeDasharray="4 4" />
 
-                    {/* Gentle Expanding Signal Ring */}
-                    <circle cx="100" cy="100" r="42" fill="none" stroke="#10B981" strokeWidth="1">
-                      <animate attributeName="r" values="40; 76" dur="3.2s" repeatCount="indefinite" />
-                      <animate attributeName="strokeOpacity" values="0.35; 0" dur="3.2s" repeatCount="indefinite" />
-                    </circle>
+                    {/* Signal Ring */}
+                    <circle cx="100" cy="100" r="42" fill="none" stroke="#10B981" strokeWidth="1" opacity="0.25" />
 
-                    {/* Symmetrical Floating Phone + Cable Group (Dead Center) */}
+                    {/* Phone + Cable Group */}
                     <g>
-                      <animateTransform
-                        attributeName="transform"
-                        type="translate"
-                        values="0,0; 0,-2.5; 0,0"
-                        dur="3s"
-                        repeatCount="indefinite"
-                      />
+                      <rect x="84.5" y="68" width="31" height="52" rx="6.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.6" />
+                      <rect x="87.5" y="71" width="25" height="46" rx="4.5" fill="#FAFAFA" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" stroke="#E4E4E7" strokeWidth="0.8" />
+                      <rect x="94.5" y="69.8" width="11" height="1.4" rx="0.7" fill="#A1A1AA" />
 
-                      {/* Phone Chassis (Clean White + Emerald Accent, Perfectly Centered) */}
-                      <rect x="84.5" y="68" width="31" height="52" rx="6.5" fill="#FFFFFF" stroke="#10B981" strokeWidth="1.6" />
-
-                      {/* Screen (Light Slate Interior) */}
-                      <rect x="87.5" y="71" width="25" height="46" rx="4.5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="0.8" />
-
-                      {/* Speaker Notch */}
-                      <rect x="94.5" y="69.8" width="11" height="1.4" rx="0.7" fill="#94A3B8" />
-
-                      {/* Glowing Universal USB Symbol inside screen */}
-                      <g opacity="0.9">
-                        <animate attributeName="opacity" values="0.45; 1; 0.45" dur="2.4s" repeatCount="indefinite" />
+                      <g opacity="0.85">
                         <line x1="100" y1="83" x2="100" y2="99" stroke="#10B981" strokeWidth="1.4" strokeLinecap="round" />
                         <path d="M 97.5 85.5 L 100 82 L 102.5 85.5 Z" fill="#10B981" />
                         <path d="M 100 91.5 L 95.5 88 L 95.5 85" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
@@ -188,104 +159,69 @@ export function DeviceMonitorPage({
                         <circle cx="100" cy="100" r="1.6" fill="#10B981" />
                       </g>
 
-                      {/* Gesture Bar */}
-                      <rect x="94.5" y="112.5" width="11" height="0.8" rx="0.4" fill="#E2E8F0" />
-
-                      {/* USB Port Cutout */}
-                      <rect x="96" y="118.8" width="8" height="1.2" rx="0.6" fill="#E2E8F0" />
-
-                      {/* Waiting USB Cable & Plug (Harmoniously contained) */}
-                      <line x1="100" y1="120" x2="100" y2="129" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2">
-                        <animate attributeName="strokeDashoffset" values="0; 8" dur="1.2s" repeatCount="indefinite" />
-                      </line>
-
-                      {/* Plug Collar */}
-                      <rect x="96.8" y="129" width="6.4" height="6.5" rx="1.4" fill="#FFFFFF" stroke="#10B981" strokeWidth="1.1" />
+                      <rect x="94.5" y="112.5" width="11" height="0.8" rx="0.4" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+                      <rect x="96" y="118.8" width="8" height="1.2" rx="0.6" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
+                      <line x1="100" y1="120" x2="100" y2="129" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2" />
+                      <rect x="96.8" y="129" width="6.4" height="6.5" rx="1.4" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.1" />
                       <line x1="98.5" y1="131.5" x2="101.5" y2="131.5" stroke="#10B981" strokeWidth="0.8" />
-
-                      {/* Plug Cord Tip */}
-                      <line x1="100" y1="135.5" x2="100" y2="140" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+                      <line x1="100" y1="135.5" x2="100" y2="140" stroke="#A1A1AA" strokeWidth="1.6" strokeLinecap="round" />
                     </g>
                   </svg>
                 </div>
 
-                {/* Waiting Headline & Subtext */}
-                <h3 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight mb-2">
+                <h3 className="text-xl font-semibold text-neutral-900 dark:text-[#ededed] tracking-tight mb-2">
                   {t('monitor.noDeviceTitle')}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md leading-relaxed mb-7">
+                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] max-w-md leading-relaxed mb-6">
                   {t('monitor.noDeviceSubtitle')}
                 </p>
 
-                {/* 3 Troubleshooting Hint Chips */}
+                {/* 3 Troubleshooting Hints */}
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium px-3.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 transition-colors">
+                  <span className="bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] text-xs font-normal px-3 py-1.5 rounded-lg border border-black/[0.06] dark:border-white/[0.06]">
                     Use a data cable
                   </span>
-                  <span className="bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium px-3.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 transition-colors">
+                  <span className="bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] text-xs font-normal px-3 py-1.5 rounded-lg border border-black/[0.06] dark:border-white/[0.06]">
                     Try another USB port
                   </span>
-                  <span className="bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium px-3.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 transition-colors">
+                  <span className="bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] text-xs font-normal px-3 py-1.5 rounded-lg border border-black/[0.06] dark:border-white/[0.06]">
                     Unlock the screen
                   </span>
                 </div>
 
               </div>
             ) : (
-              /* --- CONNECTED HERO STATE --- */
-              <div className="flex flex-col gap-4 sm:gap-5 flex-1 justify-between">
+              /* CONNECTED HERO STATE */
+              <div className="flex flex-col gap-4 flex-1 justify-between">
                 
                 {/* Top Section: Connected Device Identity */}
-                <div className="flex items-center gap-6">
-                  {/* Glowing Hardware Smartphone Graphic (Connected - Hero Scale) */}
-                  <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
-                    {/* Radial Ambient Glow */}
-                    <div className={cn(
-                      "absolute inset-0 rounded-full blur-xl pointer-events-none animate-pulse",
-                      hasError ? "bg-amber-400/20" : "bg-emerald-400/20"
-                    )} />
-                    
-                    <svg viewBox="0 0 160 160" className="w-full h-full relative z-10 drop-shadow-xs">
-                      {/* Animated Concentric Breathing Guide Ring */}
+                <div className="flex items-center gap-5">
+                  <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 160 160" className="w-full h-full relative z-10">
                       <circle 
                         cx="80" 
                         cy="80" 
                         r="60" 
                         fill="none" 
-                        stroke={hasError ? "#FCD34D" : "#A7F3D0"} 
-                        className={hasError ? "stroke-amber-400 dark:stroke-amber-500/30" : "stroke-emerald-400 dark:stroke-emerald-500/25"}
-                        strokeWidth="1.2" 
+                        stroke={hasError ? "#F59E0B" : "#10B981"} 
+                        strokeWidth="1" 
                         strokeDasharray="3 3" 
-                        opacity="0.6"
-                      >
-                        <animate attributeName="strokeDashoffset" values="0; 12" dur="6s" repeatCount="indefinite" />
-                      </circle>
+                        opacity="0.35"
+                      />
 
-                      {/* Soft Ambient Inner Circle */}
                       <circle 
                         cx="80" 
                         cy="80" 
                         r="50" 
-                        fill={hasError ? "#FFFBEB" : "#ECFDF5"} 
-                        className={hasError ? "fill-amber-50/80 dark:fill-amber-500/10 stroke-amber-200/80 dark:stroke-amber-500/20" : "fill-emerald-50/80 dark:fill-emerald-500/10 stroke-emerald-200/80 dark:stroke-emerald-500/20"}
-                        strokeWidth="1.2" 
+                        fill={hasError ? "rgba(245, 158, 11, 0.06)" : "rgba(16, 185, 129, 0.06)"} 
+                        stroke={hasError ? "rgba(245, 158, 11, 0.2)" : "rgba(16, 185, 129, 0.2)"}
+                        strokeWidth="1" 
                       />
 
-                      {/* Floating Phone + Cable Group (100% Symmetrically Centered: cx=80, cy=80) */}
                       <g>
-                        <animateTransform
-                          attributeName="transform"
-                          type="translate"
-                          values="0,0; 0,-2; 0,0"
-                          dur="3s"
-                          repeatCount="indefinite"
-                        />
-
-                        {/* Hardware Side Buttons */}
                         <rect x="63.8" y="58" width="1.2" height="9" rx="0.6" fill={hasError ? "#F59E0B" : "#10B981"} />
                         <rect x="95" y="60" width="1.2" height="6" rx="0.6" fill={hasError ? "#F59E0B" : "#10B981"} />
 
-                        {/* Phone Chassis (Sleek Modern 1:2.0 Silhouette, Centered at cx=80, cy=80) */}
                         <rect 
                           x="65" 
                           y="50" 
@@ -293,52 +229,32 @@ export function DeviceMonitorPage({
                           height="60" 
                           rx="5.5" 
                           fill="#FFFFFF" 
-                          className="fill-white dark:fill-slate-900"
+                          className="fill-white dark:fill-[#232325]"
                           stroke={hasError ? "#F59E0B" : "#10B981"} 
                           strokeWidth="1.5" 
                         />
 
-                        {/* Screen (Glass Inset) */}
                         <rect 
                           x="67.5" 
                           y="52.5" 
                           width="25" 
                           height="55" 
                           rx="4" 
-                          fill={hasError ? "#FFFBEB" : "#F8FAFC"} 
-                          className={hasError ? "fill-amber-50 dark:fill-amber-950/70 stroke-amber-200 dark:stroke-amber-800/60" : "fill-slate-50 dark:fill-[#0b1329] stroke-slate-200 dark:stroke-slate-800"}
-                          stroke={hasError ? "#FEF3C7" : "#E2E8F0"} 
+                          fill={hasError ? "#FFFBEB" : "#FAFAFA"} 
+                          className={hasError ? "fill-amber-50 dark:fill-amber-950/50 stroke-amber-200 dark:stroke-amber-800/60" : "fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]"}
                           strokeWidth="0.8" 
                         />
 
-                        {/* Speaker Notch & Front Camera */}
-                        <rect x="75.5" y="51.5" width="9" height="1" rx="0.5" fill="#94A3B8" />
-                        <circle cx="73" cy="52" r="0.5" fill="#94A3B8" />
+                        <rect x="75.5" y="51.5" width="9" height="1" rx="0.5" fill="#A1A1AA" />
+                        <circle cx="73" cy="52" r="0.5" fill="#A1A1AA" />
 
-                        {/* Screen Center: Verified / Status Badge */}
-                        {/* Soft Aura Ring */}
-                        <circle 
-                          cx="80" 
-                          cy="74" 
-                          r="10.5" 
-                          fill={hasError ? "#F59E0B" : "#10B981"} 
-                          fillOpacity="0.12"
-                        >
-                          <animate attributeName="r" values="9.5; 12.5; 9.5" dur="2.4s" repeatCount="indefinite" />
-                          <animate attributeName="fillOpacity" values="0.16; 0.05; 0.16" dur="2.4s" repeatCount="indefinite" />
-                        </circle>
-
-                        {/* Badge Body */}
                         <circle 
                           cx="80" 
                           cy="74" 
                           r="8" 
                           fill={hasError ? "#F59E0B" : "#10B981"} 
-                          stroke={hasError ? "#D97706" : "#059669"} 
-                          strokeWidth="0.5" 
                         />
 
-                        {/* Badge Icon: Verified Checkmark or Alert */}
                         {hasError ? (
                           <g>
                             <line x1="80" y1="71" x2="80" y2="74.5" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
@@ -355,17 +271,10 @@ export function DeviceMonitorPage({
                           />
                         )}
 
-                        {/* Bottom Gesture Bar */}
-                        <rect x="74" y="102" width="12" height="0.8" rx="0.4" fill="#CBD5E1" className="fill-slate-300 dark:fill-slate-700" />
+                        <rect x="74" y="102" width="12" height="0.8" rx="0.4" fill="#D4D4D8" className="fill-neutral-300 dark:fill-white/10" />
+                        <rect x="76.5" y="109.2" width="7" height="1" rx="0.5" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
 
-                        {/* Phone USB Port Cutout */}
-                        <rect x="76.5" y="109.2" width="7" height="1" rx="0.5" fill="#E2E8F0" className="fill-slate-200 dark:fill-slate-800" />
-
-                        {/* Plugged-in USB-C Connector Assembly */}
-                        {/* Connection Contact Bead (Energy Indicator) */}
                         <circle cx="80" cy="110" r="1.1" fill={hasError ? "#FBBF24" : "#34D399"} />
-
-                        {/* Plug Shell / Collar */}
                         <rect 
                           x="77" 
                           y="110" 
@@ -373,16 +282,13 @@ export function DeviceMonitorPage({
                           height="5.5" 
                           rx="1.2" 
                           fill="#FFFFFF" 
-                          className="fill-white dark:fill-slate-800"
+                          className="fill-white dark:fill-[#232325]"
                           stroke={hasError ? "#F59E0B" : "#10B981"} 
                           strokeWidth="1.1" 
                         />
                         <line x1="78.5" y1="112.8" x2="81.5" y2="112.8" stroke={hasError ? "#F59E0B" : "#10B981"} strokeWidth="0.7" />
+                        <rect x="78.2" y="115.5" width="3.6" height="1.8" rx="0.5" fill="#E4E4E7" stroke="#D4D4D8" strokeWidth="0.5" />
 
-                        {/* Strain Relief Boot */}
-                        <rect x="78.2" y="115.5" width="3.6" height="1.8" rx="0.5" fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="0.5" />
-
-                        {/* Connected USB Cable (Stops safely inside circle) */}
                         <line 
                           x1="80" 
                           y1="117.3" 
@@ -392,127 +298,106 @@ export function DeviceMonitorPage({
                           strokeWidth="1.8" 
                           strokeLinecap="round" 
                         />
-
-                        {/* Animated Data Flow Pulses Down Cable */}
-                        <line 
-                          x1="80" 
-                          y1="117.3" 
-                          x2="80" 
-                          y2="125" 
-                          stroke="#FFFFFF" 
-                          strokeWidth="1" 
-                          strokeDasharray="1.8 2.5" 
-                          strokeLinecap="round"
-                        >
-                          <animate attributeName="strokeDashoffset" values="0; -8.6" dur="1s" repeatCount="indefinite" />
-                        </line>
                       </g>
                     </svg>
                   </div>
 
                   {/* Device Info & Status Badges */}
                   <div className="flex flex-col min-w-0">
-                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-400 tracking-wider uppercase mb-1">
-                      Connected Device
+                    <span className="text-xs font-normal text-neutral-500 dark:text-[#85858b] mb-0.5">
+                      Connected device
                     </span>
-                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight mb-1">
+                    <h3 className="text-xl font-semibold text-neutral-900 dark:text-[#ededed] tracking-tight truncate leading-tight mb-1">
                       {deviceStatus?.model || 'Android Phone'}
                     </h3>
-                    <p className="text-xs font-mono text-slate-400 dark:text-slate-400 mb-3 truncate">
-                      {deviceStatus?.rawModel && deviceStatus.rawModel !== deviceStatus.model ? `${deviceStatus.rawModel} • ` : ''}
+                    <p className="text-xs font-mono text-neutral-500 dark:text-[#a1a1a6] mb-3 truncate">
+                      {deviceStatus?.rawModel && deviceStatus.rawModel !== deviceStatus.model ? `${deviceStatus.rawModel} · ` : ''}
                       {deviceStatus?.serial ? `Serial ${deviceStatus.serial}` : (deviceStatus?.mode || 'USB Mode')}
                     </p>
 
                     {/* Mode & Health Pills */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         {deviceStatus?.adb ? 'ADB mode' : deviceStatus?.fastboot ? 'Fastboot mode' : deviceStatus?.mtk ? 'MTK BROM mode' : deviceStatus?.qualcomm ? 'Qualcomm EDL mode' : 'MTP mode'}
                       </span>
 
                       {deviceStatus?.chipset && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-2xs">
-                          <Cpu className="w-3.5 h-3.5 text-indigo-500" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
+                          <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
                           <span>{deviceStatus.chipset}</span>
                           {deviceStatus.chipCode && <span className="opacity-70 text-[10px] font-mono">({deviceStatus.chipCode})</span>}
                         </span>
                       )}
 
                       {deviceStatus?.releaseYear && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06]">
                           {deviceStatus.releaseYear}
                         </span>
                       )}
 
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs">
-                        {deviceStatus?.adb ? 'Authorized' : deviceStatus?.driverError ? 'Attention Required' : 'Connected'}
-                      </span>
-
                       <span className={cn(
-                        "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border shadow-2xs",
+                        "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border",
                         deviceStatus?.driverError
-                          ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                          ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
+                          : "bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
                       )}>
-                        {deviceStatus?.driverError ? 'Driver Missing ⚠️' : 'Driver OK'}
+                        {deviceStatus?.driverError ? 'Driver missing' : 'Driver OK'}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* --- OPTION A: KINETIC HARDWARE DATA-BUS (PC-TO-PHONE INTERCONNECT) --- */}
-                <div className="w-full bg-slate-50/70 dark:bg-slate-800/50 hover:bg-slate-50/95 dark:hover:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 rounded-xl p-2.5 sm:p-3 transition-colors shadow-2xs">
+                {/* KINETIC HARDWARE DATA-BUS (Hero Moment) */}
+                <div className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 transition-colors">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    {/* Left: Host Workstation Node */}
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="w-6 h-6 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs flex items-center justify-center text-slate-600 dark:text-slate-300">
+                      <div className="w-6 h-6 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6]">
                         <Laptop className="w-3.5 h-3.5" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-bold tracking-wider text-slate-700 dark:text-slate-200 uppercase leading-none">
+                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none">
                           Host PC
                         </span>
-                        <span className="text-[9px] font-mono text-slate-400 dark:text-slate-400 leading-tight">
+                        <span className="text-[10px] font-mono text-neutral-400 dark:text-[#85858b] leading-tight">
                           USB Root Hub
                         </span>
                       </div>
                     </div>
 
-                    {/* Center: Live Protocol & Speed Telemetry Badge */}
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-2xs shrink-0">
+                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] shrink-0">
                       <span className={cn(
                         "w-1.5 h-1.5 rounded-full",
-                        hasError ? "bg-amber-500 animate-ping" : isFastboot ? "bg-amber-500 animate-pulse" : "bg-emerald-500 animate-pulse"
+                        hasError ? "bg-amber-500" : isFastboot ? "bg-amber-500" : "bg-emerald-500"
                       )} />
-                      <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 tracking-tight">
+                      <span className="text-[11px] font-medium text-neutral-700 dark:text-[#ededed] tabular-nums">
                         {hasError 
-                          ? "Link Blocked • Driver Missing" 
+                          ? "Link blocked · Driver missing" 
                           : isFastboot 
-                          ? "Fastboot 2.0 • Bootloader Bus" 
+                          ? "Fastboot 2.0 · Bootloader Bus" 
                           : isAdb 
-                          ? `USB ${isUsb3 ? '3.0' : '2.0'} • ADB Debug Tunnel` 
-                          : `USB ${isUsb3 ? '3.0 (5 Gbps)' : '2.0 (480 Mbps)'} • MTP Link`}
+                          ? `USB ${isUsb3 ? '3.0' : '2.0'} · ADB Tunnel` 
+                          : `USB ${isUsb3 ? '3.0 (5 Gbps)' : '2.0 (480 Mbps)'} · MTP`}
                       </span>
                     </div>
 
-                    {/* Right: Connected Device Node */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       <div className="flex flex-col items-end">
-                        <span className="text-[10px] font-bold tracking-wider text-slate-700 dark:text-slate-200 uppercase leading-none truncate max-w-[120px]">
+                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none truncate max-w-[120px]">
                           {deviceStatus?.model || 'Device'}
                         </span>
                         <span className={cn(
-                          "text-[9px] font-mono leading-tight",
-                          hasError ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-emerald-600 dark:text-emerald-400 font-medium"
+                          "text-[10px] font-mono leading-tight",
+                          hasError ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
                         )}>
-                          {hasError ? "Link Blocked" : "Active Bus"}
+                          {hasError ? "Link blocked" : "Active bus"}
                         </span>
                       </div>
                       <div className={cn(
-                        "w-6 h-6 rounded-lg border shadow-2xs flex items-center justify-center",
+                        "w-6 h-6 rounded-md border flex items-center justify-center",
                         hasError 
-                          ? "bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400" 
-                          : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
+                          ? "bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400" 
+                          : "bg-emerald-600/10 border-emerald-600/25 text-emerald-600 dark:text-emerald-400"
                       )}>
                         <Smartphone className="w-3.5 h-3.5" />
                       </div>
@@ -650,109 +535,102 @@ export function DeviceMonitorPage({
                 </div>
 
                 {/* Middle Section: Specs Grid (6 Cards, 3 cols x 2 rows) */}
-                <div className="grid grid-cols-3 gap-3 my-2">
-                  {/* 1. Android OS / Mode */}
-                  <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">
-                      {isMtp ? 'Connection Mode' : (isFastboot ? 'Fastboot Mode' : 'Android')}
+                <div className="grid grid-cols-3 gap-3 my-1">
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
+                    <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">
+                      {isMtp ? 'Connection mode' : (isFastboot ? 'Fastboot mode' : 'Android')}
                     </span>
-                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                    <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate">
                       {isMtp 
                         ? 'MTP (File Transfer)' 
                         : (isFastboot ? (deviceStatus?.androidVersion || 'Fastboot Bootloader') : (deviceStatus?.androidVersion || (isAdb ? 'Android 14' : deviceStatus?.mode || 'Android')))}
                     </span>
                   </div>
 
-                  {/* 2. Battery / Power */}
-                  <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">
-                        {isMtp ? 'Power Supply' : 'Battery'}
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">
+                        {isMtp ? 'Power supply' : 'Battery'}
                       </span>
                       {isMtp && (
-                        <span className="text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-800/60 flex items-center gap-1 shadow-2xs">
-                          <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 px-1.5 py-0.5 rounded border border-emerald-600/20">
                           Charging
                         </span>
                       )}
                     </div>
                     <div className="mt-1">
-                      <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 block truncate" title={getBatteryLabel()}>
+                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] tabular-nums block truncate" title={getBatteryLabel()}>
                         {getBatteryLabel()}
                       </span>
                       {getBatteryPercent() ? (
-                        <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                        <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-2 overflow-hidden">
                           <div 
-                            className="bg-emerald-500 h-full rounded-full transition-all duration-300" 
+                            className="bg-emerald-500 h-full rounded-full transition-[width] duration-300" 
                             style={{ width: `${getBatteryPercent()}%` }} 
                           />
                         </div>
                       ) : (
-                        <div className="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden relative">
-                          <div className="bg-gradient-to-r from-emerald-400 via-emerald-500 to-emerald-400 h-full rounded-full w-2/3 animate-pulse" />
+                        <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-2 overflow-hidden">
+                          <div className="bg-emerald-500/60 h-full rounded-full w-2/3" />
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* 3. USB Speed */}
-                  <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">USB speed</span>
-                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 mt-1">
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
+                    <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">USB speed</span>
+                    <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] tabular-nums mt-1">
                       {deviceStatus?.usbSpeed || 'USB 3.0'}
                     </span>
                   </div>
 
-                  {/* 4. Driver */}
-                  <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">Driver</span>
-                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 mt-1 truncate" title={deviceStatus?.driverName}>
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
+                    <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">Driver</span>
+                    <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate" title={deviceStatus?.driverName}>
                       {deviceStatus?.driverName || (isFastboot ? 'Android Bootloader Interface' : isAdb ? 'Google USB Driver' : 'MTP USB Device')}
                     </span>
                   </div>
 
-                  {/* 5. Context Card: Storage Access (in MTP) vs Bootloader (in ADB/Fastboot) */}
                   {isMtp ? (
-                    <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 hover:border-emerald-200 dark:hover:border-emerald-700 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/20 rounded-xl p-3 flex flex-col justify-between transition-all group shadow-2xs">
+                    <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] hover:border-emerald-600/35 rounded-lg p-3 flex flex-col justify-between transition-colors group">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">Storage Access</span>
-                        <span className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-200/50 dark:border-emerald-800/50">MTP</span>
+                        <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">Storage access</span>
+                        <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">MTP</span>
                       </div>
                       <button
                         onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                        className="mt-1 inline-flex items-center justify-between text-[12px] font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer"
+                        className="mt-1 inline-flex items-center justify-between text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer"
                         title="Click to open phone storage in Windows File Explorer"
                       >
                         <span className="truncate">Open Explorer</span>
-                        <FolderOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ml-1 group-hover:scale-110 transition-transform" />
+                        <FolderOpen className="w-3.5 h-3.5 shrink-0 ml-1" />
                       </button>
                     </div>
                   ) : (
-                    <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">Bootloader</span>
-                      <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 mt-1">
-                        {deviceStatus?.bootloaderState || (isFastboot ? 'Unlocked 🟢' : 'Locked')}
+                    <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">Bootloader</span>
+                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1">
+                        {deviceStatus?.bootloaderState || (isFastboot ? 'Unlocked' : 'Locked')}
                       </span>
                     </div>
                   )}
 
-                  {/* 6. Storage */}
-                  <div className="bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-xl p-3 flex flex-col justify-between shadow-2xs">
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">Storage</span>
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">Storage</span>
                       {storageFree && (
-                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                           {storageFree} free
                         </span>
                       )}
                     </div>
                     <div className="mt-1">
-                      <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate block">
+                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] tabular-nums truncate block">
                         {getStorageDisplay()}
                       </span>
-                      <div className="w-full bg-slate-200 dark:bg-slate-700 h-1 rounded-full mt-1.5 overflow-hidden">
+                      <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-1.5 overflow-hidden">
                         <div 
-                          className="bg-emerald-500 h-full rounded-full transition-all duration-500" 
+                          className="bg-emerald-500 h-full rounded-full transition-[width] duration-300" 
                           style={{ width: `${storagePct}%` }} 
                         />
                       </div>
@@ -762,42 +640,40 @@ export function DeviceMonitorPage({
 
                 {/* Bottom Section: Context-Aware Dynamic Action Buttons */}
                 {isMtp ? (
-                  /* MTP Mode Actions (File Management Focused) */
-                  <div className="flex flex-wrap items-center gap-2.5 mt-7 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <button
                       onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                      className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Open phone storage folder in Windows File Explorer"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
-                      <span>Browse Phone in Explorer</span>
+                      <span>Browse phone in Explorer</span>
                     </button>
 
                     <button
                       onClick={() => setShowUsbGuide(true)}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
-                      title="Learn how to turn on USB debugging to enable ADB bootloader actions"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
+                      title="Learn how to turn on USB debugging"
                     >
-                      <Terminal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                      <span>Enable USB Debugging</span>
+                      <Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
+                      <span>Enable USB debugging</span>
                     </button>
 
                     <button
                       onClick={onRefresh}
                       disabled={isRefreshing}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-600 dark:text-slate-300 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-600 dark:text-[#a1a1a6] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                       title="Refresh hardware status"
                     >
-                      <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", isRefreshing && "animate-spin")} />
+                      <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
                       <span>Refresh</span>
                     </button>
                   </div>
                 ) : isAdb ? (
-                  /* ADB Mode Actions (Reboot & Terminal Suite) */
-                  <div className="flex flex-wrap items-center gap-2.5 mt-7 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <button
                       onClick={onRebootBootloader}
-                      className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: adb reboot bootloader"
                     >
                       <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -806,37 +682,36 @@ export function DeviceMonitorPage({
 
                     <button
                       onClick={onRebootRecovery}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: adb reboot recovery"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                       <span>{t('monitor.rebootRecovery')}</span>
                     </button>
 
                     <button
                       onClick={onOpenShell}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Open interactive cmd.exe adb shell terminal"
                     >
-                      <Terminal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                       <span>{t('monitor.openShell')}</span>
                     </button>
 
                     <button
                       onClick={onRebootSystem}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: adb reboot"
                     >
-                      <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                       <span>{t('monitor.rebootSystem')}</span>
                     </button>
                   </div>
                 ) : isFastboot ? (
-                  /* Fastboot Mode Actions */
-                  <div className="flex flex-wrap items-center gap-2.5 mt-7 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <button
                       onClick={onRebootSystem}
-                      className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: fastboot reboot"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -845,38 +720,37 @@ export function DeviceMonitorPage({
 
                     <button
                       onClick={onRebootBootloader}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: fastboot reboot-bootloader"
                     >
-                      <ArrowDownToLine className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                       <span>{t('monitor.rebootBootloader')}</span>
                     </button>
 
                     <button
                       onClick={onRebootRecovery}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                       title="Execute: fastboot reboot recovery"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                       <span>{t('monitor.rebootRecovery')}</span>
                     </button>
 
                     <button
                       onClick={onRefresh}
                       disabled={isRefreshing}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-600 dark:text-slate-300 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-600 dark:text-[#a1a1a6] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                       title="Refresh hardware status"
                     >
-                      <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", isRefreshing && "animate-spin")} />
+                      <RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />
                       <span>{t('monitor.refresh')}</span>
                     </button>
                   </div>
                 ) : (
-                  /* Default Fallback Actions */
-                  <div className="flex flex-wrap items-center gap-2.5 mt-7 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <button
                       onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                      className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2"
+                      className="h-9 px-3.5 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
                       <span>{t('monitor.openStorage')}</span>
@@ -884,9 +758,9 @@ export function DeviceMonitorPage({
                     <button
                       onClick={onRefresh}
                       disabled={isRefreshing}
-                      className="px-3.5 py-2.5 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium rounded-xl text-xs shadow-2xs transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60"
+                      className="h-9 px-3.5 bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#2c2c30] active:scale-[0.98] text-neutral-700 dark:text-[#ededed] font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-60"
                     >
-                      <RefreshCw className={cn("w-3.5 h-3.5 text-slate-500 dark:text-slate-400", isRefreshing && "animate-spin")} />
+                      <RefreshCw className={cn("w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />
                       <span>{t('monitor.refresh')}</span>
                     </button>
                   </div>
@@ -897,24 +771,18 @@ export function DeviceMonitorPage({
 
           </div>
 
-          {/* ========================================================= */}
-          {/* RIGHT COLUMN: DETECTED MODES & LIVE ACTIVITY (Cols 8-12)  */}
-          {/* ========================================================= */}
-          <div className="col-span-12 lg:col-span-5 xl:col-span-5 flex flex-col gap-5 min-w-0">
+          {/* RIGHT COLUMN: DETECTED MODES & LIVE ACTIVITY (Cols 8-12) */}
+          <div className="col-span-12 lg:col-span-5 flex flex-col gap-4 min-w-0">
             
-            {/* Header Tag */}
             <div className="min-w-0">
-              <h4 className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase mb-3">
-                {isConnected ? 'DETECTED MODE' : 'DETECTABLE MODES'}
+              <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b] mb-2.5">
+                {isConnected ? 'Detected modes' : 'Detectable modes'}
               </h4>
 
               {/* Stacked Mode Cards */}
-              <div className="flex flex-col gap-2.5 min-w-0">
-                
-                {/* 1. MTP Card */}
+              <div className="flex flex-col gap-2 min-w-0">
                 <ModeCard
-                  icon={<FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                  iconBg="bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/60 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 dark:shadow-[0_0_10px_rgba(16,185,129,0.18)]"
+                  icon={<FolderOpen className="w-4 h-4 stroke-[1.75]" />}
                   title="File Transfer (MTP)"
                   subtitle="Browse internal shared storage"
                   active={deviceStatus?.mtp}
@@ -922,32 +790,26 @@ export function DeviceMonitorPage({
                   isConnected={isConnected}
                 />
 
-                {/* 2. ADB Card */}
                 <ModeCard
-                  icon={<Terminal className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                  iconBg="bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/60 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 dark:shadow-[0_0_10px_rgba(16,185,129,0.18)]"
+                  icon={<Terminal className="w-4 h-4 stroke-[1.75]" />}
                   title="ADB"
-                  subtitle="Turn on USB debugging"
+                  subtitle="USB debugging interface"
                   active={deviceStatus?.adb}
                   hasError={deviceStatus?.adbError}
                   isConnected={isConnected}
                 />
 
-                {/* 3. Fastboot Card */}
                 <ModeCard
-                  icon={<ArrowDownToLine className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
-                  iconBg="bg-amber-50 dark:bg-amber-500/15 border border-amber-200/60 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 dark:shadow-[0_0_10px_rgba(245,158,11,0.18)]"
+                  icon={<ArrowDownToLine className="w-4 h-4 stroke-[1.75]" />}
                   title="Fastboot"
-                  subtitle="Reboot to bootloader"
+                  subtitle="Bootloader flashing mode"
                   active={deviceStatus?.fastboot}
                   hasError={deviceStatus?.fastbootError}
                   isConnected={isConnected}
                 />
 
-                {/* 4. MTK BROM Card */}
                 <ModeCard
-                  icon={<Cpu className="w-4 h-4 text-blue-600 dark:text-sky-400" />}
-                  iconBg="bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-500/30 text-blue-600 dark:text-sky-400 dark:shadow-[0_0_10px_rgba(14,165,233,0.18)]"
+                  icon={<Cpu className="w-4 h-4 stroke-[1.75]" />}
                   title="MTK BROM / Preloader"
                   subtitle="Power off, then plug in"
                   active={deviceStatus?.mtk}
@@ -955,70 +817,54 @@ export function DeviceMonitorPage({
                   isConnected={isConnected}
                 />
 
-                {/* 5. Qualcomm EDL Card */}
                 <ModeCard
-                  icon={<Cpu className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
-                  iconBg="bg-rose-50 dark:bg-rose-500/15 border border-rose-200/60 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 dark:shadow-[0_0_10px_rgba(244,63,94,0.18)]"
+                  icon={<Cpu className="w-4 h-4 stroke-[1.75]" />}
                   title="Qualcomm EDL (9008)"
                   subtitle="Vol Up + Down, then plug in"
                   active={deviceStatus?.qualcomm}
                   hasError={deviceStatus?.qualcommError}
                   isConnected={isConnected}
                 />
-
               </div>
             </div>
 
-            {/* When Disconnected: Big CTA Button */}
+            {/* When Disconnected: CTA Button */}
             {!isConnected && (
               <button
                 onClick={onNavigateToDrivers}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium py-3 px-4 rounded-xl shadow-xs text-sm transition-all cursor-pointer mt-1"
+                className="w-full h-10 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium px-4 rounded-lg text-sm transition-colors cursor-pointer"
               >
                 {t('drivers.install')}
               </button>
             )}
 
-            {/* When Connected: Activity Live Event Log Card */}
+            {/* When Connected: Activity Log Card */}
             {isConnected && (
               <div className="min-w-0">
-                <div className="flex items-center justify-between mb-2.5">
-                  <h4 className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                    ACTIVITY
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
+                    Activity
                   </h4>
-                  <span className="text-[10px] text-slate-400 font-mono">live events</span>
+                  <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-mono">live events</span>
                 </div>
                 
-                <div className="bg-white/94 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-3.5 shadow-2xs font-mono text-[11px] flex flex-col gap-2 min-h-[160px] min-w-0 overflow-hidden transition-colors">
+                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 font-mono text-[11px] flex flex-col gap-2 min-h-[156px] min-w-0 overflow-hidden transition-colors">
                   {activityLogs.length > 0 ? (
                     activityLogs.slice(-6).map((item, idx) => (
                       <div key={idx} className="flex items-start gap-2 leading-relaxed min-w-0">
-                        <span className="text-slate-400 dark:text-slate-500 shrink-0 font-sans text-[10px] mt-0.5 select-none">
+                        <span className="text-neutral-400 dark:text-[#85858b] shrink-0 font-mono tabular-nums text-[10px] mt-0.5 select-none">
                           {item.time || '10:42:07'}
                         </span>
                         <span className={cn(
                           "min-w-0 break-all flex-1 text-[11px] leading-snug",
-                          item.highlight ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-slate-700 dark:text-slate-200"
+                          item.highlight ? "text-emerald-700 dark:text-emerald-400 font-medium" : "text-neutral-700 dark:text-[#ededed]"
                         )}>
                           {item.text}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <>
-                      <div className="flex items-start gap-2 leading-relaxed min-w-0">
-                        <span className="text-slate-400 shrink-0 font-sans text-[10px] mt-0.5 select-none">10:42:07</span>
-                        <span className="text-slate-700 min-w-0 break-all flex-1">Device attached</span>
-                      </div>
-                      <div className="flex items-start gap-2 leading-relaxed min-w-0">
-                        <span className="text-slate-400 shrink-0 font-sans text-[10px] mt-0.5 select-none">10:42:08</span>
-                        <span className="text-slate-700 min-w-0 break-all flex-1">Driver matched: Google USB</span>
-                      </div>
-                      <div className="flex items-start gap-2 leading-relaxed min-w-0">
-                        <span className="text-slate-400 shrink-0 font-sans text-[10px] mt-0.5 select-none">10:42:11</span>
-                        <span className="text-emerald-700 font-semibold min-w-0 break-all flex-1">ADB authorization accepted</span>
-                      </div>
-                    </>
+                    <div className="text-neutral-400 dark:text-[#85858b]">Waiting for USB activity events</div>
                   )}
                 </div>
               </div>
@@ -1032,55 +878,55 @@ export function DeviceMonitorPage({
 
       {/* HOW TO ENABLE USB DEBUGGING MODAL DIALOG */}
       {showUsbGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 dark:bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl relative animate-motion-modal">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] rounded-xl max-w-md w-full p-6 shadow-xl relative animate-motion-modal">
             <button 
               onClick={() => setShowUsbGuide(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#232325] cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <Terminal className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Terminal className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-[15px] font-bold text-slate-900 dark:text-white leading-tight">Enable USB Debugging</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Unlocks Fastboot, Recovery & Terminal controls</p>
+                <h3 className="text-sm font-semibold text-neutral-900 dark:text-[#ededed] leading-tight">Enable USB debugging</h3>
+                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5">Unlocks Fastboot, Recovery, and shell access</p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 my-4 text-xs text-slate-600 dark:text-slate-300">
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
+            <div className="flex flex-col gap-2 my-4 text-xs text-neutral-600 dark:text-[#a1a1a6]">
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">1</span>
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">Open Settings</span>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Go to your phone's <strong>Settings &gt; About Phone</strong>.</p>
+                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Settings</span>
+                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Go to Settings &gt; About phone</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">2</span>
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">Tap Build Number 7 Times</span>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Tap <strong>Build Number</strong> repeatedly until you see <em>"You are now a developer!"</em>.</p>
+                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Tap Build Number 7 times</span>
+                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Tap Build Number until Developer Options unlocks</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">3</span>
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">Open Developer Options</span>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Go to <strong>System / Additional Settings &gt; Developer Options</strong>.</p>
+                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Developer Options</span>
+                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Navigate to System &gt; Developer options</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0 text-[11px]">4</span>
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+                <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">4</span>
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">Turn ON USB Debugging</span>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Toggle <strong>USB Debugging</strong> ON and tap <strong>Allow</strong> on your phone screen.</p>
+                  <span className="font-medium text-neutral-900 dark:text-[#ededed]">Enable USB debugging</span>
+                  <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Toggle USB debugging ON and tap Allow on your phone</p>
                 </div>
               </div>
             </div>
@@ -1090,9 +936,9 @@ export function DeviceMonitorPage({
                 setShowUsbGuide(false);
                 onRefresh?.();
               }}
-              className="w-full mt-1 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-medium py-2.5 rounded-xl text-xs transition-all cursor-pointer shadow-2xs"
+              className="w-full h-9 mt-1 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium rounded-lg text-xs transition-colors cursor-pointer"
             >
-              Done / Refresh Status
+              Done
             </button>
           </div>
         </div>
@@ -1101,40 +947,42 @@ export function DeviceMonitorPage({
   );
 }
 
-function ModeCard({ icon, iconBg, title, subtitle, active, hasError, isConnected }) {
+function ModeCard({ icon, title, subtitle, active, hasError, isConnected }) {
   return (
     <div className={cn(
-      "border rounded-xl p-3 flex items-center justify-between transition-all duration-300 shadow-2xs",
+      "border rounded-xl p-3 flex items-center justify-between transition-colors duration-150",
       active
-        ? "bg-emerald-50/50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-white shadow-xs"
+        ? "bg-white dark:bg-[#19191b] border-emerald-600/40 dark:border-emerald-500/40 text-neutral-900 dark:text-[#ededed]"
         : hasError
-          ? "bg-amber-50/60 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-slate-900 dark:text-white"
-          : "bg-white dark:bg-slate-900/95 border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-200"
+          ? "bg-white dark:bg-[#19191b] border-amber-500/45 text-neutral-900 dark:text-[#ededed]"
+          : "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#a1a1a6]"
     )}>
       <div className="flex items-center gap-3 min-w-0 pr-2 flex-1">
-        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs", iconBg)}>
+        <div className={cn(
+          "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border",
+          active
+            ? "bg-emerald-600/10 border-emerald-600/20 text-emerald-600 dark:text-emerald-400"
+            : hasError
+              ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+              : "bg-[#f4f4f5] dark:bg-[#232325] border-black/[0.06] dark:border-white/[0.06] text-neutral-500 dark:text-[#85858b]"
+        )}>
           {icon}
         </div>
         <div className="flex flex-col min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />}
-            <span className="text-[13px] font-bold truncate text-slate-800 dark:text-slate-100" title={title}>{title}</span>
-          </div>
-          <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate" title={subtitle}>{subtitle}</span>
+          <span className="text-[13px] font-medium truncate text-neutral-900 dark:text-[#ededed]" title={title}>{title}</span>
+          <span className="text-xs text-neutral-500 dark:text-[#85858b] truncate" title={subtitle}>{subtitle}</span>
         </div>
       </div>
 
       <span className={cn(
-        "text-[11px] font-semibold shrink-0 px-2.5 py-1 rounded-md transition-colors",
+        "text-[11px] font-mono shrink-0 px-2 py-0.5 rounded-md border transition-colors",
         active
-          ? "text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 shadow-2xs"
+          ? "text-emerald-700 dark:text-emerald-300 bg-emerald-600/10 border-emerald-600/20"
           : hasError
-            ? "text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-700"
-            : isConnected
-              ? "text-slate-400 dark:text-slate-500"
-              : "text-slate-400 dark:text-slate-500 font-medium"
+            ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/25"
+            : "text-neutral-400 dark:text-[#85858b] border-transparent"
       )}>
-        {active ? 'Active' : hasError ? 'Driver Error' : isConnected ? 'Idle' : 'Waiting'}
+        {active ? 'Active' : hasError ? 'Missing' : isConnected ? 'Idle' : 'Waiting'}
       </span>
     </div>
   );
