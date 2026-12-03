@@ -417,14 +417,19 @@ export async function installGoogleDriver(eventSender, subTarget = 'all') {
     } catch (e) {
       console.warn('Moto staging notice:', e.message);
     }
-      const motoInf2 = path.join(targetMotoDir, 'motoandroid2.inf');
-      if (fs.existsSync(motoInf2)) {
-        try {
-          notify(82, 'Registering Motorola Fastboot driver (motoandroid2.inf)...');
-          await executePnPUtil(motoInf2);
-        } catch (e) {
-          console.warn('Motorola Fastboot driver install notice:', e.message);
-        }
+
+    const stagedMotoInf2 = path.join(targetMotoDir, 'motoandroid2.inf');
+    const bundledMotoInf2 = path.join(bundledMotoDir, 'motoandroid2.inf');
+    const motoInf2 = fs.existsSync(stagedMotoInf2)
+      ? stagedMotoInf2
+      : (fs.existsSync(bundledMotoInf2) ? bundledMotoInf2 : null);
+
+    if (motoInf2) {
+      try {
+        notify(82, 'Registering Motorola Fastboot driver (motoandroid2.inf)...');
+        await executePnPUtil(motoInf2);
+      } catch (e) {
+        console.warn('Motorola Fastboot driver install notice:', e.message);
       }
     }
   }
