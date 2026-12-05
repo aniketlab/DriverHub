@@ -18,9 +18,22 @@ export const translations = {
     // Nav
     'nav.dashboard': 'Dashboard',
     'nav.drivers': 'Drivers',
+    'nav.deviceExplorer': 'Device Explorer',
     'nav.platformTools': 'Platform Tools',
     'nav.deviceMonitor': 'Device Monitor',
     'nav.settings': 'Settings',
+    'nav.zoneCore': 'Core',
+    'nav.zoneTools': 'Tools',
+    'nav.zoneSystem': 'System',
+
+    // Device Explorer
+    'explorer.title': 'Device Explorer',
+    'explorer.subtitle': 'Instant offline chipset & model lookup with GitHub and MFDL online catalog sync',
+    'explorer.models': 'models',
+    'explorer.brands': 'brands',
+    'explorer.syncBtn': 'Sync catalog',
+    'explorer.syncing': 'Syncing',
+    'explorer.searchPlaceholder': 'Search phone, model code (SM-A276E, 26067PC09G), or SoC...',
 
     // Sidebar
     'sidebar.windows': 'Windows 10 / 11',

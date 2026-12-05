@@ -115,6 +115,7 @@ export const DRIVER_DEFS = [
 
 export function DriversPage({
   packageStates = {},
+  deviceStatus = null,
   isScanning = false,
   isInstalling = false,
   installingTarget = null,
@@ -189,6 +190,13 @@ export function DriversPage({
       }
     } catch {}
   };
+
+  const recommendedIds = useMemo(() => {
+    if (!deviceStatus?.connected || !Array.isArray(deviceStatus?.recommendedDrivers)) {
+      return new Set();
+    }
+    return new Set(deviceStatus.recommendedDrivers.map(d => d.id));
+  }, [deviceStatus]);
 
   // Derive package full state (installed, version, updateAvailable)
   const packagesData = useMemo(() => {
@@ -525,6 +533,7 @@ export function DriversPage({
                           const isChecked = selectedIds.has(item.id);
                           const isCardInstalling = item.isThisInstalling;
                           const isRecentlyInstalled = Boolean(recentlyInstalled[item.id]);
+                          const isRecommended = recommendedIds.has(item.id);
 
                           return (
                             <FluidSiblingItem key={item.id} index={itemIdx} animateMount>
@@ -534,7 +543,7 @@ export function DriversPage({
                                   "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
                                   isCardInstalling
                                     ? "border-emerald-600/60 dark:border-emerald-500/60"
-                                    : isChecked
+                                    : isChecked || isRecommended
                                       ? "border-emerald-600/45 dark:border-emerald-500/45 bg-emerald-600/[0.02] dark:bg-emerald-500/[0.03]"
                                       : "border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.14] dark:hover:border-white/[0.14]"
                                 )}
@@ -566,13 +575,18 @@ export function DriversPage({
 
                                     {/* Title & Description */}
                                     <div className="flex flex-col min-w-0">
-                                      <div className="flex items-center gap-2">
+                                      <div className="flex items-center gap-2 flex-wrap">
                                         <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
                                           {item.title}
                                         </h4>
                                         {item.version && (
                                           <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.06]">
                                             v{item.version}
+                                          </span>
+                                        )}
+                                        {isRecommended && (
+                                          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 whitespace-nowrap">
+                                            Optimal
                                           </span>
                                         )}
                                       </div>

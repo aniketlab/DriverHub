@@ -21,7 +21,8 @@ import {
   Cpu,
   ExternalLink,
   Radio,
-  Search
+  Search,
+  Smartphone
 } from 'pulsoicon-react';
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
@@ -44,6 +45,7 @@ import {
 } from './components/FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './utils/fluidMotion';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
+import { DeviceExplorerPage } from './components/DeviceExplorerPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
 import { SettingsPage } from './components/SettingsPage';
@@ -1161,10 +1163,25 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     updateState.status === 'downloaded' ||
     updateState.status === 'downloading';
 
+  const recommendedDashboardKeys = useMemo(() => {
+    if (!deviceStatus.connected || !Array.isArray(deviceStatus.recommendedDrivers)) {
+      return new Set();
+    }
+    return new Set(deviceStatus.recommendedDrivers.map(d => d.dashboardKey).filter(Boolean));
+  }, [deviceStatus.connected, deviceStatus.recommendedDrivers]);
+
+  const missingRecommendedPackageIds = useMemo(() => {
+    if (!deviceStatus.connected || !Array.isArray(deviceStatus.recommendedDrivers)) return [];
+    return deviceStatus.recommendedDrivers
+      .filter(d => d.id && !packageStates[d.id]?.installed)
+      .map(d => d.id);
+  }, [deviceStatus.connected, deviceStatus.recommendedDrivers, packageStates]);
+
   const commandItems = useMemo(() => {
     const items = [
       { id: 'nav:Dashboard', label: 'Go to Dashboard', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['home', 'overview', 'main'] } },
       { id: 'nav:Drivers', label: 'Go to Drivers', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['packages', 'adb', 'mtk', 'qualcomm', 'unisoc', 'restore'] } },
+      { id: 'nav:Device Explorer', label: 'Go to Device Explorer', auxiliaryData: { group: 'Navigation', hint: '17k+ DB', aliases: ['explorer', 'phones', 'catalog', 'search', 'mfdl', 'chipset'] } },
       { id: 'nav:Platform Tools', label: 'Go to Platform Tools', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['adb', 'fastboot', 'terminal', 'shell', 'path'] } },
       { id: 'nav:Device Monitor', label: 'Go to Device Monitor', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['usb', 'diagnostics', 'live', 'phone', 'reboot'] } },
       { id: 'nav:Settings', label: 'Go to Settings', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['theme', 'language', 'preferences', 'about'] } },
@@ -1317,22 +1334,40 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </div>
 
             <LayoutGroup id="sidebar-nav">
-              <nav className="flex flex-col gap-1">
-                <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
-                <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
-                <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
-                <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
-                <NavItem
-                  icon={Settings}
-                  label={t('nav.settings')}
-                  active={activeTab === 'Settings'}
-                  badgeCount={hasPendingAppUpdate ? 1 : 0}
-                  onClick={() => {
-                    setSettingsNavRequest({ view: 'settings', nonce: Date.now() });
-                    setActiveTab('Settings');
-                  }}
-                />
-              </nav>
+              <div className="flex flex-col">
+                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#73737a] px-3 pt-1 pb-1.5 select-none">
+                  {t('nav.zoneCore', 'Core')}
+                </span>
+                <nav className="flex flex-col gap-0.5">
+                  <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
+                  <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
+                  <NavItem icon={Smartphone} label={t('nav.deviceExplorer', 'Device Explorer')} active={activeTab === 'Device Explorer'} onClick={() => setActiveTab('Device Explorer')} />
+                </nav>
+
+                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#73737a] px-3 pt-4 pb-1.5 select-none">
+                  {t('nav.zoneTools', 'Tools')}
+                </span>
+                <nav className="flex flex-col gap-0.5">
+                  <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
+                  <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
+                </nav>
+
+                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#73737a] px-3 pt-4 pb-1.5 select-none">
+                  {t('nav.zoneSystem', 'System')}
+                </span>
+                <nav className="flex flex-col gap-0.5">
+                  <NavItem
+                    icon={Settings}
+                    label={t('nav.settings')}
+                    active={activeTab === 'Settings'}
+                    badgeCount={hasPendingAppUpdate ? 1 : 0}
+                    onClick={() => {
+                      setSettingsNavRequest({ view: 'settings', nonce: Date.now() });
+                      setActiveTab('Settings');
+                    }}
+                  />
+                </nav>
+              </div>
             </LayoutGroup>
           </div>
 
@@ -1415,12 +1450,25 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Drivers' ? "animate-motion-tab-enter" : "hidden")}>
           <DriversPage
             packageStates={packageStates}
+            deviceStatus={deviceStatus}
             isScanning={isScanning}
             isInstalling={isInstalling}
             installingTarget={installingTarget}
             installProgress={installProgress}
             onScan={handleScan}
             onInstallDrivers={handleInstallDrivers}
+          />
+        </div>
+
+        {/* VIEW 2B: Device Explorer (17,074+ MFDL Offline + Cloud Sync Catalog) */}
+        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Explorer' ? "animate-motion-tab-enter" : "hidden")}>
+          <DeviceExplorerPage
+            packageStates={packageStates}
+            isInstalling={isInstalling}
+            onInstallDrivers={handleInstallDrivers}
+            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
+            onNotifyToast={notifyToast}
+            addLog={addLog}
           />
         </div>
 
@@ -1642,7 +1690,20 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                              {missingRecommendedPackageIds.length > 0 && (
+                                <CleanTooltip content="Install missing drivers recommended for this phone's chipset" placement="above">
+                                  <Button
+                                    variant="primary"
+                                    size="md"
+                                    isDisabled={isInstalling}
+                                    onClick={() => handleInstallDrivers(missingRecommendedPackageIds)}
+                                    label={isInstalling ? 'Installing' : `Install recommended (${missingRecommendedPackageIds.length})`}
+                                    icon={<Download className="w-3.5 h-3.5" />}
+                                    className="px-3 rounded-lg text-xs"
+                                  />
+                                </CleanTooltip>
+                              )}
                               <CleanTooltip content="Inspect live USB telemetry and ADB controls" placement="above">
                                 <Button
                                   variant="secondary"
@@ -1695,6 +1756,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               }
               checkboxLabel={driverStates.adb.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.adb}
+              isRecommended={recommendedDashboardKeys.has('adb')}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, adb: !prev.adb }))}
               borderColor={driverStates.adb.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
               onExplore={driverStates.adb.installed && driverStates.adb.path ? () => window.electronAPI.openFolder(driverStates.adb.path) : null}
@@ -1734,6 +1796,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               }
               checkboxLabel={driverStates.google.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.google}
+              isRecommended={recommendedDashboardKeys.has('google')}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, google: !prev.google }))}
               borderColor={driverStates.google.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
@@ -1772,6 +1835,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               }
               checkboxLabel={driverStates.qualcomm.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.qualcomm}
+              isRecommended={recommendedDashboardKeys.has('qualcomm')}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, qualcomm: !prev.qualcomm }))}
               borderColor={driverStates.qualcomm.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
@@ -1810,6 +1874,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               }
               checkboxLabel={driverStates.mtk.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.mtk}
+              isRecommended={recommendedDashboardKeys.has('mtk')}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, mtk: !prev.mtk }))}
               borderColor={driverStates.mtk.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
@@ -1848,6 +1913,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               }
               checkboxLabel={driverStates.unisoc.installed ? 'Reinstall' : 'Select'}
               checked={selectedDrivers.unisoc}
+              isRecommended={recommendedDashboardKeys.has('unisoc')}
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, unisoc: !prev.unisoc }))}
               borderColor={driverStates.unisoc.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
@@ -2144,6 +2210,7 @@ function DriverCard({
   borderColor, 
   onExplore, 
   isScanning,
+  isRecommended = false,
   progress = 0,
   progressMessage = ''
 }) {
@@ -2154,7 +2221,7 @@ function DriverCard({
       data-icon-trigger
       className={cn(
         "group bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 relative overflow-hidden transition-colors duration-150 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-emerald-500/35 dark:hover:border-emerald-500/35",
-        borderColor
+        isRecommended ? "border-emerald-500/45 dark:border-emerald-500/45" : borderColor
       )}
     >
       <div className="flex items-center gap-3">
@@ -2168,6 +2235,11 @@ function DriverCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="font-medium text-neutral-900 dark:text-[#ededed] text-[13.5px] leading-snug truncate">{title}</h3>
+            {isRecommended && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 shrink-0">
+                Optimal
+              </span>
+            )}
           </div>
           <p className="text-neutral-500 dark:text-[#a1a1a6] text-xs mt-0.5 leading-snug truncate">{desc}</p>
 

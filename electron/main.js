@@ -557,6 +557,35 @@ function setupIpc() {
       return [];
     }
   });
+
+  ipcMain.handle('device:browse', async (_, options) => {
+    try {
+      const { browseDevices } = await import('./services/deviceIntelligenceService.js');
+      return browseDevices(options || {});
+    } catch (e) {
+      console.warn('device:browse error:', e.message);
+      return { items: [], total: 0, offset: 0, hasMore: false };
+    }
+  });
+
+  ipcMain.handle('device:catalog-stats', async () => {
+    try {
+      const { getDeviceCatalogStats } = await import('./services/deviceIntelligenceService.js');
+      return getDeviceCatalogStats();
+    } catch (e) {
+      console.warn('device:catalog-stats error:', e.message);
+      return { totalDevices: 0, totalBrands: 0, syncedDevicesCount: 0, brands: [], vendorCounts: {} };
+    }
+  });
+
+  ipcMain.handle('device:sync-catalog', async () => {
+    try {
+      return await syncDeviceDatabase();
+    } catch (e) {
+      console.warn('device:sync-catalog error:', e.message);
+      return { success: false, online: false, offlineReady: true, error: e.message };
+    }
+  });
 }
 
 app.whenReady().then(() => {
@@ -566,8 +595,13 @@ app.whenReady().then(() => {
   startDeviceMonitoring();
 
   // Background non-blocking sync for newly released smartphones (5s delay)
-  setTimeout(() => {
-    syncDeviceDatabase();
+  setTimeout(async () => {
+    try {
+      const syncResult = await syncDeviceDatabase();
+      if (syncResult?.addedCount > 0 && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('device:catalog-updated', syncResult);
+      }
+    } catch {}
   }, 5000);
 
   app.on('activate', () => {
