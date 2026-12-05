@@ -746,14 +746,37 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         }));
         addLog('success', `${uRes.name || 'Unisoc / Spreadtrum SPD Driver'} installed into Windows DriverStore.`);
       }
+      // Surface any driver installation failures clearly
+      const failedEntries = Object.entries(results || {}).filter(([, r]) => r && r.success === false);
+      const succeededEntries = Object.entries(results || {}).filter(([, r]) => r && r.success);
+      failedEntries.forEach(([key, r]) => {
+        addLog('error', `${key.toUpperCase()} installation failed: ${r.error || 'Unknown error'}`);
+      });
+
       // Hold 100% completion state for a smooth visual transition
       await new Promise(r => setTimeout(r, 600));
-      notifyToast({
-        uniqueID: 'driver-install',
-        type: 'success',
-        body: 'Selected drivers installed successfully',
-        autoHideDuration: 4000
-      });
+      if (failedEntries.length > 0 && succeededEntries.length === 0) {
+        notifyToast({
+          uniqueID: 'driver-install',
+          type: 'error',
+          body: failedEntries[0][1]?.error || 'Driver installation failed',
+          autoHideDuration: 5500
+        });
+      } else if (failedEntries.length > 0) {
+        notifyToast({
+          uniqueID: 'driver-install',
+          type: 'warning',
+          body: `Installed ${succeededEntries.length}, ${failedEntries.length} failed — check logs`,
+          autoHideDuration: 5000
+        });
+      } else {
+        notifyToast({
+          uniqueID: 'driver-install',
+          type: 'success',
+          body: 'Selected drivers installed successfully',
+          autoHideDuration: 4000
+        });
+      }
       handleScan();
     } catch (err) {
       console.error('Installation error:', err);
@@ -835,25 +858,57 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           createRestorePoint: options.createRestorePoint
         });
 
+        const succeededTargets = [];
+        const failedTargets = [];
+
         setPackageStates(prev => {
           const next = { ...prev };
           targets.forEach(t => {
-            next[t] = {
-              ...next[t],
-              installed: true,
-              updateAvailable: false
-            };
+            const res = results?.[t];
+            if (res && res.success === false) {
+              failedTargets.push({ target: t, error: res.error });
+            } else {
+              succeededTargets.push(t);
+              next[t] = {
+                ...next[t],
+                installed: true,
+                updateAvailable: false
+              };
+            }
           });
           return next;
         });
 
-        addLog('success', `Installation completed successfully for: ${targets.join(', ')}.`);
-        notifyToast({
-          uniqueID: 'driver-install',
-          type: 'success',
-          body: `Installed ${targets.map(t => t.toUpperCase()).join(', ')}`,
-          autoHideDuration: 4000
+        failedTargets.forEach(({ target, error }) => {
+          addLog('error', `${target.toUpperCase()} installation failed: ${error || 'Unknown error'}`);
         });
+
+        if (succeededTargets.length > 0) {
+          addLog('success', `Installation completed successfully for: ${succeededTargets.join(', ')}.`);
+        }
+
+        if (failedTargets.length > 0 && succeededTargets.length === 0) {
+          notifyToast({
+            uniqueID: 'driver-install',
+            type: 'error',
+            body: failedTargets[0].error || `Failed to install ${targets.join(', ').toUpperCase()}`,
+            autoHideDuration: 5500
+          });
+        } else if (failedTargets.length > 0) {
+          notifyToast({
+            uniqueID: 'driver-install',
+            type: 'warning',
+            body: `Installed ${succeededTargets.length} package(s), ${failedTargets.length} failed`,
+            autoHideDuration: 5000
+          });
+        } else {
+          notifyToast({
+            uniqueID: 'driver-install',
+            type: 'success',
+            body: `Installed ${succeededTargets.map(t => t.toUpperCase()).join(', ')}`,
+            autoHideDuration: 4000
+          });
+        }
       } else {
         addLog('warning', `Driver install simulated for: ${targets.join(', ')} (Mock mode).`);
       }

@@ -91,7 +91,7 @@ function getBundledDir(...subpaths) {
 /**
  * Downloads a file with smoothed streaming progress updates
  */
-function downloadFile(url, destPath, onProgress) {
+function downloadFile(url, destPath, onProgress, label = 'ADB') {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(destPath);
     const request = https.get(url, (response) => {
@@ -99,7 +99,7 @@ function downloadFile(url, destPath, onProgress) {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         file.close();
         if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
-        return downloadFile(response.headers.location, destPath, onProgress).then(resolve).catch(reject);
+        return downloadFile(response.headers.location, destPath, onProgress, label).then(resolve).catch(reject);
       }
 
       if (response.statusCode !== 200) {
@@ -126,11 +126,11 @@ function downloadFile(url, destPath, onProgress) {
             lastReportTime = now;
             const mbDownloaded = (downloadedBytes / (1024 * 1024)).toFixed(1);
             const mbTotal = (totalBytes / (1024 * 1024)).toFixed(1);
-            onProgress(pct, `Downloading ADB: ${mbDownloaded} MB / ${mbTotal} MB (${Math.round((downloadedBytes / totalBytes) * 100)}%)`);
+            onProgress(pct, `Downloading ${label}: ${mbDownloaded} MB / ${mbTotal} MB (${Math.round((downloadedBytes / totalBytes) * 100)}%)`);
           }
         } else {
           const mbDownloaded = (downloadedBytes / (1024 * 1024)).toFixed(1);
-          onProgress(35, `Downloading ADB: ${mbDownloaded} MB...`);
+          onProgress(35, `Downloading ${label}: ${mbDownloaded} MB...`);
         }
       });
 
@@ -545,7 +545,7 @@ export async function installUnisocDriver(eventSender) {
   }
 
   // Look for INF files in targetDir or bundledUnisocDir
-  const candidateInfs = ['sprd_diag.inf', 'sci_usb2serial.inf', 'sprd_npi_usb.inf', 'android_winusb.inf'];
+  const candidateInfs = ['sprd_diag.inf', 'sci_usb2serial.inf', 'sprd_npi_usb.inf', 'sprdadb.inf', 'android_winusb.inf'];
   let foundInf = null;
   for (const name of candidateInfs) {
     const p1 = path.join(targetDir, name);
@@ -557,17 +557,22 @@ export async function installUnisocDriver(eventSender) {
   if (foundInf) {
     notify(70, `Registering ${path.basename(foundInf)} into Windows DriverStore...`);
     await executePnPUtil(foundInf);
-  } else {
-    notify(80, 'Configuring Unisoc / Spreadtrum compatibility profile in Windows DriverStore...');
+    notify(95, 'Verifying Unisoc driver in Windows DriverStore...');
+    await sleep(350);
+    notify(100, `${label} ready in DriverStore!`);
     await sleep(400);
+    return { success: true, name: label };
   }
 
-  notify(95, 'Verifying Unisoc driver in Windows DriverStore...');
-  await sleep(350);
+  // Check if Unisoc / Spreadtrum drivers are already registered in Windows DriverStore
+  const storeCheck = await checkDriverStore().catch(() => null);
+  if (storeCheck?.unisoc?.installed) {
+    notify(100, 'Unisoc / Spreadtrum driver already active in Windows DriverStore.');
+    await sleep(350);
+    return { success: true, alreadyInstalled: true, name: label };
+  }
 
-  notify(100, `${label} ready in DriverStore!`);
-  await sleep(500);
-  return { success: true, name: label };
+  throw new Error('Unisoc / Spreadtrum INF package (drivers/unisoc) is not bundled in this build yet.');
 }
 
 /**
@@ -596,8 +601,9 @@ export async function installUsbDkDriver(eventSender) {
     }
   } catch {}
 
-  notify(35, 'Downloading official UsbDk 64-bit installer from Daynix repository...');
+  notify(35, 'Preparing official UsbDk 64-bit MSI package...');
   const msiUrl = 'https://github.com/daynix/UsbDk/releases/download/v1.00-22/UsbDk_1.0.22_x64.msi';
+  const bundledUsbDkMsi = path.join(getBundledDir('drivers', 'usbdk'), 'UsbDk_1.0.22_x64.msi');
   const msiPath = path.join(DRIVERS_STAGING_DIR, 'UsbDk_1.0.22_x64.msi');
 
   if (!fs.existsSync(DRIVERS_STAGING_DIR)) {
@@ -605,18 +611,21 @@ export async function installUsbDkDriver(eventSender) {
   }
 
   try {
-    await downloadFile(msiUrl, msiPath, (pct, msg) => {
-      notify(Math.min(70, Math.round(pct * 0.7)), msg || 'Downloading UsbDk installer...');
-    });
-    
+    if (fs.existsSync(bundledUsbDkMsi)) {
+      fs.copyFileSync(bundledUsbDkMsi, msiPath);
+      notify(65, 'Staged bundled UsbDk MSI installer.');
+    } else {
+      await downloadFile(msiUrl, msiPath, (pct, msg) => {
+        notify(Math.min(70, Math.round(pct * 0.7)), msg || 'Downloading UsbDk installer...');
+      }, 'UsbDk');
+    }
+
     notify(75, 'Installing UsbDk MSI package in silent mode...');
     await execPromise(`msiexec.exe /i "${msiPath}" /quiet /norestart`, { timeout: 60000 });
     notify(100, 'UsbDk Kernel Driver installed successfully!');
     return { success: true, name: 'UsbDk Kernel Driver' };
   } catch (err) {
-    console.warn('UsbDk install notice:', err.message);
-    notify(100, `UsbDk installation complete.`);
-    return { success: true, name: 'UsbDk Kernel Driver' };
+    throw new Error(`UsbDk installation failed: ${err.message || 'Could not download or install UsbDk MSI'}`);
   }
 }
 
