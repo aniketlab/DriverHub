@@ -3,7 +3,7 @@ import { getDatabase } from '../data/deviceDatabase.js';
 import { mergeOnlineCatalog, getDeviceCatalogStats } from './deviceIntelligenceService.js';
 
 const GITHUB_MFDL_CATALOG_URL =
-  'https://raw.githubusercontent.com/aniketlab/DriverHub/master/DriverHub/electron/data/mfdl_device_db.json';
+  'https://raw.githubusercontent.com/aniketlab/DriverHub/master/electron/data/mfdl_device_db.json';
 const UPSTREAM_MFDL_URL = 'https://www.mfdl.io/';
 const FALLBACK_CDN_URL = 'https://cdn.jsdelivr.net/gh/bsthen/device-models/devices.json';
 
@@ -13,7 +13,7 @@ async function fetchWithTimeout(url, timeoutMs = 8000, headers = {}) {
   try {
     return await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'DriverHub-Desktop-App', ...headers }
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) DriverHub/1.2.0', ...headers }
     });
   } finally {
     clearTimeout(timer);
@@ -25,11 +25,13 @@ async function fetchWithTimeout(url, timeoutMs = 8000, headers = {}) {
  */
 export function extractMfdlDbFromHtml(htmlText) {
   if (!htmlText || typeof htmlText !== 'string') return null;
-  const match = htmlText.match(/DEV_DATA_B64\s*[:=]\s*["']([A-Za-z0-9+/=]{120,})["']/);
+  const match = htmlText.match(
+    /DEV_DATA_B64\s*[:=]\s*(?:&#x27;|&#39;|&quot;|["'])([A-Za-z0-9+/=\r\n]{120,})(?:&#x27;|&#39;|&quot;|["'])/i
+  );
   if (!match) return null;
 
   try {
-    const buf = Buffer.from(match[1], 'base64');
+    const buf = Buffer.from(match[1].replace(/\s+/g, ''), 'base64');
     let inflated = null;
     for (const fn of [zlib.inflateSync, zlib.inflateRawSync, zlib.gunzipSync]) {
       try {

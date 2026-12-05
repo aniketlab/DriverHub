@@ -192,10 +192,10 @@ export async function checkDriverStore() {
         bootloaderList.push(driverEntry);
       }
 
-      // 3. MediaTek VCOM / Preloader
+      // 3. MediaTek VCOM / Preloader (bundled cdc-acm.inf covers VID_0E8D&PID_2000 Preloader VCOM & PID_0003 BootROM)
       const isVcomPreloader = lower.includes('oppo_preloader.inf') || 
                               lower.includes('preloader') || 
-                              (lower.includes('cdc-acm.inf') && lower.includes('mediatek') && lower.includes('preloader'));
+                              (lower.includes('cdc-acm.inf') && lower.includes('mediatek'));
 
       if (isVcomPreloader && driverVer) {
         mtkVcomList.push(driverEntry);
