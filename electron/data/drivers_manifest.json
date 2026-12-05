@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-06T00:00:00.000Z",
+  "packages": {
+    "adb": {
+      "id": "adb",
+      "name": "ADB Platform-Tools",
+      "latestVersion": "37.0.3",
+      "driverDate": "2026-01-01",
+      "bundled": true,
+      "downloadUrl": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+      "sha256": null,
+      "changelog": "Android SDK Platform-Tools (ADB & Fastboot CLI binaries) with bundled offline fallback."
+    },
+    "google_usb": {
+      "id": "google_usb",
+      "name": "Google & Multi-OEM USB ADB",
+      "latestVersion": "11.0.0.0",
+      "driverDate": "01/04/2023",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed Google, Xiaomi (VID_2717), OPPO, Realme, OnePlus, Motorola, MTK, and Qualcomm ADB interface."
+    },
+    "google_bootloader": {
+      "id": "google_bootloader",
+      "name": "Google & Motorola Bootloader Interface",
+      "latestVersion": "11.0.0.0",
+      "driverDate": "01/04/2023",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed Fastboot & Bootloader WinUSB + Motorola serial & USB network drivers."
+    },
+    "samsung_usb": {
+      "id": "samsung_usb",
+      "name": "Samsung Mobile USB Driver",
+      "latestVersion": "2.21.4.0",
+      "driverDate": "04/08/2026",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed Samsung Mobile USB suite (Composite Bus, ADB, Odin / Download Mode Modem, and RNDIS)."
+    },
+    "mtk_vcom": {
+      "id": "mtk_vcom",
+      "name": "MTK VCOM Preloader",
+      "latestVersion": "3.0.1512.0",
+      "driverDate": "01/04/2023",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed MediaTek USB VCOM / Preloader (PID_2000 & DA USB) COM port driver."
+    },
+    "mtk_brom": {
+      "id": "mtk_brom",
+      "name": "MTK BROM Driver",
+      "latestVersion": "3.0.1512.0",
+      "driverDate": "01/04/2023",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed MediaTek BootROM (PID_0003) USB serial flashing & unbrick driver."
+    },
+    "unisoc_spd": {
+      "id": "unisoc_spd",
+      "name": "Unisoc / Spreadtrum (SPD) Drivers",
+      "latestVersion": "4.19.38.134",
+      "driverDate": "12/09/2019",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed Unisoc / Spreadtrum ADB, VCOM Diag, and USB Modem drivers."
+    },
+    "qualcomm_9008": {
+      "id": "qualcomm_9008",
+      "name": "Qualcomm HS-USB QDLoader 9008",
+      "latestVersion": "2.1.5.2",
+      "driverDate": "08/24/2023",
+      "bundled": true,
+      "downloadUrl": "",
+      "sha256": null,
+      "changelog": "WHCP-signed Qualcomm EDL 9008 serial loader + Diagnostics Modem (qcmdm) drivers."
+    },
+    "usbdk": {
+      "id": "usbdk",
+      "name": "UsbDk Kernel USB Filter",
+      "latestVersion": "1.0.22",
+      "driverDate": "01/01/2022",
+      "bundled": true,
+      "downloadUrl": "https://github.com/daynix/UsbDk/releases/download/v1.00-22/UsbDk_1.0.22_x64.msi",
+      "sha256": null,
+      "changelog": "Signed UsbDk x64 MSI filter for MTKClient and BROM auth bypass with offline bundle."
+    }
+  }
+}

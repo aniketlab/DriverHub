@@ -3,49 +3,14 @@ import util from 'util';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import https from 'https';
+import {
+  compareVersions,
+  parseDriverDate,
+  isDriverNewer,
+  getBundledManifest
+} from './driverUpdateService.js';
 
 const execPromise = util.promisify(exec);
-
-/**
- * Parses MM/DD/YYYY driver date into Unix epoch timestamp
- */
-function parseDriverDate(dateStr) {
-  if (!dateStr) return 0;
-  const parts = dateStr.trim().split('/');
-  if (parts.length === 3) {
-    const month = parseInt(parts[0], 10) - 1;
-    const day = parseInt(parts[1], 10);
-    const year = parseInt(parts[2], 10);
-    return new Date(year, month, day).getTime();
-  }
-  return 0;
-}
-
-/**
- * Parses version string (e.g. "11.0.0.0", "37.0.1") into numeric array
- */
-function parseSemVer(verStr) {
-  if (!verStr) return [0];
-  return verStr.replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
-}
-
-/**
- * Compares two semantic version strings:
- * Returns > 0 if v1 > v2, < 0 if v1 < v2, 0 if equal
- */
-function compareVersions(v1, v2) {
-  const p1 = parseSemVer(v1);
-  const p2 = parseSemVer(v2);
-  const len = Math.max(p1.length, p2.length);
-  for (let i = 0; i < len; i++) {
-    const n1 = p1[i] || 0;
-    const n2 = p2[i] || 0;
-    if (n1 > n2) return 1;
-    if (n1 < n2) return -1;
-  }
-  return 0;
-}
 
 /**
  * Sorts drivers list by date descending, then version descending,
@@ -53,18 +18,44 @@ function compareVersions(v1, v2) {
  */
 function pickLatestDriver(drivers) {
   if (!drivers || drivers.length === 0) return null;
-  return drivers.sort((a, b) => {
+  return [...drivers].sort((a, b) => {
     const dDiff = parseDriverDate(b.date) - parseDriverDate(a.date);
     if (dDiff !== 0) return dDiff;
     return compareVersions(b.ver, a.ver);
   })[0];
 }
 
+function buildPackageStatus(id, fallbackName, bestEntry, manifest, fallbackVer, extra = {}) {
+  const pkgManifest = manifest?.packages?.[id] || null;
+  const installed = extra.forceInstalled !== undefined ? Boolean(extra.forceInstalled) : Boolean(bestEntry);
+  const installedVer = bestEntry?.ver || (installed ? fallbackVer : null);
+  const installedDate = bestEntry?.date || extra.driverDate || null;
+  const updateAvailable = installed && pkgManifest
+    ? isDriverNewer(pkgManifest, installedVer, installedDate)
+    : false;
+
+  return {
+    installed,
+    version: installed ? installedVer : (pkgManifest?.latestVersion || fallbackVer),
+    driverDate: installedDate,
+    latestVersion: pkgManifest?.latestVersion || installedVer || fallbackVer,
+    latestDriverDate: pkgManifest?.driverDate || null,
+    changelog: pkgManifest?.changelog || null,
+    updateSource: pkgManifest?.downloadUrl ? 'online' : 'bundled',
+    updateAvailable,
+    name: pkgManifest?.name || fallbackName
+  };
+}
+
 /**
- * Checks ADB Platform-Tools status, true release version, and update status.
+ * Checks ADB Platform-Tools status, true release version, and manifest update status.
  */
-export async function checkAdbStatus() {
+export async function checkAdbStatus(manifest = null) {
   console.log('--- Scanner: Checking ADB Status ---');
+  const effManifest = manifest || getBundledManifest();
+  const adbManifest = effManifest?.packages?.adb || null;
+  const targetLatestAdb = adbManifest?.latestVersion || '37.0.1';
+
   let adbExe = null;
   let adbDir = null;
   let version = null;
@@ -109,9 +100,6 @@ export async function checkAdbStatus() {
   if (adbExe && !version) {
     try {
       const { stdout: verOut } = await execPromise(`"${adbExe}" version`, { timeout: 2500 });
-      // Example output:
-      // Android Debug Bridge version 1.0.41
-      // Version 37.0.1-15733141
       const matchRelease = verOut.match(/Version\s+([0-9.]+)-?/i);
       const matchProto = verOut.match(/version\s+([0-9.]+)/i);
       if (matchRelease) version = matchRelease[1];
@@ -120,37 +108,75 @@ export async function checkAdbStatus() {
   }
 
   if (!adbExe || !fs.existsSync(adbExe)) {
-    return { installed: false, path: null, version: null, updateAvailable: false };
+    return {
+      installed: false,
+      path: null,
+      version: targetLatestAdb,
+      latestVersion: targetLatestAdb,
+      changelog: adbManifest?.changelog || null,
+      updateSource: 'online',
+      updateAvailable: false
+    };
   }
 
-  // Default baseline if version couldn't be parsed
   const installedVer = version || '35.0.2';
-  
-  // Latest Google Android Platform-Tools release target is 37.0.1
-  const TARGET_LATEST_ADB = '37.0.1';
-  const updateAvailable = compareVersions(installedVer, TARGET_LATEST_ADB) < 0;
+  const updateAvailable = compareVersions(installedVer, targetLatestAdb) < 0;
 
-  console.log(`Scanner: ADB found at -> ${adbDir}, version: ${installedVer}, updateAvailable: ${updateAvailable}`);
+  console.log(`Scanner: ADB found at -> ${adbDir}, version: ${installedVer}, latest: ${targetLatestAdb}, updateAvailable: ${updateAvailable}`);
   return {
     installed: true,
     path: adbDir,
     version: installedVer,
+    latestVersion: targetLatestAdb,
+    changelog: adbManifest?.changelog || null,
+    updateSource: 'online',
     updateAvailable
   };
 }
 
 /**
- * Queries Windows DriverStore (PnPUtil) and accurately detects the latest
- * installed drivers, versions, and legitimate update availability.
+ * Queries UsbDk installed version from Windows Uninstall registry keys if service exists.
  */
-export async function checkDriverStore() {
+async function detectUsbDkStatus() {
+  let usbdkInstalled = false;
+  let version = '1.0.22';
+
+  try {
+    const { stdout: scOut } = await execPromise('sc.exe query UsbDk', { timeout: 2500 });
+    if (scOut.includes('RUNNING') || scOut.includes('STATE')) {
+      usbdkInstalled = true;
+    }
+  } catch {}
+
+  if (usbdkInstalled) {
+    try {
+      const { stdout: regOut } = await execPromise(
+        'powershell -NoProfile -Command "$k = Get-ItemProperty \'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*\' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like \'*UsbDk*\' } | Select-Object -First 1 -ExpandProperty DisplayVersion; if($k){ Write-Output $k }"',
+        { timeout: 3000 }
+      );
+      const parsed = regOut.trim().match(/[0-9]+(?:\.[0-9]+)+/);
+      if (parsed) version = parsed[0];
+    } catch {}
+  }
+
+  return { installed: usbdkInstalled, version };
+}
+
+/**
+ * Queries Windows DriverStore (PnPUtil) and accurately detects the latest
+ * installed drivers, versions, and manifest update availability.
+ */
+export async function checkDriverStore(manifest = null) {
   console.log('--- Scanner: Checking Windows DriverStore (PnPUtil) ---');
+  const effManifest = manifest || getBundledManifest();
+
   try {
     const { stdout } = await execPromise('pnputil /enum-drivers', { timeout: 10000 });
     const blocks = stdout.split(/Published Name:\s*/i).slice(1);
 
     const googleUsbList = [];
     const bootloaderList = [];
+    const samsungList = [];
     const mtkVcomList = [];
     const mtkBromList = [];
     const unisocList = [];
@@ -159,7 +185,6 @@ export async function checkDriverStore() {
     for (const block of blocks) {
       const lower = block.toLowerCase();
 
-      // Extract driver version & date
       const vMatch = block.match(/Driver Version:\s*([0-9/]+)?\s*([0-9.]+)?/i);
       const driverDate = vMatch ? vMatch[1] : null;
       const driverVer = vMatch ? vMatch[2] : null;
@@ -172,162 +197,130 @@ export async function checkDriverStore() {
         date: driverDate
       };
 
-      // 1. Android ADB USB Driver (Google, OEM WinUSB)
-      const isUsbAdb = lower.includes('androidusbdeviceclass') || 
-                       lower.includes('android_winusb.inf') || 
-                       lower.includes('sprdadb.inf') ||
-                       (lower.includes('class name:         usb') && lower.includes('adb'));
+      // 0. Samsung Official Mobile USB Suite (Bus / ADB / Modem / RNDIS)
+      const isSamsung =
+        lower.includes('ssudadb.inf') ||
+        lower.includes('ssudbus.inf') ||
+        lower.includes('ssudmdm.inf') ||
+        lower.includes('ssudrnds.inf') ||
+        (lower.includes('samsung electronics') && lower.includes('androidusbdeviceclass'));
+
+      if (isSamsung && driverVer) {
+        samsungList.push(driverEntry);
+      }
+
+      // 1. Android ADB USB Driver (Google / Multi-OEM WinUSB, excluding Samsung/Unisoc INFs)
+      const isExcludedFromGoogle = isSamsung || lower.includes('sprdadb.inf');
+      const isUsbAdb =
+        !isExcludedFromGoogle &&
+        (lower.includes('android_winusb.inf') ||
+          lower.includes('androidusbdeviceclass') ||
+          (lower.includes('class name:         usb') && lower.includes('adb')));
 
       if (isUsbAdb && driverVer) {
         googleUsbList.push(driverEntry);
       }
 
-      // 2. Android Bootloader / Fastboot interface
-      const isBootloader = lower.includes('android bootloader interface') || 
-                           lower.includes('motoandroid2.inf') ||
-                           lower.includes('motoandroid.inf') ||
-                           (lower.includes('android_winusb.inf') && (lower.includes('fastboot') || lower.includes('bootloader')));
+      // 2. Android Bootloader / Fastboot interface (+ Motorola suite)
+      const isBootloader =
+        lower.includes('android bootloader interface') ||
+        lower.includes('motoandroid2.inf') ||
+        lower.includes('motoandroid.inf') ||
+        lower.includes('motusbser.inf') ||
+        lower.includes('motousbnet.inf') ||
+        (lower.includes('android_winusb.inf') && (lower.includes('fastboot') || lower.includes('bootloader')));
 
       if (isBootloader && driverVer) {
         bootloaderList.push(driverEntry);
       }
 
       // 3. MediaTek VCOM / Preloader (bundled cdc-acm.inf covers VID_0E8D&PID_2000 Preloader VCOM & PID_0003 BootROM)
-      const isVcomPreloader = lower.includes('oppo_preloader.inf') || 
-                              lower.includes('preloader') || 
-                              (lower.includes('cdc-acm.inf') && lower.includes('mediatek'));
+      const isVcomPreloader =
+        lower.includes('oppo_preloader.inf') ||
+        lower.includes('preloader') ||
+        (lower.includes('cdc-acm.inf') && lower.includes('mediatek'));
 
       if (isVcomPreloader && driverVer) {
         mtkVcomList.push(driverEntry);
       }
 
       // 4. MediaTek BROM Driver (CDC-ACM ports / USB2SER)
-      const isBrom = lower.includes('cdc-acm.inf') || 
-                     lower.includes('usb2ser.inf') || 
-                     (lower.includes('ports') && lower.includes('mediatek'));
+      const isBrom =
+        lower.includes('cdc-acm.inf') ||
+        lower.includes('usb2ser.inf') ||
+        (lower.includes('ports') && lower.includes('mediatek'));
 
       if (isBrom && driverVer) {
         mtkBromList.push(driverEntry);
       }
 
       // 5. Unisoc / Spreadtrum Drivers
-      const isUnisoc = lower.includes('sprd') || 
-                       lower.includes('unisoc') || 
-                       lower.includes('spreadtrum') || 
-                       lower.includes('sci_usb2serial');
+      const isUnisoc =
+        lower.includes('sprd') ||
+        lower.includes('unisoc') ||
+        lower.includes('spreadtrum') ||
+        lower.includes('sci_usb2serial');
 
       if (isUnisoc && driverVer) {
         unisocList.push(driverEntry);
       }
 
-      // 6. Qualcomm HS-USB QDLoader 9008 Driver
-      const isQualcomm = lower.includes('qcser.inf') || 
-                         lower.includes('qdloader 9008') || 
-                         (lower.includes('qualcomm') && (lower.includes('9008') || lower.includes('ports')));
+      // 6. Qualcomm HS-USB QDLoader 9008 & Diag Modem Drivers
+      const isQualcomm =
+        lower.includes('qcser.inf') ||
+        lower.includes('qcmdm.inf') ||
+        lower.includes('qdloader 9008') ||
+        (lower.includes('qualcomm') && (lower.includes('9008') || lower.includes('ports') || lower.includes('modem')));
 
       if (isQualcomm && driverVer) {
         qualcommList.push(driverEntry);
       }
     }
 
-    // Pick the newest/highest installed driver in each category
     const bestGoogleUsb = pickLatestDriver(googleUsbList);
     const bestBootloader = pickLatestDriver(bootloaderList);
+    const bestSamsung = pickLatestDriver(samsungList);
     const bestMtkVcom = pickLatestDriver(mtkVcomList);
     const bestMtkBrom = pickLatestDriver(mtkBromList);
     const bestUnisoc = pickLatestDriver(unisocList);
     const bestQualcomm = pickLatestDriver(qualcommList);
 
-    // Check UsbDk kernel service
-    let usbdkInstalled = false;
-    try {
-      const { stdout: scOut } = await execPromise('sc.exe query UsbDk', { timeout: 2000 });
-      if (scOut.includes('RUNNING') || scOut.includes('STATE')) {
-        usbdkInstalled = true;
-      }
-    } catch {}
-
-    // Target reference baselines from application bundle:
-    // Google USB: android_winusb.inf -> Date: 01/04/2023, Version: 11.0.0.0
-    // Google Bootloader: motoandroid2.inf / android_winusb.inf -> 2.0.2.0 / 11.0.0.0
-    // MTK VCOM: oppo_preloader.inf -> Date: 02/22/2024, Version: 1.4.0.0
-    // MTK BROM: cdc-acm.inf -> Date: 01/04/2023, Version: 3.0.1512.0
-
-    const TARGET_GOOGLE_USB_DATE = '01/04/2023';
-    const TARGET_GOOGLE_USB_VER = '11.0.0.0';
-
-    // Google USB is considered outdated ONLY IF the latest installed driver is strictly older than 2023 / 11.0.0.0
-    const googleUsbUpdateAvailable = Boolean(
-      bestGoogleUsb && 
-      (parseDriverDate(bestGoogleUsb.date) < parseDriverDate(TARGET_GOOGLE_USB_DATE) && compareVersions(bestGoogleUsb.ver, TARGET_GOOGLE_USB_VER) < 0)
-    );
-
-    const TARGET_MTK_BROM_DATE = '01/04/2023';
-    const TARGET_MTK_BROM_VER = '3.0.1512.0';
-    const mtkBromUpdateAvailable = Boolean(
-      bestMtkBrom && 
-      (parseDriverDate(bestMtkBrom.date) < parseDriverDate(TARGET_MTK_BROM_DATE) && compareVersions(bestMtkBrom.ver, TARGET_MTK_BROM_VER) < 0)
-    );
-
-    console.log(`Scanner: DriverStore results ->
-      Google USB: ${Boolean(bestGoogleUsb)} (ver: ${bestGoogleUsb?.ver}, updateAvailable: ${googleUsbUpdateAvailable}),
-      Bootloader: ${Boolean(bestBootloader)} (ver: ${bestBootloader?.ver}),
-      MTK Preloader: ${Boolean(bestMtkVcom)} (ver: ${bestMtkVcom?.ver}),
-      MTK BROM: ${Boolean(bestMtkBrom)} (ver: ${bestMtkBrom?.ver}, updateAvailable: ${mtkBromUpdateAvailable})`);
+    const usbdkInfo = await detectUsbDkStatus();
 
     const packages = {
-      google_usb: {
-        installed: Boolean(bestGoogleUsb),
-        version: bestGoogleUsb?.ver || TARGET_GOOGLE_USB_VER,
-        updateAvailable: googleUsbUpdateAvailable,
-        name: 'Google USB Driver'
-      },
-      google_bootloader: {
-        installed: Boolean(bestBootloader),
-        version: bestBootloader?.ver || '2.0.2.0',
-        updateAvailable: false,
-        name: 'Google Bootloader Interface'
-      },
-      mtk_vcom: {
-        installed: Boolean(bestMtkVcom),
-        version: bestMtkVcom?.ver || '1.4.0.0',
-        updateAvailable: false,
-        name: 'MTK VCOM Preloader'
-      },
-      mtk_brom: {
-        installed: Boolean(bestMtkBrom),
-        version: bestMtkBrom?.ver || TARGET_MTK_BROM_VER,
-        updateAvailable: mtkBromUpdateAvailable,
-        name: 'MTK BROM Driver'
-      },
-      unisoc_spd: {
-        installed: Boolean(bestUnisoc),
-        version: bestUnisoc?.ver || '4.21.39.134',
-        updateAvailable: false,
-        name: 'Unisoc / Spreadtrum (SPD) Drivers'
-      },
-      qualcomm_9008: {
-        installed: Boolean(bestQualcomm),
-        version: bestQualcomm?.ver || '2.1.5.2',
-        updateAvailable: false,
-        name: 'Qualcomm HS-USB QDLoader 9008'
-      },
-      usbdk: {
-        installed: usbdkInstalled,
-        version: '1.0.22',
-        updateAvailable: false,
-        name: 'UsbDk Kernel USB Filter'
-      }
+      google_usb: buildPackageStatus('google_usb', 'Google USB Driver', bestGoogleUsb, effManifest, '11.0.0.0'),
+      google_bootloader: buildPackageStatus('google_bootloader', 'Google Bootloader Interface', bestBootloader, effManifest, '11.0.0.0'),
+      samsung_usb: buildPackageStatus('samsung_usb', 'Samsung Mobile USB Driver', bestSamsung, effManifest, '2.21.4.0'),
+      mtk_vcom: buildPackageStatus('mtk_vcom', 'MTK VCOM Preloader', bestMtkVcom, effManifest, '3.0.1512.0'),
+      mtk_brom: buildPackageStatus('mtk_brom', 'MTK BROM Driver', bestMtkBrom, effManifest, '3.0.1512.0'),
+      unisoc_spd: buildPackageStatus('unisoc_spd', 'Unisoc / Spreadtrum (SPD) Drivers', bestUnisoc, effManifest, '4.19.38.134'),
+      qualcomm_9008: buildPackageStatus('qualcomm_9008', 'Qualcomm HS-USB QDLoader 9008', bestQualcomm, effManifest, '2.1.5.2'),
+      usbdk: buildPackageStatus(
+        'usbdk',
+        'UsbDk Kernel USB Filter',
+        usbdkInfo.installed ? { ver: usbdkInfo.version, date: null } : null,
+        effManifest,
+        '1.0.22',
+        { forceInstalled: usbdkInfo.installed }
+      )
     };
 
+    console.log(
+      `Scanner: DriverStore results -> Google:${packages.google_usb.installed}(${packages.google_usb.version}) Samsung:${packages.samsung_usb.installed}(${packages.samsung_usb.version}) MTK:${packages.mtk_brom.installed}(${packages.mtk_brom.version}) Unisoc:${packages.unisoc_spd.installed} QC:${packages.qualcomm_9008.installed} UsbDk:${packages.usbdk.installed}`
+    );
+
     return {
-      google: { 
-        installed: Boolean(bestGoogleUsb || bestBootloader), 
-        name: 'Google USB Driver' 
+      google: {
+        installed: Boolean(bestGoogleUsb || bestBootloader),
+        name: 'Google USB Driver'
       },
-      mtk: { 
-        installed: Boolean(bestMtkVcom || bestMtkBrom), 
-        name: 'MediaTek USB VCOM / Preloader Driver' 
+      samsung: {
+        installed: Boolean(bestSamsung),
+        name: 'Samsung Mobile USB Driver'
+      },
+      mtk: {
+        installed: Boolean(bestMtkVcom || bestMtkBrom),
+        name: 'MediaTek USB VCOM / Preloader Driver'
       },
       unisoc: {
         installed: Boolean(bestUnisoc),
@@ -338,15 +331,22 @@ export async function checkDriverStore() {
         name: 'Qualcomm HS-USB QDLoader 9008 Driver'
       },
       usbdk: {
-        installed: usbdkInstalled,
+        installed: usbdkInfo.installed,
         name: 'UsbDk Kernel USB Filter'
       },
-      packages
+      packages,
+      manifestMeta: {
+        updatedAt: effManifest?.updatedAt || null,
+        checkedAt: effManifest?.checkedAt || null,
+        online: Boolean(effManifest?.online),
+        source: effManifest?.source || 'Offline Bundled Manifest'
+      }
     };
   } catch (err) {
     console.error('Scanner: Error querying DriverStore:', err);
     return {
       google: { installed: false },
+      samsung: { installed: false },
       mtk: { installed: false },
       unisoc: { installed: false },
       qualcomm: { installed: false },
@@ -354,12 +354,14 @@ export async function checkDriverStore() {
       packages: {
         google_usb: { installed: false, updateAvailable: false },
         google_bootloader: { installed: false, updateAvailable: false },
+        samsung_usb: { installed: false, updateAvailable: false },
         mtk_vcom: { installed: false, updateAvailable: false },
         mtk_brom: { installed: false, updateAvailable: false },
         unisoc_spd: { installed: false, updateAvailable: false },
         qualcomm_9008: { installed: false, updateAvailable: false },
         usbdk: { installed: false, updateAvailable: false }
-      }
+      },
+      manifestMeta: { updatedAt: null, checkedAt: null, online: false, source: 'Offline Bundled Manifest' }
     };
   }
 }

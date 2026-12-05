@@ -572,6 +572,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const [driverStates, setDriverStates] = useState({
     adb: { scanning: false, scanned: false, installed: false, path: null },
     google: { scanning: false, scanned: false, installed: false },
+    samsung: { scanning: false, scanned: false, installed: false, name: null },
     qualcomm: { scanning: false, scanned: false, installed: false, name: null },
     mtk: { scanning: false, scanned: false, installed: false, name: null },
     unisoc: { scanning: false, scanned: false, installed: false, name: null }
@@ -582,12 +583,20 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     adb: { installed: false, version: null, updateAvailable: false, isScanning: false },
     google_usb: { installed: false, version: null, updateAvailable: false, isScanning: false },
     google_bootloader: { installed: false, version: null, updateAvailable: false, isScanning: false },
+    samsung_usb: { installed: false, version: null, updateAvailable: false, isScanning: false },
     mtk_vcom: { installed: false, version: null, updateAvailable: false, isScanning: false },
     mtk_brom: { installed: false, version: null, updateAvailable: false, isScanning: false },
     unisoc_spd: { installed: false, version: null, updateAvailable: false, isScanning: false },
     qualcomm_9008: { installed: false, version: null, updateAvailable: false, isScanning: false },
     usbdk: { installed: false, version: null, updateAvailable: false, isScanning: false }
   });
+
+  const [driverUpdateMeta, setDriverUpdateMeta] = useState({
+    checkedAt: null,
+    online: false,
+    source: null
+  });
+  const [isCheckingDriverUpdates, setIsCheckingDriverUpdates] = useState(false);
 
   // Real-time live connected device state (with Brand & Model)
   const [deviceStatus, setDeviceStatus] = useState({
@@ -654,7 +663,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         const { target, state, data } = event;
 
         if (state === 'scanning') {
-          if (['adb', 'google', 'qualcomm', 'mtk', 'unisoc'].includes(target)) {
+          if (['adb', 'google', 'samsung', 'qualcomm', 'mtk', 'unisoc'].includes(target)) {
             setDriverStates(prev => ({
               ...prev,
               [target]: { ...prev[target], scanning: true }
@@ -668,12 +677,13 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
           if (target === 'adb') addLog('pending', 'Searching system PATH & LocalAppData for ADB Platform-Tools...');
           if (target === 'google') addLog('pending', 'Querying Windows DriverStore for Google USB Bootloader Driver...');
+          if (target === 'samsung') addLog('pending', 'Scanning DriverStore for Samsung Mobile USB & Odin Drivers...');
           if (target === 'qualcomm') addLog('pending', 'Scanning DriverStore for Qualcomm HS-USB QDLoader 9008 Drivers...');
           if (target === 'mtk') addLog('pending', 'Scanning DriverStore for MediaTek VCOM & Preloader Drivers...');
           if (target === 'unisoc') addLog('pending', 'Scanning DriverStore for Unisoc / Spreadtrum (SPD) Drivers...');
         } 
         else if (state === 'done') {
-          if (['adb', 'google', 'qualcomm', 'mtk', 'unisoc'].includes(target)) {
+          if (['adb', 'google', 'samsung', 'qualcomm', 'mtk', 'unisoc'].includes(target)) {
             setDriverStates(prev => ({
               ...prev,
               [target]: { 
@@ -693,6 +703,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               isScanning: false,
               installed: Boolean(data?.installed),
               version: data?.version || prev[target]?.version || null,
+              latestVersion: data?.latestVersion || prev[target]?.latestVersion || null,
+              latestDriverDate: data?.latestDriverDate || prev[target]?.latestDriverDate || null,
+              changelog: data?.changelog || prev[target]?.changelog || null,
+              updateSource: data?.updateSource || prev[target]?.updateSource || 'bundled',
               updateAvailable: Boolean(data?.updateAvailable)
             }
           }));
@@ -704,6 +718,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           if (target === 'google') {
             if (data.installed) addLog('success', `Bootloader Driver detected (${data.name || 'Android WinUSB'}).`);
             else addLog('warning', 'Android Bootloader Driver missing from DriverStore.');
+          }
+          if (target === 'samsung') {
+            if (data.installed) addLog('success', `Samsung Mobile USB detected (${data.name || 'Samsung USB'}).`);
+            else addLog('warning', 'Samsung Mobile USB Driver not found in DriverStore.');
           }
           if (target === 'qualcomm') {
             if (data.installed) addLog('success', `Qualcomm Drivers detected (${data.name || 'QDLoader 9008'}).`);
@@ -793,6 +811,35 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       });
     }
 
+    // 4. Listen for background GitHub Driver Manifest updates
+    if (window.electronAPI?.onDriverUpdatesChecked) {
+      window.electronAPI.onDriverUpdatesChecked((info) => {
+        if (info?.packages) {
+          setPackageStates(prev => {
+            const next = { ...prev };
+            for (const [id, data] of Object.entries(info.packages)) {
+              next[id] = {
+                ...next[id],
+                installed: Boolean(data?.installed),
+                version: data?.version || next[id]?.version || null,
+                latestVersion: data?.latestVersion || next[id]?.latestVersion || null,
+                latestDriverDate: data?.latestDriverDate || next[id]?.latestDriverDate || null,
+                changelog: data?.changelog || next[id]?.changelog || null,
+                updateSource: data?.updateSource || 'bundled',
+                updateAvailable: Boolean(data?.updateAvailable)
+              };
+            }
+            return next;
+          });
+        }
+        setDriverUpdateMeta({
+          checkedAt: info?.checkedAt || new Date().toISOString(),
+          online: Boolean(info?.online),
+          source: info?.source || 'Offline Bundled Manifest'
+        });
+      });
+    }
+
     // Initial driver scan on app startup
     const initTimer = setTimeout(() => {
       handleScan();
@@ -809,8 +856,69 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       if (window.electronAPI?.removeInstallStepListener) {
         window.electronAPI.removeInstallStepListener();
       }
+      if (window.electronAPI?.removeDriverUpdatesListener) {
+        window.electronAPI.removeDriverUpdatesListener();
+      }
     };
   }, []);
+
+  const handleCheckDriverUpdates = async () => {
+    if (isCheckingDriverUpdates) return;
+    setIsCheckingDriverUpdates(true);
+    addLog('info', 'Checking GitHub driver manifest for newer INF & tool updates...');
+    try {
+      if (window.electronAPI?.checkDriverUpdates) {
+        const res = await window.electronAPI.checkDriverUpdates();
+        if (res?.packages) {
+          setPackageStates(prev => {
+            const next = { ...prev };
+            for (const [id, data] of Object.entries(res.packages)) {
+              next[id] = {
+                ...next[id],
+                installed: Boolean(data?.installed),
+                version: data?.version || next[id]?.version || null,
+                latestVersion: data?.latestVersion || next[id]?.latestVersion || null,
+                latestDriverDate: data?.latestDriverDate || next[id]?.latestDriverDate || null,
+                changelog: data?.changelog || next[id]?.changelog || null,
+                updateSource: data?.updateSource || 'bundled',
+                updateAvailable: Boolean(data?.updateAvailable)
+              };
+            }
+            return next;
+          });
+        }
+        setDriverUpdateMeta({
+          checkedAt: res?.checkedAt || new Date().toISOString(),
+          online: Boolean(res?.online),
+          source: res?.source || 'Offline Bundled Manifest'
+        });
+        const cnt = res?.updatesAvailableCount || 0;
+        if (cnt > 0) {
+          addLog('warning', `${cnt} driver update(s) available via ${res.source || 'GitHub'}.`);
+          notifyToast({
+            uniqueID: 'driver-manifest-check',
+            type: 'info',
+            body: `${cnt} driver ${cnt === 1 ? 'update' : 'updates'} available`,
+            actionLabel: 'View',
+            onAction: () => setActiveTab('Drivers'),
+            autoHideDuration: 5000
+          });
+        } else {
+          addLog('success', `All installed drivers match the latest manifest (${res?.source || 'Offline'}).`);
+          notifyToast({
+            uniqueID: 'driver-manifest-check',
+            type: 'success',
+            body: 'All drivers are up to date',
+            autoHideDuration: 3500
+          });
+        }
+      }
+    } catch (err) {
+      addLog('error', `Driver update check failed: ${err.message}`);
+    } finally {
+      setIsCheckingDriverUpdates(false);
+    }
+  };
 
   const handleScan = async () => {
     setIsScanning(true);
@@ -997,11 +1105,14 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     }
   };
 
-  const handleInstallDrivers = async (targets = ['adb'], options = { createRestorePoint: true }) => {
+  const handleInstallDrivers = async (targets = ['adb'], options = { createRestorePoint: true, useRemoteUpdates: false }) => {
     if (!targets || targets.length === 0) return;
     setIsInstalling(true);
     setInstallingTarget(targets.length === 1 ? targets[0] : targets);
-    addLog('info', `--- Initiating Installation for: ${targets.map(t => t.toUpperCase()).join(', ')} ---`);
+    addLog('info', `--- Initiating ${options?.useRemoteUpdates ? 'Update' : 'Installation'} for: ${targets.map(t => t.toUpperCase()).join(', ')} ---`);
+    if (!isAdmin && targets.some(t => t !== 'adb')) {
+      addLog('warning', 'Administrator permission needed — requesting Windows UAC approval automatically...');
+    }
     if (options.createRestorePoint) {
       addLog('info', 'Creating Windows System Restore Point backup first...');
     }
@@ -1010,7 +1121,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       if (window.electronAPI?.installDrivers) {
         const results = await window.electronAPI.installDrivers({
           targets,
-          createRestorePoint: options.createRestorePoint
+          createRestorePoint: options.createRestorePoint,
+          useRemoteUpdates: Boolean(options?.useRemoteUpdates)
         });
 
         const succeededTargets = [];
@@ -1039,7 +1151,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         });
 
         if (succeededTargets.length > 0) {
-          addLog('success', `Installation completed successfully for: ${succeededTargets.join(', ')}.`);
+          addLog('success', `Completed cleanly for: ${succeededTargets.join(', ')}.`);
         }
 
         if (failedTargets.length > 0 && succeededTargets.length === 0) {
@@ -1053,17 +1165,18 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           notifyToast({
             uniqueID: 'driver-install',
             type: 'warning',
-            body: `Installed ${succeededTargets.length} package(s), ${failedTargets.length} failed`,
+            body: `Completed ${succeededTargets.length} package(s), ${failedTargets.length} failed`,
             autoHideDuration: 5000
           });
         } else {
           notifyToast({
             uniqueID: 'driver-install',
             type: 'success',
-            body: `Installed ${succeededTargets.map(t => t.toUpperCase()).join(', ')}`,
+            body: `Ready: ${succeededTargets.map(t => t.toUpperCase()).join(', ')}`,
             autoHideDuration: 4000
           });
         }
+        await handleScan();
       } else {
         addLog('warning', `Driver install simulated for: ${targets.join(', ')} (Mock mode).`);
       }
@@ -1162,6 +1275,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     updateState.status === 'update_available' ||
     updateState.status === 'downloaded' ||
     updateState.status === 'downloading';
+
+  const driverUpdateCount = useMemo(
+    () => Object.values(packageStates).filter(p => Boolean(p?.updateAvailable)).length,
+    [packageStates]
+  );
 
   const recommendedDashboardKeys = useMemo(() => {
     if (!deviceStatus.connected || !Array.isArray(deviceStatus.recommendedDrivers)) {
@@ -1340,7 +1458,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                 </span>
                 <nav className="flex flex-col gap-0.5">
                   <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
-                  <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
+                  <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} badgeCount={driverUpdateCount} onClick={() => setActiveTab('Drivers')} />
                   <NavItem icon={Smartphone} label={t('nav.deviceExplorer', 'Device Explorer')} active={activeTab === 'Device Explorer'} onClick={() => setActiveTab('Device Explorer')} />
                 </nav>
 
@@ -1455,7 +1573,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             isInstalling={isInstalling}
             installingTarget={installingTarget}
             installProgress={installProgress}
+            driverUpdateMeta={driverUpdateMeta}
+            isCheckingUpdates={isCheckingDriverUpdates}
             onScan={handleScan}
+            onCheckDriverUpdates={handleCheckDriverUpdates}
             onInstallDrivers={handleInstallDrivers}
           />
         </div>

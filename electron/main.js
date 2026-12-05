@@ -4,7 +4,8 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { checkAdbStatus, checkDriverStore } from './services/scannerService.js';
 import { checkConnectedDevices } from './services/monitorService.js';
-import { installAdb, installGoogleDriver, installMtkDriver, installUnisocDriver, installUsbDkDriver, installQualcommDriver, createSystemRestorePoint } from './services/installerService.js';
+import { installPackagesBatch } from './services/installerService.js';
+import { getEffectiveManifest } from './services/driverUpdateService.js';
 import { syncDeviceDatabase } from './services/deviceSyncService.js';
 import { rebootDevice, openAdbShell, openPhoneStorage } from './services/deviceActionService.js';
 import { 
@@ -180,30 +181,35 @@ function setupIpc() {
     console.log('Backend: Starting progressive hardware scan...');
     const sender = event.sender;
     const delay = (ms) => new Promise(r => setTimeout(r, ms));
+    const manifest = await getEffectiveManifest({ forceRefresh: false }).catch(() => null);
 
     // Step 1: ADB Platform Tools
     sender.send('scan-step', { target: 'adb', state: 'scanning' });
-    await delay(350);
-    const adb = await checkAdbStatus();
+    await delay(280);
+    const adb = await checkAdbStatus(manifest);
     sender.send('scan-step', { target: 'adb', state: 'done', data: adb });
 
-    // Step 2: DriverStore for Google and MTK drivers
+    // Step 2: DriverStore for Google, Samsung, MTK, Qualcomm, Unisoc, UsbDk
     sender.send('scan-step', { target: 'google', state: 'scanning' });
     sender.send('scan-step', { target: 'google_usb', state: 'scanning' });
     sender.send('scan-step', { target: 'google_bootloader', state: 'scanning' });
-    await delay(400);
-    const driverStore = await checkDriverStore();
+    sender.send('scan-step', { target: 'samsung', state: 'scanning' });
+    sender.send('scan-step', { target: 'samsung_usb', state: 'scanning' });
+    await delay(300);
+    const driverStore = await checkDriverStore(manifest);
     sender.send('scan-step', { target: 'google', state: 'done', data: driverStore.google });
+    sender.send('scan-step', { target: 'samsung', state: 'done', data: driverStore.samsung });
     if (driverStore.packages) {
       sender.send('scan-step', { target: 'google_usb', state: 'done', data: driverStore.packages.google_usb });
       sender.send('scan-step', { target: 'google_bootloader', state: 'done', data: driverStore.packages.google_bootloader });
+      sender.send('scan-step', { target: 'samsung_usb', state: 'done', data: driverStore.packages.samsung_usb });
     }
 
     // Step 3: MTK drivers
     sender.send('scan-step', { target: 'mtk', state: 'scanning' });
     sender.send('scan-step', { target: 'mtk_vcom', state: 'scanning' });
     sender.send('scan-step', { target: 'mtk_brom', state: 'scanning' });
-    await delay(300);
+    await delay(250);
     sender.send('scan-step', { target: 'mtk', state: 'done', data: driverStore.mtk });
     if (driverStore.packages) {
       sender.send('scan-step', { target: 'mtk_vcom', state: 'done', data: driverStore.packages.mtk_vcom });
@@ -213,7 +219,7 @@ function setupIpc() {
     // Step 4: Qualcomm Drivers
     sender.send('scan-step', { target: 'qualcomm', state: 'scanning' });
     sender.send('scan-step', { target: 'qualcomm_9008', state: 'scanning' });
-    await delay(250);
+    await delay(220);
     sender.send('scan-step', { target: 'qualcomm', state: 'done', data: driverStore.qualcomm });
     if (driverStore.packages) {
       sender.send('scan-step', { target: 'qualcomm_9008', state: 'done', data: driverStore.packages.qualcomm_9008 });
@@ -222,7 +228,7 @@ function setupIpc() {
     // Step 5: Unisoc / Spreadtrum Drivers
     sender.send('scan-step', { target: 'unisoc', state: 'scanning' });
     sender.send('scan-step', { target: 'unisoc_spd', state: 'scanning' });
-    await delay(250);
+    await delay(200);
     sender.send('scan-step', { target: 'unisoc', state: 'done', data: driverStore.unisoc });
     if (driverStore.packages) {
       sender.send('scan-step', { target: 'unisoc_spd', state: 'done', data: driverStore.packages.unisoc_spd });
@@ -230,18 +236,54 @@ function setupIpc() {
 
     // Step 6: UsbDk
     sender.send('scan-step', { target: 'usbdk', state: 'scanning' });
-    await delay(200);
+    await delay(180);
     sender.send('scan-step', { target: 'usbdk', state: 'done', data: driverStore.usbdk });
 
     return {
       adb,
       google: driverStore.google,
+      samsung: driverStore.samsung,
       mtk: driverStore.mtk,
       qualcomm: driverStore.qualcomm,
       unisoc: driverStore.unisoc,
       usbdk: driverStore.usbdk,
-      packages: driverStore.packages
+      packages: driverStore.packages,
+      manifestMeta: driverStore.manifestMeta
     };
+  });
+
+  // Check GitHub driver manifest for OTA driver pack updates
+  ipcMain.handle('drivers:check-updates', async () => {
+    try {
+      const manifest = await getEffectiveManifest({ forceRefresh: true });
+      const adb = await checkAdbStatus(manifest);
+      const store = await checkDriverStore(manifest);
+      const packages = { adb, ...(store.packages || {}) };
+      const updatesList = Object.entries(packages)
+        .filter(([, pkg]) => Boolean(pkg?.updateAvailable))
+        .map(([id, pkg]) => ({
+          id,
+          name: pkg.name,
+          currentVersion: pkg.version,
+          latestVersion: pkg.latestVersion,
+          driverDate: pkg.latestDriverDate,
+          changelog: pkg.changelog,
+          updateSource: pkg.updateSource
+        }));
+      return {
+        success: true,
+        online: Boolean(manifest?.online),
+        source: manifest?.source || 'Offline Bundled Manifest',
+        updatedAt: manifest?.updatedAt || null,
+        checkedAt: manifest?.checkedAt || new Date().toISOString(),
+        updatesAvailableCount: updatesList.length,
+        updates: updatesList,
+        packages,
+        error: manifest?.error || null
+      };
+    } catch (e) {
+      return { success: false, online: false, updatesAvailableCount: 0, updates: [], error: e.message };
+    }
   });
 
   // Get current device status immediately
@@ -405,147 +447,18 @@ function setupIpc() {
   ipcMain.handle('install-drivers', async (event, payload = ['adb']) => {
     let targets = [];
     let createRestorePoint = false;
+    let useRemoteUpdates = false;
 
     if (Array.isArray(payload)) {
       targets = payload;
     } else if (payload && typeof payload === 'object') {
       targets = payload.targets || [];
       createRestorePoint = Boolean(payload.createRestorePoint);
+      useRemoteUpdates = Boolean(payload.useRemoteUpdates);
     }
 
-    console.log('Backend: Starting installation of targets:', targets, 'createRestorePoint:', createRestorePoint);
-    const sender = event.sender;
-    const results = {};
-
-    if (createRestorePoint) {
-      try {
-        await createSystemRestorePoint(sender);
-      } catch (err) {
-        console.warn('Restore point creation failed:', err);
-      }
-    }
-
-    if (targets.includes('adb')) {
-      try {
-        results.adb = await installAdb(sender);
-      } catch (err) {
-        console.error('ADB install error:', err);
-        sender.send('install-step', {
-          target: 'adb',
-          percent: 0,
-          error: true,
-          message: `ADB installation failed: ${err.message}`
-        });
-        results.adb = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('google_usb') || targets.includes('google')) {
-      try {
-        results.google_usb = await installGoogleDriver(sender, 'usb');
-      } catch (err) {
-        console.error('Google USB driver install error:', err);
-        sender.send('install-step', {
-          target: 'google_usb',
-          percent: 0,
-          error: true,
-          message: `Google USB driver install failed: ${err.message}`
-        });
-        results.google_usb = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('google_bootloader') || (targets.includes('google') && !targets.includes('google_usb'))) {
-      try {
-        results.google_bootloader = await installGoogleDriver(sender, 'bootloader');
-      } catch (err) {
-        console.error('Google Bootloader install error:', err);
-        sender.send('install-step', {
-          target: 'google_bootloader',
-          percent: 0,
-          error: true,
-          message: `Google Bootloader install failed: ${err.message}`
-        });
-        results.google_bootloader = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('mtk_vcom') || targets.includes('mtk')) {
-      try {
-        results.mtk_vcom = await installMtkDriver(sender, 'vcom');
-      } catch (err) {
-        console.error('MTK VCOM install error:', err);
-        sender.send('install-step', {
-          target: 'mtk_vcom',
-          percent: 0,
-          error: true,
-          message: `MTK VCOM install failed: ${err.message}`
-        });
-        results.mtk_vcom = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('mtk_brom') || (targets.includes('mtk') && !targets.includes('mtk_vcom'))) {
-      try {
-        results.mtk_brom = await installMtkDriver(sender, 'brom');
-      } catch (err) {
-        console.error('MTK BROM install error:', err);
-        sender.send('install-step', {
-          target: 'mtk_brom',
-          percent: 0,
-          error: true,
-          message: `MTK BROM install failed: ${err.message}`
-        });
-        results.mtk_brom = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('unisoc_spd') || targets.includes('unisoc')) {
-      try {
-        results.unisoc_spd = await installUnisocDriver(sender);
-      } catch (err) {
-        console.error('Unisoc driver install error:', err);
-        sender.send('install-step', {
-          target: 'unisoc_spd',
-          percent: 0,
-          error: true,
-          message: `Unisoc driver install failed: ${err.message}`
-        });
-        results.unisoc_spd = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('qualcomm_9008') || targets.includes('qualcomm')) {
-      try {
-        results.qualcomm_9008 = await installQualcommDriver(sender);
-      } catch (err) {
-        console.error('Qualcomm driver install error:', err);
-        sender.send('install-step', {
-          target: 'qualcomm_9008',
-          percent: 0,
-          error: true,
-          message: `Qualcomm driver install failed: ${err.message}`
-        });
-        results.qualcomm_9008 = { success: false, error: err.message };
-      }
-    }
-
-    if (targets.includes('usbdk')) {
-      try {
-        results.usbdk = await installUsbDkDriver(sender);
-      } catch (err) {
-        console.error('UsbDk install error:', err);
-        sender.send('install-step', {
-          target: 'usbdk',
-          percent: 0,
-          error: true,
-          message: `UsbDk install failed: ${err.message}`
-        });
-        results.usbdk = { success: false, error: err.message };
-      }
-    }
-
-    return results;
+    console.log('Backend: Starting batch driver install/update:', targets, 'restorePoint:', createRestorePoint, 'remote:', useRemoteUpdates);
+    return await installPackagesBatch(targets, { createRestorePoint, useRemoteUpdates }, event.sender);
   });
 
   ipcMain.handle('device:search', async (_, query) => {
@@ -594,12 +507,31 @@ app.whenReady().then(() => {
   createTray();
   startDeviceMonitoring();
 
-  // Background non-blocking sync for newly released smartphones (5s delay)
+  // Background non-blocking sync for newly released smartphones & driver manifest updates
   setTimeout(async () => {
     try {
       const syncResult = await syncDeviceDatabase();
       if (syncResult?.addedCount > 0 && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('device:catalog-updated', syncResult);
+      }
+    } catch {}
+
+    try {
+      const settings = loadSettings();
+      if (settings.checkForDriverUpdates !== false) {
+        const manifest = await getEffectiveManifest({ forceRefresh: true });
+        const adb = await checkAdbStatus(manifest);
+        const store = await checkDriverStore(manifest);
+        const packages = { adb, ...(store.packages || {}) };
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('drivers:updates-checked', {
+            online: Boolean(manifest?.online),
+            source: manifest?.source,
+            updatedAt: manifest?.updatedAt,
+            checkedAt: manifest?.checkedAt,
+            packages
+          });
+        }
       }
     } catch {}
   }, 5000);

@@ -13,7 +13,9 @@ import {
   Download,
   AlertCircle,
   Volume2,
-  VolumeX
+  VolumeX,
+  Smartphone,
+  ArrowUpRight
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -44,8 +46,8 @@ export const DRIVER_DEFS = [
   {
     id: 'google_usb',
     category: 'Google',
-    title: 'Google USB Driver',
-    desc: 'WinUSB driver for ADB debugging over USB',
+    title: 'Google & Multi-OEM USB ADB',
+    desc: 'WinUSB ADB driver for Google, Xiaomi (VID_2717), OPPO, Realme & OnePlus',
     modeTag: 'ADB',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
@@ -55,11 +57,21 @@ export const DRIVER_DEFS = [
     id: 'google_bootloader',
     category: 'Google',
     title: 'Google Bootloader Interface',
-    desc: 'WinUSB driver for Fastboot and Bootloader mode',
+    desc: 'WinUSB Fastboot and Motorola bootloader + serial drivers',
     modeTag: 'Fastboot',
     modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
     iconType: 'download',
     iconBg: 'bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400',
+  },
+  {
+    id: 'samsung_usb',
+    category: 'Samsung (Galaxy / Odin)',
+    title: 'Samsung Mobile USB Driver',
+    desc: 'WHCP-signed Composite Bus, ADB, Odin Download Mode modem & RNDIS suite',
+    modeTag: 'Odin & ADB',
+    modeColor: 'bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]',
+    iconType: 'phone',
+    iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400',
   },
   {
     id: 'mtk_vcom',
@@ -120,7 +132,10 @@ export function DriversPage({
   isInstalling = false,
   installingTarget = null,
   installProgress = {},
+  driverUpdateMeta = {},
+  isCheckingUpdates = false,
   onScan,
+  onCheckDriverUpdates,
   onInstallDrivers,
 }) {
   const { t } = useLanguage();
@@ -224,6 +239,9 @@ export function DriversPage({
         installed,
         updateAvailable,
         version: state.version || null,
+        latestVersion: state.latestVersion || null,
+        changelog: state.changelog || null,
+        updateSource: state.updateSource || 'bundled',
         status,
         statusLabel,
         actionLabel,
@@ -334,13 +352,36 @@ export function DriversPage({
   const handleInstallSingle = (id) => {
     if (isInstalling) return;
     haptic.tick();
-    onInstallDrivers?.([id], { createRestorePoint });
+    const pkg = packagesData.find(p => p.id === id);
+    onInstallDrivers?.([id], {
+      createRestorePoint,
+      useRemoteUpdates: Boolean(pkg?.updateAvailable)
+    });
   };
 
   const handleInstallSelected = () => {
     if (isInstalling || selectedIds.size === 0) return;
     haptic.tick();
-    onInstallDrivers?.(Array.from(selectedIds), { createRestorePoint });
+    const selectedList = Array.from(selectedIds);
+    const hasUpdateTarget = selectedList.some(id => packagesData.find(p => p.id === id)?.updateAvailable);
+    onInstallDrivers?.(selectedList, {
+      createRestorePoint,
+      useRemoteUpdates: hasUpdateTarget
+    });
+  };
+
+  const updatablePackages = useMemo(
+    () => packagesData.filter(p => p.updateAvailable),
+    [packagesData]
+  );
+
+  const handleUpdateAllDrivers = () => {
+    if (isInstalling || updatablePackages.length === 0) return;
+    haptic.tick();
+    onInstallDrivers?.(updatablePackages.map(p => p.id), {
+      createRestorePoint,
+      useRemoteUpdates: true
+    });
   };
 
   const renderIcon = (type, activePlay = false) => {
@@ -353,6 +394,8 @@ export function DriversPage({
         return <Radio className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
       case 'usb':
         return <Usb className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
+      case 'phone':
+        return <Smartphone className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
       case 'chip':
         return <Cpu className="w-4 h-4 stroke-[1.75]" play={activePlay} />;
       case 'download':
@@ -401,6 +444,26 @@ export function DriversPage({
               )}
             </div>
 
+            {/* Check GitHub Driver Updates Button */}
+            <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tick();
+                  onCheckDriverUpdates?.();
+                }}
+                disabled={isCheckingUpdates || isScanning || isInstalling}
+                className="h-9 px-3 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-xs font-medium text-neutral-700 dark:text-[#ededed] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              >
+                {isCheckingUpdates ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                )}
+                <span>{isCheckingUpdates ? 'Checking' : 'Check updates'}</span>
+              </button>
+            </CleanTooltip>
+
             {/* Refresh Status Button */}
             <CleanTooltip content="Re-scan DriverStore" placement="above">
               <button
@@ -438,6 +501,48 @@ export function DriversPage({
             </CleanTooltip>
           </div>
         </div>
+
+        {/* OTA-STYLE DRIVER UPDATES BANNER */}
+        {counts.updates > 0 ? (
+          <div className="bg-amber-500/[0.07] dark:bg-amber-500/[0.09] backdrop-blur-md border border-amber-500/25 rounded-xl px-4 py-3 flex items-center justify-between gap-4 transition-colors">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0 mt-0.5">
+                <Download className="w-4 h-4 text-amber-700 dark:text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                    {counts.updates} driver {counts.updates === 1 ? 'update' : 'updates'} available
+                  </span>
+                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/20">
+                    {driverUpdateMeta?.source || 'GitHub Manifest'}
+                  </span>
+                </div>
+                <p className="text-xs text-neutral-600 dark:text-[#a1a1a6] mt-0.5 truncate">
+                  {updatablePackages.map(p => `${p.title} (v${p.version} -> v${p.latestVersion})`).join(' · ')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleUpdateAllDrivers}
+              disabled={isInstalling}
+              className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shrink-0 cursor-pointer transition-colors active:scale-[0.98] disabled:opacity-50"
+            >
+              Update all ({counts.updates})
+            </button>
+          </div>
+        ) : driverUpdateMeta?.checkedAt ? (
+          <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-white/70 dark:bg-[#19191b]/70 border border-black/[0.06] dark:border-white/[0.06] text-[11.5px] text-neutral-500 dark:text-[#85858b]">
+            <span className="flex items-center gap-2">
+              <span className={cn('w-1.5 h-1.5 rounded-full', driverUpdateMeta.online ? 'bg-emerald-500' : 'bg-neutral-400')} />
+              {driverUpdateMeta.online ? 'Synced with GitHub driver manifest' : 'Using offline bundled driver manifest'}
+            </span>
+            <span className="font-mono tabular-nums">
+              {counts.installed} / {counts.all} ready
+            </span>
+          </div>
+        ) : null}
 
         {/* FILTER TABS (SHARED-ELEMENT LIQUID MORPH PILL) */}
         <LayoutGroup id="drivers-filter-tabs">
@@ -580,8 +685,13 @@ export function DriversPage({
                                           {item.title}
                                         </h4>
                                         {item.version && (
-                                          <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.06]">
-                                            v{item.version}
+                                          <span className={cn(
+                                            "text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded border",
+                                            item.updateAvailable && item.latestVersion
+                                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                                              : "text-neutral-500 dark:text-[#85858b] bg-[#f4f4f5] dark:bg-[#232325] border-black/[0.06] dark:border-white/[0.06]"
+                                          )}>
+                                            {item.updateAvailable && item.latestVersion ? `v${item.version} → v${item.latestVersion}` : `v${item.version}`}
                                           </span>
                                         )}
                                         {isRecommended && (
@@ -591,7 +701,7 @@ export function DriversPage({
                                         )}
                                       </div>
                                       <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] truncate mt-0.5">
-                                        {item.desc}
+                                        {item.updateAvailable && item.changelog ? item.changelog : item.desc}
                                       </p>
                                     </div>
                                   </div>

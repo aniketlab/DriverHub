@@ -1,9 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { app, shell, dialog, Notification } from 'electron';
+import electronPkg from 'electron';
 import { exec, execSync } from 'child_process';
 import util from 'util';
+
+const electronApi = electronPkg?.default || electronPkg || {};
+const { app, shell, dialog, Notification } = electronApi;
 
 const execPromise = util.promisify(exec);
 
@@ -138,9 +141,10 @@ export async function relaunchAsAdminProcess() {
   }
 
   try {
-    const exePath = process.execPath;
-    const cwd = process.cwd();
-    const args = process.argv.slice(1);
+    const portableFile = process.env.PORTABLE_EXECUTABLE_FILE || '';
+    const exePath = portableFile && fs.existsSync(portableFile) ? portableFile : process.execPath;
+    const cwd = path.dirname(exePath);
+    const args = portableFile ? [] : process.argv.slice(1);
 
     const argList = args.length > 0 
       ? `-ArgumentList @(${args.map(a => `'${a.replace(/'/g, "''")}'`).join(', ')})` 

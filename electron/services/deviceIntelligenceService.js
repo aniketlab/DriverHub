@@ -43,7 +43,20 @@ export function classifyChipVendor(chipName, chipCode) {
   if (text.includes('snapdragon') || text.includes('qualcomm') || text.includes('qcom') || /\bsm\d/i.test(text) || /\bmsm\d/i.test(text) || /\bsdm\d/i.test(text)) {
     return 'qualcomm';
   }
-  if (text.includes('unisoc') || text.includes('spreadtrum') || text.includes('sprd') || text.includes('spd') || /\bsc\d/i.test(text) || /\bt6\d\d/i.test(text) || /\bt7\d\d/i.test(text)) {
+  if (
+    text.includes('unisoc') ||
+    text.includes('spreadtrum') ||
+    text.includes('sprd') ||
+    text.includes('spd') ||
+    /\bsc\d/i.test(text) ||
+    /\bt6\d\d/i.test(text) ||
+    /\bt7\d\d/i.test(text) ||
+    /\bt8\d\d/i.test(text) ||
+    /\bt107\b/i.test(text) ||
+    /\bt117\b/i.test(text) ||
+    /\bt127\b/i.test(text) ||
+    /\b6531/i.test(text)
+  ) {
     return 'unisoc';
   }
   if (text.includes('exynos')) {
@@ -67,7 +80,24 @@ export function classifyChipVendor(chipName, chipCode) {
 /**
  * Determine recommended Driver Hub packages (mapped to real installer/scanner IDs) for a chip vendor.
  */
-export function getRecommendedDrivers(chipVendor) {
+export function getRecommendedDrivers(chipVendor, brandSlug = '') {
+  const isSamsungBrand = String(brandSlug || '').toLowerCase().includes('samsung');
+
+  if (isSamsungBrand) {
+    if (chipVendor === 'qualcomm') {
+      return [
+        { id: 'samsung_usb', dashboardKey: 'samsung', name: 'Samsung Mobile USB Driver', priority: 'critical', mode: 'ADB & Odin Download' },
+        { id: 'qualcomm_9008', dashboardKey: 'qualcomm', name: 'Qualcomm HS-USB QDLoader 9008', priority: 'critical', mode: 'Emergency EDL' },
+        { id: 'google_usb', dashboardKey: 'google', name: 'Google USB Driver', priority: 'standard', mode: 'ADB Debugging' }
+      ];
+    }
+    return [
+      { id: 'samsung_usb', dashboardKey: 'samsung', name: 'Samsung Mobile USB Driver', priority: 'critical', mode: 'ADB & Odin Download' },
+      { id: 'google_usb', dashboardKey: 'google', name: 'Google USB Driver', priority: 'recommended', mode: 'Universal ADB / WinUSB' },
+      { id: 'adb', dashboardKey: 'adb', name: 'ADB Platform-Tools', priority: 'standard', mode: 'CLI & USB Telemetry' }
+    ];
+  }
+
   switch (chipVendor) {
     case 'mediatek':
       return [
@@ -115,7 +145,7 @@ function buildRecord(brandSlug, brandName, item, source = 'bundled') {
     releaseYear: year || '',
     modelNumber: modelNo || '',
     source,
-    recommendedDrivers: getRecommendedDrivers(vendor),
+    recommendedDrivers: getRecommendedDrivers(vendor, brandSlug),
     searchBlob: normalizeKey(`${brandName} ${devName} ${modelNo} ${chipName} ${chipCode} ${year}`),
     _richness: scoreItemRichness(item)
   };
@@ -384,13 +414,14 @@ export function enrichDevice(device) {
   }
 
   const vendor = classifyChipVendor(rawModel, device.model);
+  const guessedBrandSlug = String(device.brand || '').toLowerCase().trim();
   return {
     ...device,
     chipset: device.chipset || null,
     chipCode: device.chipCode || null,
     chipVendor: vendor !== 'generic' ? vendor : (device.chipVendor || null),
     releaseYear: device.releaseYear || null,
-    recommendedDrivers: getRecommendedDrivers(vendor)
+    recommendedDrivers: getRecommendedDrivers(vendor, guessedBrandSlug)
   };
 }
 

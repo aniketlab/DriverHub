@@ -41,8 +41,9 @@ const FALLBACK_DEVICES = [
     modelNumber: 'SM-A276E',
     source: 'bundled',
     recommendedDrivers: [
+      { id: 'samsung_usb', dashboardKey: 'samsung', name: 'Samsung Mobile USB Driver', priority: 'critical', mode: 'ADB & Odin Download' },
       { id: 'qualcomm_9008', dashboardKey: 'qualcomm', name: 'Qualcomm HS-USB QDLoader 9008', priority: 'critical', mode: 'Emergency EDL' },
-      { id: 'google_usb', dashboardKey: 'google', name: 'Google USB Driver', priority: 'critical', mode: 'ADB Debugging' }
+      { id: 'google_usb', dashboardKey: 'google', name: 'Google USB Driver', priority: 'standard', mode: 'ADB Debugging' }
     ]
   },
   {
@@ -160,10 +161,8 @@ export function DeviceExplorerPage({
   const filterRef = useRef({ query: '', brandFilter: 'all', vendorFilter: 'all', limit: 60 });
   filterRef.current = { query, brandFilter, vendorFilter, limit };
 
-  const isPackageInstalled = (pkgId, dashboardKey) => {
+  const isPackageInstalled = (pkgId) => {
     if (packageStates[pkgId]?.installed) return true;
-    // Fallback compatibility when dashboard scan ran but granular state isn't populated yet
-    if (pkgId === 'google_bootloader' && packageStates.google_usb?.installed) return false;
     return Boolean(packageStates[pkgId]?.installed);
   };
 

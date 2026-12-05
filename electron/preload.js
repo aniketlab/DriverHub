@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   installDrivers: (selectedList) => ipcRenderer.invoke('install-drivers', selectedList),
   onInstallStep: (callback) => ipcRenderer.on('install-step', (_event, value) => callback(value)),
   removeInstallStepListener: () => ipcRenderer.removeAllListeners('install-step'),
+  checkDriverUpdates: () => ipcRenderer.invoke('drivers:check-updates'),
+  onDriverUpdatesChecked: (callback) => ipcRenderer.on('drivers:updates-checked', (_e, v) => callback(v)),
+  removeDriverUpdatesListener: () => ipcRenderer.removeAllListeners('drivers:updates-checked'),
 
   onDeviceMonitorUpdate: (callback) => ipcRenderer.on('device-monitor-update', (_event, value) => callback(value)),
   removeDeviceMonitorListener: () => ipcRenderer.removeAllListeners('device-monitor-update'),
