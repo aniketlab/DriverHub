@@ -221,14 +221,14 @@ export async function checkDriverStore(manifest = null) {
         googleUsbList.push(driverEntry);
       }
 
-      // 2. Android Bootloader / Fastboot interface (+ Motorola suite)
+      // 2. Android Bootloader / Fastboot interface (android_winusb.inf bundles SingleBootLoaderInterface alongside ADB + Motorola suite)
       const isBootloader =
         lower.includes('android bootloader interface') ||
         lower.includes('motoandroid2.inf') ||
         lower.includes('motoandroid.inf') ||
         lower.includes('motusbser.inf') ||
         lower.includes('motousbnet.inf') ||
-        (lower.includes('android_winusb.inf') && (lower.includes('fastboot') || lower.includes('bootloader')));
+        (!isExcludedFromGoogle && lower.includes('android_winusb.inf'));
 
       if (isBootloader && driverVer) {
         bootloaderList.push(driverEntry);
