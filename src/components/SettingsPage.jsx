@@ -111,7 +111,8 @@ export function SettingsPage({
   onCheckForUpdates,
   onDownloadUpdate,
   onInstallUpdate,
-  navRequest = null
+  navRequest = null,
+  isActive = true
 }) {
   const { language, setLanguage, t, supportedLanguages } = useLanguage();
   const [currentView, setCurrentView] = useState('settings'); // 'settings' | 'about'
@@ -141,6 +142,15 @@ export function SettingsPage({
       setCurrentView('settings');
     }
   }, [navRequest?.nonce, navRequest?.view]);
+
+  // Reset back to main Settings whenever the user switches to another tab
+  useEffect(() => {
+    if (!isActive) {
+      setViewTransition('backward');
+      setCurrentView('settings');
+      setShowChangelogModal(false);
+    }
+  }, [isActive]);
 
   const effectiveUpdate = updateState || {
     status: 'idle',

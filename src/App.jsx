@@ -1209,7 +1209,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     if (!commandId) return;
     haptic.tick();
     if (commandId.startsWith('nav:')) {
-      setActiveTab(commandId.slice(4));
+      const targetTab = commandId.slice(4);
+      if (targetTab === 'Settings') {
+        setSettingsNavRequest({ view: 'settings', nonce: Date.now() });
+      }
+      setActiveTab(targetTab);
       return;
     }
     if (commandId === 'action:scan') {
@@ -1323,7 +1327,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   label={t('nav.settings')}
                   active={activeTab === 'Settings'}
                   badgeCount={hasPendingAppUpdate ? 1 : 0}
-                  onClick={() => setActiveTab('Settings')}
+                  onClick={() => {
+                    setSettingsNavRequest({ view: 'settings', nonce: Date.now() });
+                    setActiveTab('Settings');
+                  }}
                 />
               </nav>
             </LayoutGroup>
@@ -1446,6 +1453,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             onDownloadUpdate={handleDownloadAppUpdate}
             onInstallUpdate={handleInstallAppUpdate}
             navRequest={settingsNavRequest}
+            isActive={activeTab === 'Settings'}
           />
         </div>
 
