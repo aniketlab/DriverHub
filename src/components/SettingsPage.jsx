@@ -1037,7 +1037,7 @@ export function SettingsPage({
 
             </div>
 
-            {/* Bottom Card: Maintainer & Credits */}
+            {/* Bottom Card: Maintainer & Project Ownership */}
             <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-6 transition-colors">
               <div className="flex flex-col min-w-[160px]">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
@@ -1055,12 +1055,29 @@ export function SettingsPage({
               </div>
 
               <div className="flex flex-col md:max-w-md">
-                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
-                  {t('about.credits')}
-                </span>
-                <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed mt-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
+                    {t('about.credits')}
+                  </span>
+                  <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
+                    MIT License
+                  </span>
+                </div>
+                <p className="text-xs text-neutral-600 dark:text-[#a1a1a6] leading-relaxed mt-1.5">
                   {t('about.creditsDesc')}
                 </p>
+                <div className="flex items-center gap-3 mt-2 text-[11px] text-neutral-400 dark:text-[#85858b]">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenUrl('https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md')}
+                    className="hover:text-neutral-700 dark:hover:text-[#ededed] transition-colors cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <span>Open-source notices</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                  <span>·</span>
+                  <span>© 2026 Aniket Sharma</span>
+                </div>
               </div>
             </div>
           </div>

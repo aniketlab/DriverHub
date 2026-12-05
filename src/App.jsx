@@ -1619,10 +1619,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           <FluidSiblingItem index={5} className="mt-2 relative z-10">
           <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 h-[156px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
             <div className="flex items-center justify-between mb-2 shrink-0">
-              <div className="flex items-center gap-2">
-                <h4 className="font-medium text-neutral-900 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
-                <span className="text-[11px] font-mono text-neutral-400 dark:text-[#85858b]">Console</span>
-              </div>
+              <h4 className="font-medium text-neutral-900 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
               <div className="flex items-center gap-2">
                 <CleanTooltip content="Copy terminal logs to clipboard" placement="above">
                   <button

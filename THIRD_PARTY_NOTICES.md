@@ -355,3 +355,97 @@ logos that their owners license under other terms, as recorded by Simple Icons:
 - brand-webgpu: WebGPU, CC-BY-4.0, source https://www.w3.org/2023/02/webgpu-logos.html
 - brand-zod: Zod, MIT, source https://github.com/colinhacks/zod/blob/ff89187172ac6aa4a6264592980d1628ee785242/logo/Logo%20White.ai
 
+
+---
+
+## 4. Motion (`motion`) (MIT License)
+
+- **Repository:** https://github.com/motiondivision/motion
+- **Website:** https://motion.dev
+- **Usage in Driver Hub:** Spring physics presets, `LayoutGroup` GPU FLIP displacement transitions, `AnimatePresence`, and shared-element `layoutId` morphing in `src/utils/fluidMotion.js` and `src/components/FluidMotion.jsx`.
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2024 Motion B.V.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
+## 5. Lucide React (`lucide-react`) (ISC License)
+
+- **Repository:** https://github.com/lucide-icons/lucide
+- **License:** ISC License — Copyright (c) 2026 Lucide Icons and Contributors (portions derived from Feather Icons © 2013-present Cole Bemis, MIT License). See Section 3 above for the full ISC and Feather MIT license texts.
+
+---
+
+## 6. Electron (`electron`) (MIT License)
+
+- **Repository:** https://github.com/electron/electron
+- **Website:** https://www.electronjs.org
+
+```text
+Copyright (c) Electron contributors
+Copyright (c) 2013-2020 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+---
+
+## 7. Core UI & Styling Libraries (MIT License)
+
+- **React & React DOM (`react`, `react-dom`):** Copyright (c) Meta Platforms, Inc. and affiliates. (MIT License — https://github.com/facebook/react)
+- **Meta StyleX (`@stylexjs/stylex`):** Copyright (c) Meta Platforms, Inc. and affiliates. (MIT License — https://github.com/facebook/stylex)
+- **Tailwind CSS (`tailwindcss`):** Copyright (c) Tailwind Labs, Inc. (MIT License — https://github.com/tailwindlabs/tailwindcss)
+- **`clsx`:** Copyright (c) Luke Edwards. (MIT License — https://github.com/lukeed/clsx)
+- **`tailwind-merge`:** Copyright (c) Dany Castillo. (MIT License — https://github.com/dcastil/tailwind-merge)
+
+---
+
+## 8. Android Tools, Device Database & Kernel Drivers
+
+- **Google Android Platform-Tools (`adb`, `fastboot`, `sqlite3`, `mke2fs`) & Google USB Driver:** Distributed by Google LLC under the Android SDK License; complete upstream notices are included in `electron/bin/platform-tools/NOTICE.txt`.
+- **MFDL Device Intelligence Database (`electron/data/mfdl_device_db.json`):** Open community smartphone hardware database maintained by the MFDL / AndroidUtility team (https://www.mfdl.io/).
+- **Daynix / Red Hat UsbDk (USB Development Kit):** Open-source kernel filter driver (Apache-2.0 — https://github.com/daynix/UsbDk).
+
+---
+
+## 9. Hardware Vendor & OEM Trademarks
+
+Bundled OEM driver binaries and trademarks (including Google, Qualcomm, MediaTek, Motorola, and Unisoc / Spreadtrum) remain the intellectual property of their respective owners.

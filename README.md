@@ -15,7 +15,8 @@
   <img src="https://img.shields.io/badge/Electron-30.0-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 30" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/TailwindCSS-v4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Vite-6.x-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Motion-14-fff312?style=flat-square&logo=framer&logoColor=black" alt="Motion 14" />
+  <img src="https://img.shields.io/badge/Vite-8.x-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
   <img src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?style=flat-square&logo=powershell&logoColor=white" alt="PowerShell" />
   <img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" />
 </p>
@@ -100,8 +101,8 @@ Driver Hub directly communicates with the **Windows DriverStore** via native `pn
 - **Daemon Process Controller**: Start, terminate, or restart the background `adbd` server on port `5037` with one click.
 - **Embedded Interactive Terminal**: Execute adb and fastboot shell commands directly within Driver Hub with live syntax-colored logs.
 
-### 🎨 5. Next-Generation Design & Ergonomics
-- **Glassmorphic Aesthetics**: Frosted acrylic surfaces, ambient emerald status glow, and sleek responsive layouts.
+### 🎨 5. Next-Generation Design & Fluid Spring Physics
+- **Fluid Liquid Glass Motion**: Coupled spring physics (`motion`) and GPU FLIP layout transitions allow dynamic device cards, filter lists, navigation pills, and notifications to displace organically like water droplets at 60/120 FPS.
 - **Circular Ripple Theme Engine**: View Transition API wave animation expanding outward from the theme toggle.
 - **Ultra-Slim Custom Scrollbars**: 6px floating rounded pills with 100% transparent tracks and zero legacy arrow buttons.
 - **Persistent Memory Engine**: Dual-layer state persistence ensures all user toggles, preferences, and window positions are remembered across app restarts.
@@ -136,8 +137,8 @@ Driver Hub directly communicates with the **Windows DriverStore** via native `pn
 *Light/Dark theme toggles, background device polling controls, and system administrator elevation.*
 <img src="assets/screenshots/driverhub_settings_4k.png" alt="Settings & Preferences" width="94%" style="border-radius: 8px; margin-bottom: 24px;" />
 
-### 5. About & Developer Credits
-*App versioning, build info, open-source licensing, and maintainer credits.*
+### 5. About, Release Info & Updates
+*App versioning, build info, GitHub OTA updates, and open-source project details.*
 <img src="assets/screenshots/driverhub_about_4k.png" alt="About Driver Hub" width="94%" style="border-radius: 8px;" />
 
 </div>
@@ -300,10 +301,11 @@ DriverHub/
 │   ├── main.js               # Electron lifecycle, IPC handlers, and window management
 │   └── preload.js            # Secure contextBridge API exposing native functions
 ├── src/
-│   ├── components/           # Modular React components (Dashboard, Drivers, Tools, Settings)
-│   ├── data/                 # Driver metadata, changelogs, and translations
+│   ├── components/           # Modular UI views, FluidMotion primitives, ToastTray & tooltips
+│   ├── data/                 # Driver metadata and release definitions
+│   ├── utils/                # Fluid spring physics, i18n localization & audio haptics
 │   ├── App.jsx               # Primary application state, navigation, and theme orchestrator
-│   └── index.css             # Tailwind CSS v4 styling, custom scrollbars & glassmorphism
+│   └── index.css             # Tailwind CSS v4 styling, Astryx tokens & custom scrollbars
 ├── LICENSE                   # Open-source MIT License
 ├── THIRD_PARTY_NOTICES.md    # Third-party attributions & upstream licenses (Meta Astryx, PulsoIcon, Unslop, etc.)
 ├── package.json              # Project dependencies, scripts, and build metadata
@@ -330,17 +332,25 @@ Contributions make the open-source community an amazing place to learn, inspire,
 
 ## 💖 Acknowledgements & Community Credits
 
-Driver Hub stands on the shoulders of awesome open-source libraries, UI craftspeople, and the Android repair community:
+Driver Hub is made possible thanks to open-source libraries, design systems, and the Android hardware community:
 
-- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): Powers accessible UI primitives, tactile `175ms` press-release button/switch/segmented controls, `Dialog`, `Toast`, `Tooltip`, and the `Ctrl+K` `CommandPalette` (`@astryxdesign/core`, `@astryxdesign/theme-neutral`).
-- **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icon library (`pulsoicon-react`) powering interactive hover and telemetry icon motion across Driver Hub (with shapes based on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
-- **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): Used for disciplined 4px spacing scale, neutral graphite hierarchy, typography polish, and visual restraint across the app.
-- **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special gratitude to the MFDL team for their open community smartphone database (17,000+ devices, chipsets, model numbers, and SoC specifications).
-- **[Google Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools)**: Official Android Debug Bridge (ADB) and Fastboot binaries.
-- **[Daynix / Red Hat](https://github.com/daynix/UsbDk)**: UsbDk (USB Development Kit) open-source kernel filter driver.
-- **[Electron](https://www.electronjs.org/)**, **[Motion](https://motion.dev/)**, & **[Tailwind CSS](https://tailwindcss.com/)**: Desktop runtime, animation engine, and styling framework.
+### UI, Motion & Icon Craft
+- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): Accessible UI primitives (`Button`, `Dialog`, `Switch`, `SegmentedControl`, `CommandPalette`), tactile `175ms` press-release interaction physics, and neutral theming (`@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex`).
+- **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Powers fluid spring physics, GPU FLIP `LayoutGroup` list displacement, `AnimatePresence`, and shared-element `layoutId` morphing.
+- **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icons (`pulsoicon-react`) powering interactive hover and telemetry choreography (drawing on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
+- **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs alongside Feather-derived icons.
+- **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): Disciplined 4px spacing grid, neutral graphite hierarchy, typography polish, and visual restraint.
 
-Full third-party license texts and upstream icon notices are distributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+### Android Tools, Device Data & Drivers
+- **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special thanks to the MFDL team for the 17,000+ offline smartphone database resolving hardware VIDs/PIDs, commercial models, and chipsets.
+- **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)**: Official `adb`, `fastboot`, `sqlite3`, and `mke2fs` binaries and Windows WinUSB interfaces.
+- **[Daynix / Red Hat UsbDk](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
+- **OEM Hardware Vendors**: Qualcomm, MediaTek, Motorola, and Unisoc / Spreadtrum driver binaries remain trademarks of their respective owners.
+
+### Core Desktop & Web Stack
+- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
+
+Full license texts and upstream notices are distributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 <br />
 
