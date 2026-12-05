@@ -8,7 +8,8 @@ import {
   ShieldCheck, 
   Smartphone,
   Laptop,
-  FolderOpen
+  FolderOpen,
+  X
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -1008,7 +1009,16 @@ export function DeviceMonitorPage({
                   <Terminal className="w-4 h-4" />
                 </div>
               }
-              onOpenChange={setShowUsbGuide}
+              endContent={
+                <button
+                  type="button"
+                  onClick={() => setShowUsbGuide(false)}
+                  aria-label="Close"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-[#85858b] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer active:scale-95 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[1.75]" />
+                </button>
+              }
             />
           }
           content={

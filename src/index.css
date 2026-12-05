@@ -510,4 +510,15 @@ html.dark ::-webkit-scrollbar-thumb:active {
   scrollbar-width: none !important;
 }
 
+/* Suppress internal Astryx CSS-anchor tooltips across Electron top-layer dialogs/controls;
+   intentional tooltips use CleanTooltip with accurate viewport coordinates instead. */
+.astryx-tooltip,
+.astryx-tooltip:popover-open,
+[role="tooltip"].astryx-tooltip {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 

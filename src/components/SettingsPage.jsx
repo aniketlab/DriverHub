@@ -17,7 +17,8 @@ import {
   Sun,
   Moon,
   Monitor,
-  BrandGithub
+  BrandGithub,
+  X
 } from 'pulsoicon-react';
 import { Switch as AstryxSwitch } from '@astryxdesign/core/Switch';
 import { Button } from '@astryxdesign/core/Button';
@@ -1205,7 +1206,16 @@ export function SettingsPage({
             <DialogHeader
               title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
               subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : undefined}
-              onOpenChange={setShowChangelogModal}
+              endContent={
+                <button
+                  type="button"
+                  onClick={() => setShowChangelogModal(false)}
+                  aria-label={t('changelog.close')}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-[#85858b] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer active:scale-95 shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[1.75]" />
+                </button>
+              }
             />
           }
           content={
