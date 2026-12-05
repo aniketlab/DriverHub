@@ -118,7 +118,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     lastCheckedTime: 'Not checked yet'
   });
 
-  const darkOriginRef = useRef(null);
+  const themeTransitionTimerRef = useRef(null);
   const viewsContainerRef = useRef(null);
   const terminalLogsRef = useRef(null);
 
@@ -207,7 +207,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     };
   }, [activeTab]);
 
-  const applyTheme = (targetTheme, event = null, isInitial = false) => {
+  const applyTheme = (targetTheme, _event = null, isInitial = false) => {
     const computeIsDark = (th) => {
       if (th === 'dark') return true;
       if (th === 'system') {
@@ -219,7 +219,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     const isDarkBefore = document.documentElement.classList.contains('dark');
     const isDarkAfter = computeIsDark(targetTheme);
 
-    const commitThemeChange = () => {
+    const commitThemeChange = (syncNativeOverlay = true) => {
       if (isDarkAfter) {
         document.documentElement.classList.add('dark');
         document.documentElement.dataset.theme = 'dark';
@@ -235,131 +235,81 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         localStorage.setItem('driverhub_theme', targetTheme);
       } catch {}
 
-      if (window.electronAPI?.setWindowTheme) {
+      if (syncNativeOverlay && window.electronAPI?.setWindowTheme) {
         window.electronAPI.setWindowTheme(isDarkAfter ? 'dark' : 'light');
       }
     };
 
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
-    // Fast-path: initial boot, or unsupported view transition, or user prefers reduced motion, or no visual theme change
-    if (isInitial || !document.startViewTransition || prefersReducedMotion || isDarkBefore === isDarkAfter) {
-      commitThemeChange();
+    // Fast-path: initial boot, reduced motion preference, or identical resolved palette
+    if (isInitial || prefersReducedMotion || isDarkBefore === isDarkAfter) {
+      commitThemeChange(true);
       return;
     }
 
-    // Determine direction:
-    // isRetract: Dark -> Light (the black circle shrinks back into the dark mode icon where it came from)
-    // !isRetract: Light -> Dark (the black circle expands outward from the dark mode icon across the whole screen)
-    const isRetract = isDarkBefore && !isDarkAfter;
-
-    // Helper to find the Dark mode icon/button position in DOM
-    const getDarkIconCenter = () => {
-      const darkBtn = document.querySelector('[data-theme-btn="dark"]');
-      if (darkBtn) {
-        const rect = darkBtn.getBoundingClientRect();
-        return {
-          x: Math.round(rect.left + rect.width / 2),
-          y: Math.round(rect.top + rect.height / 2)
-        };
-      }
-      return null;
-    };
-
-    let origin = null;
-
-    if (!isRetract) {
-      // Light -> Dark: Bloom outward from Dark icon (or click point)
-      origin = getDarkIconCenter();
-      if (!origin && event && typeof event.clientX === 'number' && typeof event.clientY === 'number' && (event.clientX !== 0 || event.clientY !== 0)) {
-        origin = { x: event.clientX, y: event.clientY };
-      }
-      if (!origin) {
-        origin = { x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2) };
-      }
-      // Save this origin so returning to light mode shrinks right back into this spot
-      darkOriginRef.current = origin;
-    } else {
-      // Dark -> Light: The darkness that flooded out now shrinks back into where it came from
-      origin = darkOriginRef.current || getDarkIconCenter();
-      if (!origin && event && typeof event.clientX === 'number' && typeof event.clientY === 'number' && (event.clientX !== 0 || event.clientY !== 0)) {
-        origin = { x: event.clientX, y: event.clientY };
-      }
-      if (!origin) {
-        origin = { x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2) };
-      }
+    if (themeTransitionTimerRef.current) {
+      clearTimeout(themeTransitionTimerRef.current);
+      themeTransitionTimerRef.current = null;
     }
 
-    const x = origin.x;
-    const y = origin.y;
-
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
-    );
-
-    // If retracting, mark html with retract class so the old dark layer stays on top while shrinking
-    if (isRetract) {
-      document.documentElement.classList.add('theme-transition-retract');
-    } else {
-      document.documentElement.classList.remove('theme-transition-retract');
+    // Fallback smooth CSS crossfade when View Transitions API is unavailable
+    if (!document.startViewTransition) {
+      document.documentElement.classList.add('theme-smooth-fallback');
+      commitThemeChange(true);
+      themeTransitionTimerRef.current = setTimeout(() => {
+        document.documentElement.classList.remove('theme-smooth-fallback');
+        themeTransitionTimerRef.current = null;
+      }, 390);
+      return;
     }
 
     const cleanup = () => {
-      document.documentElement.classList.remove('theme-transition-retract');
+      document.documentElement.classList.remove('theme-view-transitioning');
+      if (window.electronAPI?.setWindowTheme) {
+        window.electronAPI.setWindowTheme(isDarkAfter ? 'dark' : 'light');
+      }
     };
+
+    // Pause mid-element CSS color transitions during snapshot capture so old/new frames stay pixel-locked
+    document.documentElement.classList.add('theme-view-transitioning');
 
     try {
       const transition = document.startViewTransition(() => {
         flushSync(() => {
-          commitThemeChange();
+          commitThemeChange(false);
         });
       });
 
       if (transition.finished) {
         transition.finished.finally(cleanup);
       } else {
-        setTimeout(cleanup, 600);
+        themeTransitionTimerRef.current = setTimeout(cleanup, 460);
       }
 
       transition.ready.then(() => {
-        if (isRetract) {
-          // RETRACT: The dark overlay (old state) shrinks from full screen (endRadius) down to 0px at origin
-          document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(${endRadius}px at ${x}px ${y}px)`,
-                `circle(0px at ${x}px ${y}px)`
-              ]
-            },
-            {
-              duration: 460,
-              easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-              pseudoElement: '::view-transition-old(root)'
-            }
-          );
-        } else {
-          // EXPAND: The dark overlay (new state) blooms outward from origin (0px) to full screen (endRadius)
-          document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${endRadius}px at ${x}px ${y}px)`
-              ]
-            },
-            {
-              duration: 460,
-              easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-              pseudoElement: '::view-transition-new(root)'
-            }
-          );
-        }
+        document.documentElement.animate(
+          { opacity: [0, 1] },
+          {
+            duration: 380,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'both',
+            pseudoElement: '::view-transition-new(root)'
+          }
+        );
+
+        // Sync Windows native titleBarOverlay at the optical midpoint of the cross-dissolve
+        themeTransitionTimerRef.current = setTimeout(() => {
+          if (window.electronAPI?.setWindowTheme) {
+            window.electronAPI.setWindowTheme(isDarkAfter ? 'dark' : 'light');
+          }
+        }, 150);
       }).catch(() => {
         cleanup();
       });
     } catch {
       cleanup();
-      commitThemeChange();
+      commitThemeChange(true);
     }
   };
 

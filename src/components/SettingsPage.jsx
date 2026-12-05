@@ -117,7 +117,6 @@ export function SettingsPage({
   const [viewTransition, setViewTransition] = useState('forward'); // 'forward' | 'backward'
   const [isElevating, setIsElevating] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
-  const themeClickEventRef = useRef(null);
 
   const navigateToAbout = () => {
     haptic.tick();
@@ -377,8 +376,8 @@ export function SettingsPage({
 
                 <div className="flex flex-col gap-4">
                   {/* Row 1: Theme Selector */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="flex flex-col min-w-0">
                       <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.theme')}
                       </span>
@@ -392,8 +391,7 @@ export function SettingsPage({
                       value={settings.theme}
                       onChange={(nextTheme) => {
                         haptic.tick();
-                        updateSetting('theme', nextTheme, themeClickEventRef.current);
-                        themeClickEventRef.current = null;
+                        updateSetting('theme', nextTheme);
                       }}
                       size="sm"
                       className="shrink-0"
@@ -411,9 +409,6 @@ export function SettingsPage({
                             value={m.id}
                             label={m.label}
                             data-theme-btn={m.id}
-                            onClick={(e) => {
-                              themeClickEventRef.current = e;
-                            }}
                             icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
                           />
                         );
@@ -569,7 +564,7 @@ export function SettingsPage({
                   </div>
 
                   {/* Row 4: Run as Administrator */}
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.runAsAdmin')}
@@ -653,10 +648,10 @@ export function SettingsPage({
               </div>
 
               {/* 4. DRIVER HUB APP TILE (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-3 transition-colors">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
                 
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
                     <img 
                       src="./logo/driverhub_app_icon_squircle.png" 
                       alt="Driver Hub" 
@@ -668,43 +663,67 @@ export function SettingsPage({
                     />
                   </div>
 
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight whitespace-nowrap">
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                      <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         Driver Hub
                       </h4>
                       <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] shrink-0">
                         {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
                       </span>
                     </div>
-                    <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums whitespace-nowrap">
-                      {updateStatus === 'update_available' && updateInfo?.latestVersion ? (
-                        <span className="text-rose-600 dark:text-rose-400 font-medium">
-                          v{appBuildInfo.version || '1.0.0'} → {updateInfo.latestVersion} available
-                        </span>
-                      ) : updateStatus === 'downloaded' ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                          {updateInfo?.latestVersion || 'Update'} ready to install
-                        </span>
-                      ) : (
-                        <>v{appBuildInfo.version || '1.0.0'} · {t('about.upToDate')}</>
-                      )}
+                    <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums truncate">
+                      v{appBuildInfo.version || '1.0.0'} · {appBuildInfo.isPortable ? 'Standalone portable build' : 'Windows installed build'}
                     </span>
                   </div>
                 </div>
 
-                <Button
-                  variant={hasPendingUpdate ? 'primary' : 'secondary'}
-                  size="lg"
-                  onClick={navigateToAbout}
-                  label={t('settings.aboutUpdates')}
-                  endContent={hasPendingUpdate ? (
-                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
-                      1
-                    </span>
-                  ) : null}
-                  className="px-3.5 rounded-lg text-xs shrink-0"
-                />
+                <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-1.5 text-xs min-w-0 tabular-nums">
+                    {updateStatus === 'update_available' && updateInfo?.latestVersion ? (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                        <span className="text-rose-600 dark:text-rose-400 font-medium truncate">
+                          {updateInfo.latestVersion} available
+                        </span>
+                      </>
+                    ) : updateStatus === 'downloading' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                          Downloading {downloadProgress}%
+                        </span>
+                      </>
+                    ) : updateStatus === 'downloaded' ? (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                          {updateInfo?.latestVersion || 'Update'} ready to install
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="text-neutral-500 dark:text-[#a1a1a6] truncate">
+                          {t('about.upToDate')}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <Button
+                    variant={hasPendingUpdate ? 'primary' : 'secondary'}
+                    size="md"
+                    onClick={navigateToAbout}
+                    label={t('settings.aboutUpdates')}
+                    endContent={hasPendingUpdate ? (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
+                        1
+                      </span>
+                    ) : null}
+                    className="px-3 rounded-lg text-xs shrink-0 ml-auto"
+                  />
+                </div>
               </div>
 
             </div>

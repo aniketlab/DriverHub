@@ -366,32 +366,47 @@ body {
 }
 
 /* ==========================================================================
-   7. NEXT-LEVEL CIRCULAR RIPPLE THEME MORPHING (View Transition API)
+   7. SEAMLESS OPTICAL CROSS-DISSOLVE THEME TRANSITION (View Transition API)
+   Zero hard clip-path circles; hardware-composited 60/120 FPS blend across every pixel.
    ========================================================================== */
+html.theme-view-transitioning,
+html.theme-view-transitioning *,
+html.theme-view-transitioning *::before,
+html.theme-view-transitioning *::after {
+  transition: none !important;
+}
+
+::view-transition-group(root) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-/* Default (Expand: Light -> Dark): New dark screen on top expanding out */
+/* Keep old frame rock-steady underneath while new theme dissolves smoothly over it */
 ::view-transition-old(root) {
   z-index: 1;
 }
 
 ::view-transition-new(root) {
-  z-index: 99999;
+  z-index: 2;
 }
 
-/* Retract Mode (Dark -> Light): Old dark screen on top shrinking back into the icon */
-html.theme-transition-retract::view-transition-old(root),
-:root.theme-transition-retract::view-transition-old(root) {
-  z-index: 99999 !important;
-}
-
-html.theme-transition-retract::view-transition-new(root),
-:root.theme-transition-retract::view-transition-new(root) {
-  z-index: 1 !important;
+/* Smooth CSS fallback if View Transitions API is unavailable */
+html.theme-smooth-fallback,
+html.theme-smooth-fallback *,
+html.theme-smooth-fallback *::before,
+html.theme-smooth-fallback *::after {
+  transition: background-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+              color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+              fill 360ms cubic-bezier(0.22, 1, 0.36, 1),
+              stroke 360ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* ==========================================================================
