@@ -26,13 +26,14 @@ import {
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { LayerProvider } from '@astryxdesign/core/Layer';
-import { useToast } from '@astryxdesign/core/Toast';
 import { Button } from '@astryxdesign/core/Button';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { createStaticSource } from '@astryxdesign/core/Typeahead';
+import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './components/CleanTooltip';
+import { ToastTray } from './components/ToastTray';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
@@ -59,49 +60,31 @@ function formatLogTime() {
 
 function App({ theme, setTheme, activeTab, setActiveTab }) {
   const { t } = useLanguage();
-  const showToast = useToast();
-  const showToastRef = useRef(showToast);
-  useEffect(() => {
-    showToastRef.current = showToast;
-  }, [showToast]);
+  const [toasts, setToasts] = useState([]);
+
+  const dismissToast = (id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  };
 
   const notifyToast = ({ uniqueID, type = 'info', body, autoHideDuration = 3500 }) => {
-    showToastRef.current({
-      uniqueID,
-      collisionBehavior: 'overwrite',
-      type,
-      body,
-      isAutoHide: true,
-      autoHideDuration,
-      renderContent: ({ body: text, dismiss }) => (
-        <div className="flex items-center justify-between gap-2.5 w-full">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0',
-                type === 'error'
-                  ? 'bg-rose-500'
-                  : type === 'warning'
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
-              )}
-            />
-            <span className="text-xs font-normal text-neutral-800 dark:text-[#ededed] leading-snug truncate">
-              {text}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => dismiss('closeButton')}
-            aria-label="Dismiss notification"
-            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] px-1 rounded transition-colors cursor-pointer shrink-0 leading-none text-sm"
-          >
-            ×
-          </button>
-        </div>
-      )
+    const toastId = uniqueID || `${Date.now()}-${Math.random()}`;
+    const updatedAt = Date.now();
+    setToasts((prev) => {
+      const existingIdx = prev.findIndex((item) => item.id === toastId);
+      const nextItem = { id: toastId, type, body, autoHideDuration, updatedAt };
+      if (existingIdx !== -1) {
+        const clone = [...prev];
+        clone[existingIdx] = nextItem;
+        return clone;
+      }
+      return [...prev.slice(-1), nextItem];
     });
   };
+
+  const showToastRef = useRef(notifyToast);
+  useEffect(() => {
+    showToastRef.current = notifyToast;
+  });
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -153,7 +136,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       setCopiedLogs(true);
       notifyToast({
         uniqueID: 'logs-copied',
-        type: 'info',
+        type: 'success',
         body: 'Terminal logs copied to clipboard',
         autoHideDuration: 2500
       });
@@ -583,7 +566,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           const deviceLabel = status.model ? `${status.brand || ''} ${status.model}`.trim() : (status.brand || 'Android Device');
           if (status.driverError) {
             addLog('warning', `USB Plugged: ${deviceLabel} detected (${status.mode || 'Device'}). Driver missing in Windows Device Manager.`);
-            notifyToast({
+            showToastRef.current({
               uniqueID: 'device-connection',
               type: 'error',
               body: `${deviceLabel}: driver missing (Code ${status.missingDriverInfo?.errorCode || '28'})`,
@@ -591,16 +574,16 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             });
           } else {
             addLog('success', `USB Plugged: ${deviceLabel} connected (${status.mode || 'USB'}).`);
-            notifyToast({
+            showToastRef.current({
               uniqueID: 'device-connection',
-              type: 'info',
+              type: 'success',
               body: `${deviceLabel} connected (${status.mode || 'USB'})`,
               autoHideDuration: 4000
             });
           }
         } else if (wasConnected && !isNowConnected) {
           addLog('info', 'USB Unplugged: Device disconnected.');
-          notifyToast({
+          showToastRef.current({
             uniqueID: 'device-connection',
             type: 'info',
             body: 'USB device disconnected',
@@ -755,7 +738,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       await new Promise(r => setTimeout(r, 600));
       notifyToast({
         uniqueID: 'driver-install',
-        type: 'info',
+        type: 'success',
         body: 'Selected drivers installed successfully',
         autoHideDuration: 4000
       });
@@ -790,7 +773,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           addLog('success', `Driver fixed and registered in DriverStore: ${res.name || installTarget}`);
           notifyToast({
             uniqueID: 'driver-install',
-            type: 'info',
+            type: 'success',
             body: `${res.name || installTarget} fixed and registered`,
             autoHideDuration: 4500
           });
@@ -855,7 +838,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         addLog('success', `Installation completed successfully for: ${targets.join(', ')}.`);
         notifyToast({
           uniqueID: 'driver-install',
-          type: 'info',
+          type: 'success',
           body: `Installed ${targets.map(t => t.toUpperCase()).join(', ')}`,
           autoHideDuration: 4000
         });
@@ -1077,23 +1060,27 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         {/* LEFT SIDEBAR */}
         <div className="w-60 bg-[#f4f4f5]/95 dark:bg-[#0f0f10]/95 border-r border-black/[0.08] dark:border-white/[0.08] flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
           <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                haptic.tick();
-                setIsCommandPaletteOpen(true);
-              }}
-              aria-label="Open command palette (Ctrl+K)"
-              className="w-full h-8 px-2.5 rounded-lg bg-white/90 hover:bg-white dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between text-xs text-neutral-500 dark:text-[#a1a1a6] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer active:scale-[0.98]"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] shrink-0" />
-                <span className="truncate font-normal">Quick search</span>
-              </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.08] text-neutral-500 dark:text-[#85858b] shrink-0 leading-none">
-                Ctrl K
-              </kbd>
-            </button>
+            <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tick();
+                  setIsCommandPaletteOpen(true);
+                }}
+                aria-label="Open command palette (Ctrl+K)"
+                className="group w-full h-9 px-3 rounded-lg bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.07] border border-transparent hover:border-black/[0.06] dark:hover:border-white/[0.06] flex items-center justify-between gap-2 text-[13px] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer active:scale-[0.98]"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-4 h-4 flex items-center justify-center shrink-0">
+                    <Search className="w-4 h-4 stroke-[1.75] text-neutral-500 dark:text-[#85858b] group-hover:text-neutral-800 dark:group-hover:text-[#ededed] transition-colors" />
+                  </span>
+                  <span className="truncate font-normal group-hover:text-neutral-900 dark:group-hover:text-[#ededed] transition-colors">Quick search</span>
+                </span>
+                <span className="text-[11px] font-mono text-neutral-400 dark:text-[#73737a] shrink-0">
+                  Ctrl K
+                </span>
+              </button>
+            </div>
 
             <nav className="flex flex-col gap-1">
               <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
@@ -1275,14 +1262,46 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </div>
           </div>
 
-          {/* DYNAMIC SMART CARD (DEVICE DETECTION & INSTANT QUICK-FIX) */}
-          {deviceStatus.connected && (
-            <div data-icon-trigger className={cn(
-              "rounded-xl p-4 transition-colors duration-150 relative",
-              deviceStatus.driverError
-                ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
-                : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
-            )}>
+          {/* DYNAMIC SMART CARD + DRIVER PACKAGES STACK */}
+          <div className="flex flex-col">
+            <AnimatePresence initial={false}>
+              {deviceStatus.connected && (
+                <motion.div
+                  key={deviceStatus.driverError ? 'device-error' : 'device-ready'}
+                  initial={{ height: 0, opacity: 0, y: -6, scale: 0.985 }}
+                  animate={{
+                    height: 'auto',
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    transition: {
+                      height: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
+                      opacity: { duration: 0.24, delay: 0.05, ease: [0.22, 1, 0.36, 1] },
+                      y: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
+                      scale: { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+                    }
+                  }}
+                  exit={{
+                    height: 0,
+                    opacity: 0,
+                    y: -4,
+                    scale: 0.985,
+                    transition: {
+                      height: { duration: 0.24, delay: 0.04, ease: [0.22, 1, 0.36, 1] },
+                      opacity: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                      y: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
+                      scale: { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                    }
+                  }}
+                  style={{ overflow: 'hidden', willChange: 'height, opacity, transform' }}
+                >
+                  <div className="pb-4">
+                    <div data-icon-trigger className={cn(
+                      "rounded-xl p-4 transition-colors duration-150 relative",
+                      deviceStatus.driverError
+                        ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                        : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                    )}>
               {deviceStatus.driverError ? (
                 /* ERROR / DRIVER MISSING STATE */
                 <div className="flex flex-col gap-3">
@@ -1409,11 +1428,14 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   </div>
                 </div>
               )}
-            </div>
-          )}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          {/* Cards List */}
-          <div className="flex flex-col gap-2">
+            {/* Cards List */}
+            <div className="flex flex-col gap-2">
             
             {/* 1. ADB Card */}
             <DriverCard 
@@ -1597,20 +1619,21 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             />
 
           </div>
+          </div>
 
           {/* Terminal / Install Log */}
-          <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 h-[148px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
-            <div className="flex items-center justify-between mb-1.5 shrink-0">
+          <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 h-[156px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
+            <div className="flex items-center justify-between mb-2 shrink-0">
               <div className="flex items-center gap-2">
-                <h4 className="font-medium text-neutral-800 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
-                <span className="text-[10.5px] font-mono text-neutral-400 dark:text-[#85858b]">Console</span>
+                <h4 className="font-medium text-neutral-900 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
+                <span className="text-[11px] font-mono text-neutral-400 dark:text-[#85858b]">Console</span>
               </div>
               <div className="flex items-center gap-2">
                 <CleanTooltip content="Copy terminal logs to clipboard" placement="above">
                   <button
                     type="button"
                     onClick={copyLogsToClipboard}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-sans font-normal bg-[#f4f4f5] hover:bg-neutral-200/80 dark:bg-[#232325] dark:hover:bg-[#2c2c30] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer border border-black/[0.06] dark:border-white/[0.06] active:scale-[0.98]"
+                    className="inline-flex items-center gap-1.5 h-7 px-3 rounded-lg text-xs font-sans font-normal bg-white hover:bg-[#f4f4f5] dark:bg-[#19191b] dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] transition-colors cursor-pointer border border-black/[0.08] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] active:scale-[0.98]"
                   >
                     {copiedLogs ? (
                       <>
@@ -1629,51 +1652,57 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </div>
             <div
               ref={terminalLogsRef}
-              style={{ maskImage: 'linear-gradient(to bottom, transparent 0px, black 10px, black 100%)', WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 10px, black 100%)' }}
-              className="flex-1 overflow-y-auto flex flex-col gap-1 bg-[#f8f9fa] dark:bg-[#111113] border border-black/[0.05] dark:border-white/[0.06] rounded-lg px-2.5 pt-2.5 pb-2 font-mono text-[10.5px] font-normal text-neutral-700 dark:text-[#d4d4d8] custom-scrollbar-slim"
+              className="flex-1 overflow-y-auto flex flex-col gap-1 bg-[#fafafa] dark:bg-[#111113] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-3 py-2 font-mono text-[11px] font-normal text-neutral-700 dark:text-[#d4d4d8] custom-scrollbar-slim"
             >
-              {logs.map((log, index) => (
-                <div key={index} className="flex items-baseline gap-2 leading-[1.4]">
-                  {log.time && (
-                    <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-[#63636a] shrink-0 select-none">
-                      {log.time}
+              {logs.map((log, index) => {
+                const statusColor =
+                  log.type === 'success'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : log.type === 'pending'
+                      ? 'text-sky-700 dark:text-sky-400'
+                      : log.type === 'warning'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : log.type === 'error'
+                          ? 'text-rose-700 dark:text-rose-400'
+                          : 'text-neutral-500 dark:text-[#85858b]';
+
+                const dotColor =
+                  log.type === 'success'
+                    ? 'bg-emerald-500'
+                    : log.type === 'pending'
+                      ? 'bg-sky-500'
+                      : log.type === 'warning'
+                        ? 'bg-amber-500'
+                        : log.type === 'error'
+                          ? 'bg-rose-500'
+                          : 'bg-neutral-400 dark:bg-[#85858b]';
+
+                const statusLabel =
+                  log.type === 'success'
+                    ? 'Ok'
+                    : log.type === 'pending'
+                      ? 'Scan'
+                      : log.type === 'warning'
+                        ? 'Warn'
+                        : log.type === 'error'
+                          ? 'Err'
+                          : 'Info';
+
+                return (
+                  <div key={index} className="flex items-start gap-3 leading-[1.45]">
+                    <span className="w-[52px] text-[10.5px] font-mono tabular-nums text-neutral-400 dark:text-[#63636a] shrink-0 select-none">
+                      {log.time || '--:--:--'}
                     </span>
-                  )}
-                  {log.type === 'success' && (
-                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 select-none">
-                      <span className="w-1 h-1 rounded-full bg-emerald-500" />
-                      OK
+                    <span className={cn('w-[46px] inline-flex items-center gap-1.5 text-[10.5px] font-mono shrink-0 select-none', statusColor)}>
+                      <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)} />
+                      <span>{statusLabel}</span>
                     </span>
-                  )}
-                  {log.type === 'pending' && (
-                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20 shrink-0 select-none">
-                      <span className="w-1 h-1 rounded-full bg-sky-500" />
-                      SCAN
+                    <span className="flex-1 min-w-0 break-words font-mono text-[11px] font-normal">
+                      {log.text}
                     </span>
-                  )}
-                  {log.type === 'warning' && (
-                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0 select-none">
-                      <span className="w-1 h-1 rounded-full bg-amber-500" />
-                      WARN
-                    </span>
-                  )}
-                  {log.type === 'error' && (
-                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/25 shrink-0 select-none">
-                      <span className="w-1 h-1 rounded-full bg-rose-500" />
-                      ERR
-                    </span>
-                  )}
-                  {log.type === 'info' && (
-                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-black/[0.04] dark:bg-white/[0.06] text-neutral-500 dark:text-[#85858b] border border-black/[0.06] dark:border-white/[0.08] shrink-0 select-none">
-                      <span className="w-1 h-1 rounded-full bg-neutral-400 dark:bg-[#85858b]" />
-                      INFO
-                    </span>
-                  )}
-                  <span className="min-w-0 break-words font-mono text-[10.5px] font-normal">
-                    {log.text}
-                  </span>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -1701,40 +1730,72 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
         {/* Live Device Status Tagline & Name Display */}
         <div className="text-center mb-4 min-h-[48px] flex flex-col items-center justify-center">
-          {isAnyDeviceConnected ? (
-            <div className="flex flex-col items-center w-full px-1">
-              <div className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium border mb-1",
-                deviceStatus.driverError 
-                  ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
-                  : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
-              )}>
-                <span className={cn(
-                  "w-1.5 h-1.5 rounded-full",
-                  deviceStatus.driverError ? "bg-amber-500" : "bg-emerald-500"
-                )} />
-                <span>{deviceStatus.driverError ? "Driver missing" : "Connected"}</span>
-              </div>
-              <h5 className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] leading-tight truncate max-w-full">
-                {deviceStatus.model || 'Android Phone'}
-              </h5>
-              {deviceStatus.chipset && (
-                <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#19191b] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08] max-w-full truncate">
-                  <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b] shrink-0" />
-                  <span className="truncate">{deviceStatus.chipset}</span>
-                  {deviceStatus.releaseYear && <span className="opacity-70 text-[10px] font-mono tabular-nums">({deviceStatus.releaseYear})</span>}
+          <AnimatePresence mode="wait" initial={false}>
+            {isAnyDeviceConnected ? (
+              <motion.div
+                key="connected"
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+                }}
+                exit={{
+                  opacity: 0,
+                  y: -4,
+                  scale: 0.98,
+                  transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
+                }}
+                className="flex flex-col items-center w-full px-1"
+              >
+                <div className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium border mb-1",
+                  deviceStatus.driverError 
+                    ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
+                    : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
+                )}>
+                  <span className={cn(
+                    "w-1.5 h-1.5 rounded-full",
+                    deviceStatus.driverError ? "bg-amber-500" : "bg-emerald-500"
+                  )} />
+                  <span>{deviceStatus.driverError ? "Driver missing" : "Connected"}</span>
                 </div>
-              )}
-              <p className="text-xs text-neutral-500 dark:text-[#85858b] font-normal mt-0.5 truncate max-w-full">
-                {deviceStatus.rawModel && deviceStatus.model !== deviceStatus.rawModel ? `${deviceStatus.rawModel} · ` : ''}
-                {deviceStatus.mode || 'USB Mode'}
-              </p>
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-500 dark:text-[#85858b] leading-relaxed font-normal">
-              Connect a phone via USB to inspect active driver modes
-            </p>
-          )}
+                <h5 className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] leading-tight truncate max-w-full">
+                  {deviceStatus.model || 'Android Phone'}
+                </h5>
+                {deviceStatus.chipset && (
+                  <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#19191b] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08] max-w-full truncate">
+                    <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b] shrink-0" />
+                    <span className="truncate">{deviceStatus.chipset}</span>
+                    {deviceStatus.releaseYear && <span className="opacity-70 text-[10px] font-mono tabular-nums">({deviceStatus.releaseYear})</span>}
+                  </div>
+                )}
+                <p className="text-xs text-neutral-500 dark:text-[#85858b] font-normal mt-0.5 truncate max-w-full">
+                  {deviceStatus.rawModel && deviceStatus.model !== deviceStatus.rawModel ? `${deviceStatus.rawModel} · ` : ''}
+                  {deviceStatus.mode || 'USB Mode'}
+                </p>
+              </motion.div>
+            ) : (
+              <motion.p
+                key="disconnected"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+                }}
+                exit={{
+                  opacity: 0,
+                  y: -4,
+                  transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
+                }}
+                className="text-xs text-neutral-500 dark:text-[#85858b] leading-relaxed font-normal"
+              >
+                Connect a phone via USB to inspect active driver modes
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Individual Status Badges */}
@@ -1794,6 +1855,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           </div>
         )}
       />
+
+      <ToastTray toasts={toasts} onDismiss={dismissToast} activeTab={activeTab} />
 </div>
   );
 }
@@ -2226,10 +2289,7 @@ export default function SafeApp() {
   return (
     <ErrorBoundary>
       <Theme theme={neutralTheme} mode={rootTheme}>
-        <LayerProvider
-          toast={{ position: 'bottomEnd', maxVisible: 2 }}
-          inset={{ blockEnd: activeTab === 'Drivers' ? 76 : 16 }}
-        >
+        <LayerProvider>
           <App
             theme={rootTheme}
             setTheme={setRootTheme}

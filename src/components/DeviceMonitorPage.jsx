@@ -13,6 +13,7 @@ import {
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
@@ -135,7 +136,24 @@ export function DeviceMonitorPage({
           
           {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7) */}
           <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors">
-            
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={isConnected ? 'connected' : 'disconnected'}
+                initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+                }}
+                exit={{
+                  opacity: 0,
+                  y: -6,
+                  scale: 0.985,
+                  transition: { duration: 0.18, ease: [0.3, 0, 1, 1] }
+                }}
+                className="flex-1 flex flex-col min-w-0"
+              >
             {!isConnected ? (
               /* DISCONNECTED HERO STATE */
               <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
@@ -837,6 +855,8 @@ export function DeviceMonitorPage({
 
               </div>
             )}
+              </motion.div>
+            </AnimatePresence>
 
           </div>
 

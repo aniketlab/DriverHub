@@ -1,0 +1,139 @@
+import React, { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CheckCircle2, AlertTriangle, Info } from 'pulsoicon-react';
+import clsx from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+function cn(...inputs) {
+  return twMerge(clsx(inputs));
+}
+
+function ToastCard({ toast, onDismiss }) {
+  const timerRef = useRef(null);
+  const remainingRef = useRef(toast.autoHideDuration ?? 3500);
+  const startedAtRef = useRef(null);
+
+  const startTimer = () => {
+    clearTimer();
+    startedAtRef.current = Date.now();
+    timerRef.current = setTimeout(() => {
+      onDismiss(toast.id);
+    }, remainingRef.current);
+  };
+
+  const clearTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    remainingRef.current = toast.autoHideDuration ?? 3500;
+    startTimer();
+    return () => clearTimer();
+  }, [toast.id, toast.updatedAt, toast.autoHideDuration]);
+
+  const handleMouseEnter = () => {
+    if (startedAtRef.current != null) {
+      const elapsed = Date.now() - startedAtRef.current;
+      remainingRef.current = Math.max(800, remainingRef.current - elapsed);
+    }
+    clearTimer();
+  };
+
+  const handleMouseLeave = () => {
+    startTimer();
+  };
+
+  const isError = toast.type === 'error';
+  const isWarning = toast.type === 'warning';
+
+  return (
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, y: 16, scale: 0.96 }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        transition: { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }
+      }}
+      exit={{
+        opacity: 0,
+        y: 8,
+        scale: 0.96,
+        transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
+      }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      role="status"
+      aria-live="polite"
+      className="pointer-events-auto w-full rounded-xl bg-white/95 dark:bg-[#19191b]/95 backdrop-blur-sm border border-black/[0.08] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] px-3 py-2.5 select-none"
+    >
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          <span
+            className={cn(
+              'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border',
+              isError
+                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                : isWarning
+                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+            )}
+          >
+            {isError || isWarning ? (
+              <AlertTriangle className="w-3 h-3 stroke-[1.75]" />
+            ) : toast.type === 'success' ? (
+              <CheckCircle2 className="w-3 h-3 stroke-[1.75]" />
+            ) : (
+              <Info className="w-3 h-3 stroke-[1.75]" />
+            )}
+          </span>
+          <p className="text-xs font-normal text-neutral-800 dark:text-[#ededed] leading-snug break-words">
+            {toast.body}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onDismiss(toast.id)}
+          aria-label="Dismiss notification"
+          className="w-5 h-5 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 leading-none text-sm"
+        >
+          ×
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+/**
+ * Pixel-aligned bottom-right notification tray using Apple-style spring slide physics.
+ * Aligns cleanly inside the 272px right sidebar on Dashboard (right-5 w-[232px])
+ * and avoids the docked footer bar on the Drivers tab.
+ */
+export function ToastTray({ toasts, onDismiss, activeTab }) {
+  const positionClass =
+    activeTab === 'Dashboard'
+      ? 'bottom-5 right-5 w-[232px]'
+      : activeTab === 'Drivers'
+        ? 'bottom-[76px] right-6 w-[272px]'
+        : 'bottom-5 right-6 w-[272px]';
+
+  return (
+    <div
+      className={cn(
+        'fixed z-50 flex flex-col gap-2 pointer-events-none',
+        positionClass
+      )}
+    >
+      <AnimatePresence mode="popLayout" initial={false}>
+        {toasts.map((toast) => (
+          <ToastCard key={toast.id} toast={toast} onDismiss={onDismiss} />
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
