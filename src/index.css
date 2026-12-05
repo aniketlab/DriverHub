@@ -235,20 +235,20 @@ body {
   animation: cursorBlink 1s ease-in-out infinite;
 }
 
-/* Tab Navigation Transition */
+/* Tab Navigation Transition (soft spring settle, composite-only GPU transform) */
 @keyframes motionTabEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 8px, 0) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-motion-tab-enter {
-  animation: motionTabEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motionTabEnter 0.28s cubic-bezier(0.22, 1.04, 0.36, 1) both;
   will-change: transform, opacity;
 }
 

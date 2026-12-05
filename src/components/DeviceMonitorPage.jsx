@@ -13,10 +13,12 @@ import {
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { FluidDropletItem, FluidSiblingItem } from './FluidMotion';
+import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -135,23 +137,31 @@ export function DeviceMonitorPage({
         <div className="grid grid-cols-12 gap-5 items-start w-full min-w-0">
           
           {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7) */}
-          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors">
+          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={isConnected ? 'connected' : 'disconnected'}
-                initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                initial={{ opacity: 0, y: 12, scale: 0.96, filter: 'blur(6px)' }}
                 animate={{
                   opacity: 1,
                   y: 0,
                   scale: 1,
-                  transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+                  filter: 'blur(0px)',
+                  transition: {
+                    y: DROPLET_SPRING,
+                    scale: DROPLET_SPRING,
+                    opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                    filter: { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+                  }
                 }}
                 exit={{
                   opacity: 0,
-                  y: -6,
-                  scale: 0.985,
-                  transition: { duration: 0.18, ease: [0.3, 0, 1, 1] }
+                  y: -8,
+                  scale: 0.96,
+                  filter: 'blur(6px)',
+                  transition: GLASS_EXIT
                 }}
+                style={{ willChange: 'transform, opacity' }}
                 className="flex-1 flex flex-col min-w-0"
               >
             {!isConnected ? (
@@ -861,9 +871,10 @@ export function DeviceMonitorPage({
           </div>
 
           {/* RIGHT COLUMN: DETECTED MODES & LIVE ACTIVITY (Cols 8-12) */}
+          <LayoutGroup id="monitor-right-column">
           <div className="col-span-12 lg:col-span-5 flex flex-col gap-4 min-w-0">
             
-            <div className="min-w-0">
+            <FluidSiblingItem index={0} className="min-w-0">
               <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b] mb-2.5">
                 {isConnected ? 'Detected modes' : 'Detectable modes'}
               </h4>
@@ -920,51 +931,61 @@ export function DeviceMonitorPage({
                   isConnected={isConnected}
                 />
               </div>
-            </div>
+            </FluidSiblingItem>
 
-            {/* When Disconnected: CTA Button */}
-            {!isConnected && (
-              <button
-                onClick={onNavigateToDrivers}
-                className="w-full h-10 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium px-4 rounded-lg text-sm transition-colors cursor-pointer"
-              >
-                {t('drivers.install')}
-              </button>
-            )}
-
-            {/* When Connected: Activity Log Card */}
-            {isConnected && (
-              <div className="min-w-0">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
-                    Activity
-                  </h4>
-                  <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-mono">live events</span>
-                </div>
-                
-                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 font-mono text-[11px] flex flex-col gap-2 min-h-[156px] min-w-0 overflow-hidden transition-colors">
-                  {activityLogs.length > 0 ? (
-                    activityLogs.slice(-6).map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2 leading-relaxed min-w-0">
-                        <span className="text-neutral-400 dark:text-[#85858b] shrink-0 font-mono tabular-nums text-[10px] mt-0.5 select-none">
-                          {item.time || '10:42:07'}
-                        </span>
-                        <span className={cn(
-                          "min-w-0 break-all flex-1 text-[11px] leading-snug",
-                          item.highlight ? "text-emerald-700 dark:text-emerald-400 font-medium" : "text-neutral-700 dark:text-[#ededed]"
-                        )}>
-                          {item.text}
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-neutral-400 dark:text-[#85858b]">Waiting for USB activity events</div>
-                  )}
-                </div>
-              </div>
-            )}
+            <AnimatePresence mode="popLayout" initial={false}>
+              {/* When Disconnected: CTA Button */}
+              {!isConnected ? (
+                <FluidDropletItem key="monitor-cta" index={1} sheen={false}>
+                  <button
+                    onClick={onNavigateToDrivers}
+                    className="w-full h-10 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium px-4 rounded-lg text-sm transition-colors cursor-pointer"
+                  >
+                    {t('drivers.install')}
+                  </button>
+                </FluidDropletItem>
+              ) : (
+                /* When Connected: Activity Log Card */
+                <FluidDropletItem key="monitor-activity" index={1} sheen={false} className="min-w-0">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
+                      Activity
+                    </h4>
+                    <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-mono">live events</span>
+                  </div>
+                  
+                  <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 font-mono text-[11px] flex flex-col gap-2 min-h-[156px] min-w-0 overflow-hidden transition-colors">
+                    {activityLogs.length > 0 ? (
+                      <AnimatePresence initial={false}>
+                        {activityLogs.slice(-6).map((item, idx) => (
+                          <motion.div
+                            key={`${item.time}-${item.text}-${idx}`}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0, transition: DROPLET_SPRING }}
+                            className="flex items-start gap-2 leading-relaxed min-w-0"
+                          >
+                            <span className="text-neutral-400 dark:text-[#85858b] shrink-0 font-mono tabular-nums text-[10px] mt-0.5 select-none">
+                              {item.time || '10:42:07'}
+                            </span>
+                            <span className={cn(
+                              "min-w-0 break-all flex-1 text-[11px] leading-snug",
+                              item.highlight ? "text-emerald-700 dark:text-emerald-400 font-medium" : "text-neutral-700 dark:text-[#ededed]"
+                            )}>
+                              {item.text}
+                            </span>
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    ) : (
+                      <div className="text-neutral-400 dark:text-[#85858b]">Waiting for USB activity events</div>
+                    )}
+                  </div>
+                </FluidDropletItem>
+              )}
+            </AnimatePresence>
 
           </div>
+          </LayoutGroup>
 
         </div>
 
@@ -1048,11 +1069,15 @@ export function DeviceMonitorPage({
 }
 
 function ModeCard({ icon, iconBg, title, subtitle, active, hasError, isConnected }) {
+  const statusText = active ? 'Active' : hasError ? 'Missing' : isConnected ? 'Idle' : 'Waiting';
+
   return (
-    <div
+    <motion.div
+      layout="position"
+      transition={{ layout: getCoupledDisplacementTransition(0) }}
       data-icon-trigger
       className={cn(
-        "group border rounded-xl p-3 flex items-center justify-between transition-colors duration-150",
+        "group border rounded-xl p-3 flex items-center justify-between transition-colors duration-200",
         active
           ? "bg-emerald-500/[0.06] dark:bg-emerald-950/25 border-emerald-600/40 dark:border-emerald-500/40 text-neutral-900 dark:text-[#ededed]"
           : hasError
@@ -1075,16 +1100,24 @@ function ModeCard({ icon, iconBg, title, subtitle, active, hasError, isConnected
         </div>
       </div>
 
-      <span className={cn(
-        "text-[11px] font-mono shrink-0 px-2 py-0.5 rounded-md border transition-colors",
-        active
-          ? "text-emerald-700 dark:text-emerald-300 bg-emerald-600/10 border-emerald-600/20"
-          : hasError
-            ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/25"
-            : "text-neutral-400 dark:text-[#85858b] border-transparent"
-      )}>
-        {active ? 'Active' : hasError ? 'Missing' : isConnected ? 'Idle' : 'Waiting'}
-      </span>
-    </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={statusText}
+          initial={{ opacity: 0, scale: 0.92, y: 3 }}
+          animate={{ opacity: 1, scale: 1, y: 0, transition: DROPLET_SPRING }}
+          exit={{ opacity: 0, scale: 0.92, y: -3, transition: { duration: 0.14 } }}
+          className={cn(
+            "text-[11px] font-mono shrink-0 px-2 py-0.5 rounded-md border transition-colors",
+            active
+              ? "text-emerald-700 dark:text-emerald-300 bg-emerald-600/10 border-emerald-600/20"
+              : hasError
+                ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/25"
+                : "text-neutral-400 dark:text-[#85858b] border-transparent"
+          )}
+        >
+          {statusText}
+        </motion.span>
+      </AnimatePresence>
+    </motion.div>
   );
 }

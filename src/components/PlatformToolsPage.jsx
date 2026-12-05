@@ -13,9 +13,12 @@ import {
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
+import { LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { FluidAccordion, FluidMorphPill, FluidSwitchContent } from './FluidMotion';
+import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -339,25 +342,28 @@ export function PlatformToolsPage({
             </div>
 
             {/* Download / Reinstall Progress Bar */}
-            {isInstallingAdb && (
-              <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/25 rounded-lg p-3 flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-neutral-800 dark:text-[#ededed] flex items-center gap-1.5 truncate max-w-[80%]">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{adbProgress?.message || 'Deploying Platform-Tools'}</span>
-                  </span>
-                  <span className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
-                    {adbProgress?.percent || 0}%
-                  </span>
-                </div>
-                <div className="w-full bg-neutral-200 dark:bg-[#141415] h-1.5 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-300"
-                    style={{ width: `${adbProgress?.percent || 0}%` }}
-                  />
-                </div>
+            <FluidAccordion
+              isOpen={isInstallingAdb}
+              innerClassName="w-full bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/25 rounded-lg p-3 flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-neutral-800 dark:text-[#ededed] flex items-center gap-1.5 truncate max-w-[80%]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{adbProgress?.message || 'Deploying Platform-Tools'}</span>
+                </span>
+                <span className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                  {adbProgress?.percent || 0}%
+                </span>
               </div>
-            )}
+              <div className="w-full bg-neutral-200 dark:bg-[#141415] h-1.5 rounded-full overflow-hidden">
+                <motion.div
+                  className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full"
+                  initial={false}
+                  animate={{ width: `${adbProgress?.percent || 0}%` }}
+                  transition={DROPLET_SPRING}
+                />
+              </div>
+            </FluidAccordion>
 
             {/* 2 Switch Toggles */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
@@ -460,35 +466,41 @@ export function PlatformToolsPage({
               </div>
 
               {/* Live Connected Device Awareness */}
-              {deviceStatus?.adb ? (
-                <div 
-                  onClick={onNavigateToDeviceMonitor}
-                  className="mt-4 p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] hover:border-emerald-600/40 transition-colors cursor-pointer flex items-center justify-between gap-2 group"
-                  title="Click to view full hardware telemetry in Device Monitor"
+              <div className="mt-4">
+                <FluidSwitchContent
+                  contentKey={deviceStatus?.adb ? `adb-on-${deviceStatus?.serial || 'device'}` : deviceStatus?.fastboot ? 'fastboot' : deviceStatus?.connected ? 'mtp' : 'none'}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-md bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                      <Smartphone className="w-3.5 h-3.5" />
+                  {deviceStatus?.adb ? (
+                    <div 
+                      onClick={onNavigateToDeviceMonitor}
+                      className="p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] hover:border-emerald-600/40 transition-colors cursor-pointer flex items-center justify-between gap-2 group"
+                      title="Click to view full hardware telemetry in Device Monitor"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-md bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                          <Smartphone className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed] truncate leading-tight">
+                            {deviceStatus.model || 'Android Phone'}
+                          </span>
+                          <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 leading-none mt-1">
+                            {deviceStatus.serial ? `${deviceStatus.serial} · ${deviceStatus.adbAuthorized !== false ? 'Authorized' : 'Unauthorized'}` : 'ADB Link Active'}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed] truncate leading-tight">
-                        {deviceStatus.model || 'Android Phone'}
-                      </span>
-                      <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 leading-none mt-1">
-                        {deviceStatus.serial ? `${deviceStatus.serial} · ${deviceStatus.adbAuthorized !== false ? 'Authorized' : 'Unauthorized'}` : 'ADB Link Active'}
+                  ) : (
+                    <div className="p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-neutral-500 dark:text-[#85858b]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b] shrink-0" />
+                      <span className="text-xs font-mono truncate">
+                        {deviceStatus?.fastboot ? 'Device in Fastboot Mode' : deviceStatus?.connected ? 'No ADB device (MTP Active)' : 'No devices attached'}
                       </span>
                     </div>
-                  </div>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                </div>
-              ) : (
-                <div className="mt-4 p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-neutral-500 dark:text-[#85858b]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 dark:bg-[#85858b] shrink-0" />
-                  <span className="text-xs font-mono truncate">
-                    {deviceStatus?.fastboot ? 'Device in Fastboot Mode' : deviceStatus?.connected ? 'No ADB device (MTP Active)' : 'No devices attached'}
-                  </span>
-                </div>
-              )}
+                  )}
+                </FluidSwitchContent>
+              </div>
             </div>
 
             {/* Bottom 2 Buttons */}
@@ -589,28 +601,36 @@ export function PlatformToolsPage({
             </div>
 
             {/* Quick Command Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {presetChips.map((chip) => {
-                const isSelected = command === chip;
-                return (
-                  <button
-                    key={chip}
-                    onClick={() => {
-                      setCommand(chip);
-                      handleRunCommand(chip);
-                    }}
-                    className={cn(
-                      "px-2.5 py-1 rounded-md font-mono text-xs border transition-colors cursor-pointer",
-                      isSelected
-                        ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/25 font-medium"
-                        : "bg-[#fafafa] dark:bg-[#232325] hover:bg-neutral-100 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
-                    )}
-                  >
-                    {chip}
-                  </button>
-                );
-              })}
-            </div>
+            <LayoutGroup id="pt-command-chips">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {presetChips.map((chip) => {
+                  const isSelected = command === chip;
+                  return (
+                    <button
+                      key={chip}
+                      onClick={() => {
+                        setCommand(chip);
+                        handleRunCommand(chip);
+                      }}
+                      className={cn(
+                        "relative px-2.5 py-1 rounded-md font-mono text-xs border transition-colors cursor-pointer",
+                        isSelected
+                          ? "text-emerald-700 dark:text-emerald-300 border-transparent font-medium"
+                          : "bg-[#fafafa] dark:bg-[#232325] hover:bg-neutral-100 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
+                      )}
+                    >
+                      {isSelected && (
+                        <FluidMorphPill
+                          layoutId="pt-active-chip"
+                          className="absolute inset-0 rounded-md bg-emerald-600/10 border border-emerald-600/25 pointer-events-none"
+                        />
+                      )}
+                      <span className="relative z-10">{chip}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
           </div>
 
           {/* Interactive Command Input Box */}

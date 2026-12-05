@@ -29,11 +29,20 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Button } from '@astryxdesign/core/Button';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { createStaticSource } from '@astryxdesign/core/Typeahead';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './components/CleanTooltip';
 import { ToastTray } from './components/ToastTray';
+import {
+  FluidAccordion,
+  FluidDropletItem,
+  FluidMotionProvider,
+  FluidMorphPill,
+  FluidSiblingItem,
+  FluidSwitchContent
+} from './components/FluidMotion';
+import { DROPLET_SPRING, getCoupledDisplacementTransition } from './utils/fluidMotion';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
@@ -96,13 +105,16 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const viewsContainerRef = useRef(null);
   const terminalLogsRef = useRef(null);
 
+  const logIdRef = useRef(1);
+
   // Dynamic live terminal logs
   const [logs, setLogs] = useState(() => [
-    { type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.', time: formatLogTime() }
+    { id: 0, type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.', time: formatLogTime() }
   ]);
 
   const addLog = (type, text) => {
-    setLogs(prev => [...prev, { type, text, time: formatLogTime() }]);
+    const id = logIdRef.current++;
+    setLogs(prev => [...prev, { id, type, text, time: formatLogTime() }]);
   };
 
   const [copiedLogs, setCopiedLogs] = useState(false);
@@ -1082,13 +1094,15 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               </button>
             </div>
 
-            <nav className="flex flex-col gap-1">
-              <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
-              <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
-              <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
-              <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
-              <NavItem icon={Settings} label={t('nav.settings')} active={activeTab === 'Settings'} onClick={() => setActiveTab('Settings')} />
-            </nav>
+            <LayoutGroup id="sidebar-nav">
+              <nav className="flex flex-col gap-1">
+                <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
+                <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
+                <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
+                <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
+                <NavItem icon={Settings} label={t('nav.settings')} active={activeTab === 'Settings'} onClick={() => setActiveTab('Settings')} />
+              </nav>
+            </LayoutGroup>
           </div>
 
           <div className="pt-2">
@@ -1208,7 +1222,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         {/* VIEW 5: Dashboard */}
         <div className={cn("flex-1 h-full min-w-0 flex select-none", activeTab === 'Dashboard' ? "animate-motion-tab-enter" : "hidden")}>
             {/* MAIN CONTENT AREA */}
-            <div className="flex-1 flex flex-col h-full bg-transparent relative p-6 pt-5 no-drag-region overflow-y-auto min-w-[480px] select-none">
+            <motion.div layoutScroll className="flex-1 flex flex-col h-full bg-transparent relative p-6 pt-5 no-drag-region overflow-y-auto min-w-[480px] select-none">
               <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-4">
           
           {/* Header Row */}
@@ -1262,183 +1276,157 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </div>
           </div>
 
-          {/* DYNAMIC SMART CARD + DRIVER PACKAGES STACK */}
-          <div className="flex flex-col">
-            <AnimatePresence initial={false}>
-              {deviceStatus.connected && (
-                <motion.div
-                  key={deviceStatus.driverError ? 'device-error' : 'device-ready'}
-                  initial={{ height: 0, opacity: 0, y: -6, scale: 0.985 }}
-                  animate={{
-                    height: 'auto',
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: {
-                      height: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: 0.24, delay: 0.05, ease: [0.22, 1, 0.36, 1] },
-                      y: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
-                      scale: { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
-                    }
-                  }}
-                  exit={{
-                    height: 0,
-                    opacity: 0,
-                    y: -4,
-                    scale: 0.985,
-                    transition: {
-                      height: { duration: 0.24, delay: 0.04, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
-                      y: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
-                      scale: { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
-                    }
-                  }}
-                  style={{ overflow: 'hidden', willChange: 'height, opacity, transform' }}
-                >
-                  <div className="pb-4">
+          {/* FLUID STACK: DYNAMIC SMART CARD (0) + DRIVER PACKAGES (1-5) + CONSOLE (6) */}
+          <LayoutGroup id="dashboard-fluid-stack">
+            <div className="flex flex-col gap-2">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {deviceStatus.connected && (
+                  <FluidDropletItem
+                    key="device-smart-card"
+                    index={0}
+                    sheen
+                    className="mb-1 z-0"
+                  >
                     <div data-icon-trigger className={cn(
-                      "rounded-xl p-4 transition-colors duration-150 relative",
+                      "rounded-xl p-4 transition-colors duration-200 relative",
                       deviceStatus.driverError
                         ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
                         : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
                     )}>
-              {deviceStatus.driverError ? (
-                /* ERROR / DRIVER MISSING STATE */
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5 text-amber-600 dark:text-amber-400">
-                        <AlertTriangle className="w-4 h-4 stroke-[1.75]" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 tabular-nums">
-                            Driver missing · Code {deviceStatus.missingDriverInfo?.errorCode || '28'}
-                          </span>
-                          {(deviceStatus.chipset || deviceStatus.missingDriverInfo?.chipset) && (
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
-                              <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                              <span>{deviceStatus.chipset || deviceStatus.missingDriverInfo?.chipset}</span>
-                            </span>
-                          )}
-                          {deviceStatus.missingDriverInfo?.problemName && (
-                            <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] truncate max-w-[240px]">
-                              {deviceStatus.missingDriverInfo.problemName}
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-snug">
-                          {deviceStatus.model || deviceStatus.brand || 'Connected Device'} — Action required
-                        </h4>
-                        <p className="text-xs text-neutral-600 dark:text-[#a1a1a6] mt-1 leading-relaxed">
-                          {deviceStatus.missingDriverInfo?.description || 'Windows detected this device, but cannot communicate with it because the required driver is missing in Device Manager.'}
-                        </p>
-                      </div>
-                    </div>
+                      <FluidSwitchContent contentKey={deviceStatus.driverError ? 'driver-error' : 'device-ready'}>
+                        {deviceStatus.driverError ? (
+                          /* ERROR / DRIVER MISSING STATE */
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5 text-amber-600 dark:text-amber-400">
+                                  <AlertTriangle className="w-4 h-4 stroke-[1.75]" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 tabular-nums">
+                                      Driver missing · Code {deviceStatus.missingDriverInfo?.errorCode || '28'}
+                                    </span>
+                                    {(deviceStatus.chipset || deviceStatus.missingDriverInfo?.chipset) && (
+                                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
+                                        <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
+                                        <span>{deviceStatus.chipset || deviceStatus.missingDriverInfo?.chipset}</span>
+                                      </span>
+                                    )}
+                                    {deviceStatus.missingDriverInfo?.problemName && (
+                                      <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] truncate max-w-[240px]">
+                                        {deviceStatus.missingDriverInfo.problemName}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-snug">
+                                    {deviceStatus.model || deviceStatus.brand || 'Connected Device'} — Action required
+                                  </h4>
+                                  <p className="text-xs text-neutral-600 dark:text-[#a1a1a6] mt-1 leading-relaxed">
+                                    {deviceStatus.missingDriverInfo?.description || 'Windows detected this device, but cannot communicate with it because the required driver is missing in Device Manager.'}
+                                  </p>
+                                </div>
+                              </div>
 
-                    <div className="flex flex-col items-end gap-1.5 shrink-0 sm:self-center">
-                      <CleanTooltip content="Automatically install missing Windows driver" placement="above">
-                        <Button
-                          variant="primary"
-                          size="lg"
-                          isDisabled={isInstalling || isQuickFixing}
-                          onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
-                          label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
-                          icon={isQuickFixing ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Zap className="w-3.5 h-3.5" />
-                          )}
-                          style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
-                          className="px-3.5 rounded-lg text-xs"
-                        />
-                      </CleanTooltip>
-                      <CleanTooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
-                        <button
-                          onClick={() => window.electronAPI?.openDeviceManager?.()}
-                          className="text-[11px] text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] underline flex items-center gap-1 transition-colors cursor-pointer"
-                        >
-                          <span>Open Device Manager</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </button>
-                      </CleanTooltip>
-                    </div>
-                  </div>
+                              <div className="flex flex-col items-end gap-1.5 shrink-0 sm:self-center">
+                                <CleanTooltip content="Automatically install missing Windows driver" placement="above">
+                                  <Button
+                                    variant="primary"
+                                    size="lg"
+                                    isDisabled={isInstalling || isQuickFixing}
+                                    onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
+                                    label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
+                                    icon={isQuickFixing ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Zap className="w-3.5 h-3.5" />
+                                    )}
+                                    style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
+                                    className="px-3.5 rounded-lg text-xs"
+                                  />
+                                </CleanTooltip>
+                                <CleanTooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
+                                  <button
+                                    onClick={() => window.electronAPI?.openDeviceManager?.()}
+                                    className="text-[11px] text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] underline flex items-center gap-1 transition-colors cursor-pointer"
+                                  >
+                                    <span>Open Device Manager</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </button>
+                                </CleanTooltip>
+                              </div>
+                            </div>
 
-                  {/* Quick-fix Progress Bar */}
-                  {isQuickFixing && (
-                    <div className="mt-1 pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
-                      <div className="flex items-center justify-between text-[11px] font-medium text-neutral-700 dark:text-[#a1a1a6] mb-1.5">
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="w-3 h-3 animate-spin text-amber-600 dark:text-amber-400" />
-                          <span>Installing driver into Windows DriverStore</span>
-                        </span>
-                        <span className="tabular-nums font-mono">Installing</span>
-                      </div>
-                      <div className="w-full bg-neutral-200 dark:bg-[#232325] rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-amber-500 h-1.5 rounded-full transition-[width] duration-300 w-3/4" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                /* HEALTHY / CONNECTED & READY STATE */
-                <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-emerald-600/10 border border-emerald-600/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Device ready</span>
-                        </span>
-                        {(deviceStatus.chipset) && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
-                            <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                            <span>{deviceStatus.chipset}</span>
-                          </span>
+                            {/* Quick-fix Progress Bar */}
+                            <FluidAccordion isOpen={isQuickFixing} innerClassName="mt-1 pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
+                              <div className="flex items-center justify-between text-[11px] font-medium text-neutral-700 dark:text-[#a1a1a6] mb-1.5">
+                                <span className="flex items-center gap-1.5">
+                                  <Loader2 className="w-3 h-3 animate-spin text-amber-600 dark:text-amber-400" />
+                                  <span>Installing driver into Windows DriverStore</span>
+                                </span>
+                                <span className="tabular-nums font-mono">Installing</span>
+                              </div>
+                              <div className="w-full bg-neutral-200 dark:bg-[#232325] rounded-full h-1.5 overflow-hidden">
+                                <div className="bg-amber-500 h-1.5 rounded-full transition-[width] duration-300 w-3/4" />
+                              </div>
+                            </FluidAccordion>
+                          </div>
+                        ) : (
+                          /* HEALTHY / CONNECTED & READY STATE */
+                          <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-lg bg-emerald-600/10 border border-emerald-600/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+                                <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                    <span>Device ready</span>
+                                  </span>
+                                  {(deviceStatus.chipset) && (
+                                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
+                                      <Cpu className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
+                                      <span>{deviceStatus.chipset}</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
+                                  {deviceStatus.model || deviceStatus.brand || 'Android Device'}
+                                </h4>
+                                <p className="text-xs text-neutral-500 dark:text-[#85858b] mt-0.5 flex items-center gap-2 flex-wrap">
+                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">{deviceStatus.mode || 'USB Mode'}</span>
+                                  <span>·</span>
+                                  <span>{deviceStatus.driverName || 'Driver active'}</span>
+                                  <span>·</span>
+                                  <span className="font-mono text-[11px] tabular-nums">{deviceStatus.usbSpeed || 'USB 2.0'}</span>
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <CleanTooltip content="Inspect live USB telemetry and ADB controls" placement="above">
+                                <Button
+                                  variant="secondary"
+                                  size="md"
+                                  onClick={() => setActiveTab('Device Monitor')}
+                                  label="Diagnostics"
+                                  endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                                  className="px-3 rounded-lg text-xs"
+                                />
+                              </CleanTooltip>
+                            </div>
+                          </div>
                         )}
-                      </div>
-                      <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
-                        {deviceStatus.model || deviceStatus.brand || 'Android Device'}
-                      </h4>
-                      <p className="text-xs text-neutral-500 dark:text-[#85858b] mt-0.5 flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-emerald-700 dark:text-emerald-400">{deviceStatus.mode || 'USB Mode'}</span>
-                        <span>·</span>
-                        <span>{deviceStatus.driverName || 'Driver active'}</span>
-                        <span>·</span>
-                        <span className="font-mono text-[11px] tabular-nums">{deviceStatus.usbSpeed || 'USB 2.0'}</span>
-                      </p>
+                      </FluidSwitchContent>
                     </div>
-                  </div>
+                  </FluidDropletItem>
+                )}
+              </AnimatePresence>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <CleanTooltip content="Inspect live USB telemetry and ADB controls" placement="above">
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        onClick={() => setActiveTab('Device Monitor')}
-                        label="Diagnostics"
-                        endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3 rounded-lg text-xs"
-                      />
-                    </CleanTooltip>
-                  </div>
-                </div>
-              )}
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Cards List */}
-            <div className="flex flex-col gap-2">
-            
-            {/* 1. ADB Card */}
-            <DriverCard 
+              {/* 1. ADB Card */}
+              <FluidSiblingItem index={0} className="relative z-10">
+                <DriverCard 
               icon={
                 <Terminal
                   className="w-4 h-4 stroke-[1.75]"
@@ -1473,8 +1461,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               borderColor={driverStates.adb.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
               onExplore={driverStates.adb.installed && driverStates.adb.path ? () => window.electronAPI.openFolder(driverStates.adb.path) : null}
             />
+              </FluidSiblingItem>
 
             {/* 2. Google USB Card */}
+            <FluidSiblingItem index={1} className="relative z-10">
             <DriverCard 
               icon={
                 <Download
@@ -1509,8 +1499,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, google: !prev.google }))}
               borderColor={driverStates.google.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
+            </FluidSiblingItem>
 
             {/* 3. Qualcomm HS-USB QDLoader 9008 Card */}
+            <FluidSiblingItem index={2} className="relative z-10">
             <DriverCard 
               icon={
                 <Cpu
@@ -1545,8 +1537,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, qualcomm: !prev.qualcomm }))}
               borderColor={driverStates.qualcomm.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
+            </FluidSiblingItem>
 
             {/* 4. MediaTek MTK Card */}
+            <FluidSiblingItem index={3} className="relative z-10">
             <DriverCard 
               icon={
                 <Database
@@ -1581,8 +1575,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, mtk: !prev.mtk }))}
               borderColor={driverStates.mtk.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
+            </FluidSiblingItem>
 
             {/* 5. Unisoc / Spreadtrum (SPD) Card */}
+            <FluidSiblingItem index={4} className="relative z-10">
             <DriverCard 
               icon={
                 <Radio
@@ -1617,11 +1613,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               onToggle={() => setSelectedDrivers(prev => ({ ...prev, unisoc: !prev.unisoc }))}
               borderColor={driverStates.unisoc.installed ? 'border-emerald-600/25 dark:border-emerald-500/25' : 'border-black/[0.08] dark:border-white/[0.08]'}
             />
-
-          </div>
-          </div>
+            </FluidSiblingItem>
 
           {/* Terminal / Install Log */}
+          <FluidSiblingItem index={5} className="mt-2 relative z-10">
           <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 h-[156px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
             <div className="flex items-center justify-between mb-2 shrink-0">
               <div className="flex items-center gap-2">
@@ -1654,60 +1649,79 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               ref={terminalLogsRef}
               className="flex-1 overflow-y-auto flex flex-col gap-1 bg-[#fafafa] dark:bg-[#111113] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-3 py-2 font-mono text-[11px] font-normal text-neutral-700 dark:text-[#d4d4d8] custom-scrollbar-slim"
             >
-              {logs.map((log, index) => {
-                const statusColor =
-                  log.type === 'success'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : log.type === 'pending'
-                      ? 'text-sky-700 dark:text-sky-400'
-                      : log.type === 'warning'
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : log.type === 'error'
-                          ? 'text-rose-700 dark:text-rose-400'
-                          : 'text-neutral-500 dark:text-[#85858b]';
+              <AnimatePresence initial={false}>
+                {logs.map((log, index) => {
+                  const statusColor =
+                    log.type === 'success'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : log.type === 'pending'
+                        ? 'text-sky-700 dark:text-sky-400'
+                        : log.type === 'warning'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : log.type === 'error'
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-neutral-500 dark:text-[#85858b]';
 
-                const dotColor =
-                  log.type === 'success'
-                    ? 'bg-emerald-500'
-                    : log.type === 'pending'
-                      ? 'bg-sky-500'
-                      : log.type === 'warning'
-                        ? 'bg-amber-500'
-                        : log.type === 'error'
-                          ? 'bg-rose-500'
-                          : 'bg-neutral-400 dark:bg-[#85858b]';
+                  const dotColor =
+                    log.type === 'success'
+                      ? 'bg-emerald-500'
+                      : log.type === 'pending'
+                        ? 'bg-sky-500'
+                        : log.type === 'warning'
+                          ? 'bg-amber-500'
+                          : log.type === 'error'
+                            ? 'bg-rose-500'
+                            : 'bg-neutral-400 dark:bg-[#85858b]';
 
-                const statusLabel =
-                  log.type === 'success'
-                    ? 'Ok'
-                    : log.type === 'pending'
-                      ? 'Scan'
-                      : log.type === 'warning'
-                        ? 'Warn'
-                        : log.type === 'error'
-                          ? 'Err'
-                          : 'Info';
+                  const statusLabel =
+                    log.type === 'success'
+                      ? 'Ok'
+                      : log.type === 'pending'
+                        ? 'Scan'
+                        : log.type === 'warning'
+                          ? 'Warn'
+                          : log.type === 'error'
+                            ? 'Err'
+                            : 'Info';
 
-                return (
-                  <div key={index} className="flex items-start gap-3 leading-[1.45]">
-                    <span className="w-[52px] text-[10.5px] font-mono tabular-nums text-neutral-400 dark:text-[#63636a] shrink-0 select-none">
-                      {log.time || '--:--:--'}
-                    </span>
-                    <span className={cn('w-[46px] inline-flex items-center gap-1.5 text-[10.5px] font-mono shrink-0 select-none', statusColor)}>
-                      <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)} />
-                      <span>{statusLabel}</span>
-                    </span>
-                    <span className="flex-1 min-w-0 break-words font-mono text-[11px] font-normal">
-                      {log.text}
-                    </span>
-                  </div>
-                );
-              })}
+                  return (
+                    <motion.div
+                      key={log.id ?? index}
+                      initial={{ opacity: 0, y: 6, scale: 0.99 }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        transition: {
+                          y: DROPLET_SPRING,
+                          scale: DROPLET_SPRING,
+                          opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+                        }
+                      }}
+                      className="flex items-start gap-3 leading-[1.45]"
+                    >
+                      <span className="w-[52px] text-[10.5px] font-mono tabular-nums text-neutral-400 dark:text-[#63636a] shrink-0 select-none">
+                        {log.time || '--:--:--'}
+                      </span>
+                      <span className={cn('w-[46px] inline-flex items-center gap-1.5 text-[10.5px] font-mono shrink-0 select-none', statusColor)}>
+                        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)} />
+                        <span>{statusLabel}</span>
+                      </span>
+                      <span className="flex-1 min-w-0 break-words font-mono text-[11px] font-normal">
+                        {log.text}
+                      </span>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           </div>
+          </FluidSiblingItem>
+            </div>
+          </LayoutGroup>
 
         </div>
-      </div>
+      </motion.div>
 
       {/* RIGHT SIDEBAR: DEVICE MONITOR */}
         <div className="w-[272px] bg-[#f4f4f5] dark:bg-[#0f0f10] border-l border-black/[0.08] dark:border-white/[0.08] p-5 h-full flex flex-col relative z-10 no-drag-region shrink-0 transition-colors select-none">
@@ -1715,40 +1729,31 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           <h4 className="font-medium text-neutral-800 dark:text-[#ededed] text-[13px]">{t('monitor.title')}</h4>
           <span className="flex h-2 w-2 relative">
             {isAnyDeviceConnected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 bg-emerald-400" />}
-            <span className={cn("relative inline-flex rounded-full h-2 w-2", isAnyDeviceConnected ? "bg-emerald-500" : "bg-neutral-400 dark:bg-[#85858b]")} />
+            <span className={cn("relative inline-flex rounded-full h-2 w-2 transition-colors duration-200", isAnyDeviceConnected ? "bg-emerald-500" : "bg-neutral-400 dark:bg-[#85858b]")} />
           </span>
         </div>
         
         {/* Vector-Aligned Device Centerpiece */}
-        <DeviceMonitorVisual 
-          connected={isAnyDeviceConnected}
-          mode={deviceStatus.mode}
-          brand={deviceStatus.brand}
-          model={deviceStatus.model}
-          hasError={deviceStatus.driverError}
-        />
+        <div className="mb-3">
+          <FluidSwitchContent contentKey={isAnyDeviceConnected ? (deviceStatus.driverError ? 'visual-err' : 'visual-ok') : 'visual-idle'}>
+            <DeviceMonitorVisual 
+              connected={isAnyDeviceConnected}
+              mode={deviceStatus.mode}
+              brand={deviceStatus.brand}
+              model={deviceStatus.model}
+              hasError={deviceStatus.driverError}
+            />
+          </FluidSwitchContent>
+        </div>
 
         {/* Live Device Status Tagline & Name Display */}
         <div className="text-center mb-4 min-h-[48px] flex flex-col items-center justify-center">
-          <AnimatePresence mode="wait" initial={false}>
+          <FluidSwitchContent
+            contentKey={isAnyDeviceConnected ? 'connected' : 'disconnected'}
+            className="w-full"
+          >
             {isAnyDeviceConnected ? (
-              <motion.div
-                key="connected"
-                initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  scale: 1,
-                  transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
-                }}
-                exit={{
-                  opacity: 0,
-                  y: -4,
-                  scale: 0.98,
-                  transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
-                }}
-                className="flex flex-col items-center w-full px-1"
-              >
+              <div className="flex flex-col items-center w-full px-1">
                 <div className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium border mb-1",
                   deviceStatus.driverError 
@@ -1775,27 +1780,13 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   {deviceStatus.rawModel && deviceStatus.model !== deviceStatus.rawModel ? `${deviceStatus.rawModel} · ` : ''}
                   {deviceStatus.mode || 'USB Mode'}
                 </p>
-              </motion.div>
+              </div>
             ) : (
-              <motion.p
-                key="disconnected"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
-                }}
-                exit={{
-                  opacity: 0,
-                  y: -4,
-                  transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
-                }}
-                className="text-xs text-neutral-500 dark:text-[#85858b] leading-relaxed font-normal"
-              >
+              <p className="text-xs text-neutral-500 dark:text-[#85858b] leading-relaxed font-normal">
                 Connect a phone via USB to inspect active driver modes
-              </motion.p>
+              </p>
             )}
-          </AnimatePresence>
+          </FluidSwitchContent>
         </div>
 
         {/* Individual Status Badges */}
@@ -1869,16 +1860,22 @@ function NavItem({ icon: Icon, label, active, onClick }) {
         onClick();
       }}
       className={cn(
-        "group flex items-center gap-2.5 h-9 px-3 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap cursor-pointer border text-left active:scale-[0.98]",
+        "group relative flex items-center gap-2.5 h-9 px-3 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap cursor-pointer border border-transparent text-left active:scale-[0.98]",
         active 
-          ? "bg-emerald-500/[0.10] dark:bg-emerald-500/[0.12] text-emerald-900 dark:text-emerald-200 font-medium border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_2px_rgba(16,185,129,0.06)]" 
-          : "border-transparent text-neutral-600 dark:text-[#a1a1a6] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-[#ededed]"
+          ? "text-emerald-900 dark:text-emerald-200 font-medium" 
+          : "text-neutral-600 dark:text-[#a1a1a6] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-[#ededed]"
       )}
     >
-      <span className="w-4 h-4 flex items-center justify-center shrink-0">
+      {active && (
+        <FluidMorphPill
+          layoutId="sidebar-active-pill"
+          className="absolute inset-0 rounded-lg bg-emerald-500/[0.10] dark:bg-emerald-500/[0.12] border border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_2px_rgba(16,185,129,0.06)] pointer-events-none"
+        />
+      )}
+      <span className="relative z-10 w-4 h-4 flex items-center justify-center shrink-0">
         <Icon className={cn("w-4 h-4 stroke-[1.75] transition-colors duration-150", active ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-500 dark:text-[#85858b] group-hover:text-neutral-800 dark:group-hover:text-[#ededed]")} />
       </span>
-      <span>{label}</span>
+      <span className="relative z-10">{label}</span>
     </button>
   );
 }
@@ -1923,30 +1920,23 @@ function DriverCard({
           </div>
           <p className="text-neutral-500 dark:text-[#a1a1a6] text-xs mt-0.5 leading-snug truncate">{desc}</p>
 
-          {/* Accordion Expansion */}
-          <div 
-            className={cn(
-              "grid transition-[grid-template-rows,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden",
-              showProgress 
-                ? "grid-rows-[1fr] opacity-100 mt-2.5" 
-                : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
-            )}
-          >
-            <div className="overflow-hidden min-h-0">
-              <div className="flex justify-between items-center text-[11px] mb-1">
-                <span className="text-neutral-600 dark:text-[#a1a1a6] font-normal truncate max-w-[80%]">
-                  {progressMessage || 'Installing'}
-                </span>
-                <span className="text-emerald-700 dark:text-emerald-400 font-mono font-medium tabular-nums text-xs shrink-0">{progress}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-[width] duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
+          {/* Fluid Spring Progress Accordion */}
+          <FluidAccordion isOpen={showProgress} innerClassName="pt-2.5">
+            <div className="flex justify-between items-center text-[11px] mb-1">
+              <span className="text-neutral-600 dark:text-[#a1a1a6] font-normal truncate max-w-[80%]">
+                {progressMessage || 'Installing'}
+              </span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-mono font-medium tabular-nums text-xs shrink-0">{progress}%</span>
             </div>
-          </div>
+            <div className="w-full h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
+              <motion.div
+                className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
+                initial={false}
+                animate={{ width: `${progress}%` }}
+                transition={DROPLET_SPRING}
+              />
+            </div>
+          </FluidAccordion>
         </div>
 
         <div className="flex items-center gap-3 shrink-0 ml-2">
@@ -1983,19 +1973,24 @@ function DriverCard({
 
 function MonitorStatus({ label, connected, hasError }) {
   const isMissingDriver = hasError && !connected;
+  const statusText = connected ? 'Active' : isMissingDriver ? 'Missing' : 'Waiting';
 
   return (
-    <div className={cn(
-      "flex items-center justify-between h-9 px-3 rounded-lg border transition-colors duration-150",
-      connected 
-        ? "bg-emerald-500/[0.08] dark:bg-emerald-950/35 border-emerald-500/30 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-200" 
-        : isMissingDriver
-          ? "bg-amber-500/[0.08] dark:bg-amber-950/30 border-amber-500/35 dark:border-amber-500/35 text-amber-950 dark:text-amber-200"
-          : "bg-white dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6]"
-    )}>
+    <motion.div
+      layout="position"
+      transition={{ layout: getCoupledDisplacementTransition(0) }}
+      className={cn(
+        "flex items-center justify-between h-9 px-3 rounded-lg border transition-colors duration-200",
+        connected 
+          ? "bg-emerald-500/[0.08] dark:bg-emerald-950/35 border-emerald-500/30 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-200" 
+          : isMissingDriver
+            ? "bg-amber-500/[0.08] dark:bg-amber-950/30 border-amber-500/35 dark:border-amber-500/35 text-amber-950 dark:text-amber-200"
+            : "bg-white dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6]"
+      )}
+    >
       <div className="flex items-center gap-2 min-w-0 pr-2">
         <span className={cn(
-          "w-1.5 h-1.5 rounded-full shrink-0 transition-colors",
+          "w-1.5 h-1.5 rounded-full shrink-0 transition-colors duration-200",
           connected 
             ? "bg-emerald-500 animate-pulse" 
             : isMissingDriver 
@@ -2004,24 +1999,32 @@ function MonitorStatus({ label, connected, hasError }) {
         )} />
         <span className="text-xs font-medium truncate">{label}</span>
       </div>
-      <span className={cn(
-        "text-[11px] font-mono shrink-0 transition-colors",
-        connected 
-          ? "text-emerald-700 dark:text-emerald-400 font-medium" 
-          : isMissingDriver
-            ? "text-amber-700 dark:text-amber-400 font-medium"
-            : "text-neutral-400 dark:text-[#85858b]"
-      )}>
-        {connected ? 'Active' : isMissingDriver ? 'Missing' : 'Waiting'}
-      </span>
-    </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={statusText}
+          initial={{ opacity: 0, y: 4, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1, transition: DROPLET_SPRING }}
+          exit={{ opacity: 0, y: -4, scale: 0.94, transition: { duration: 0.14 } }}
+          className={cn(
+            "text-[11px] font-mono shrink-0 transition-colors",
+            connected 
+              ? "text-emerald-700 dark:text-emerald-400 font-medium" 
+              : isMissingDriver
+                ? "text-amber-700 dark:text-amber-400 font-medium"
+                : "text-neutral-400 dark:text-[#85858b]"
+          )}
+        >
+          {statusText}
+        </motion.span>
+      </AnimatePresence>
+    </motion.div>
   );
 }
 
 function DeviceMonitorVisual({ connected, hasError }) {
   if (!connected) {
     return (
-      <div className="rounded-xl aspect-square w-full flex items-center justify-center relative mb-3 overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]">
+      <div className="rounded-xl aspect-square w-full flex items-center justify-center relative overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]">
         <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] relative z-10">
           {/* Outer Guide & Animated Scan Rings */}
           <circle cx="80" cy="80" r="60" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
@@ -2082,7 +2085,7 @@ function DeviceMonitorVisual({ connected, hasError }) {
 
   return (
     <div className={cn(
-      "rounded-xl aspect-square w-full flex items-center justify-center relative mb-3 overflow-hidden transition-colors duration-200",
+      "rounded-xl aspect-square w-full flex items-center justify-center relative overflow-hidden transition-colors duration-200",
       hasError 
         ? "bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/40"
         : "bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-500/35"
@@ -2288,16 +2291,18 @@ export default function SafeApp() {
 
   return (
     <ErrorBoundary>
-      <Theme theme={neutralTheme} mode={rootTheme}>
-        <LayerProvider>
-          <App
-            theme={rootTheme}
-            setTheme={setRootTheme}
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-          />
-        </LayerProvider>
-      </Theme>
+      <FluidMotionProvider>
+        <Theme theme={neutralTheme} mode={rootTheme}>
+          <LayerProvider>
+            <App
+              theme={rootTheme}
+              setTheme={setRootTheme}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+            />
+          </LayerProvider>
+        </Theme>
+      </FluidMotionProvider>
     </ErrorBoundary>
   );
 }

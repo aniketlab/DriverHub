@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Terminal, 
   Cpu, 
@@ -17,9 +17,12 @@ import {
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { FluidAccordion, FluidMorphPill, FluidSiblingItem } from './FluidMotion';
+import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -172,11 +175,6 @@ export function DriversPage({
     prevInstallingRef.current = isInstalling;
   }, [isInstalling, packageStates]);
 
-  // Dynamic Magnetic Sliding Indicator Refs & State
-  const tabRefs = useRef({});
-  const tabsContainerRef = useRef(null);
-  const [indicatorStyle, setIndicatorStyle] = useState({ left: 4, width: 60, ready: false });
-
   const handleToggleRestorePoint = () => {
     const next = !createRestorePoint;
     haptic.pop(next);
@@ -258,21 +256,6 @@ export function DriversPage({
       needAttention: updates + notInstalled
     };
   }, [packagesData]);
-
-  // Measure and align sliding indicator pill
-  useLayoutEffect(() => {
-    const activeEl = tabRefs.current[activeFilter];
-    const container = tabsContainerRef.current;
-    if (activeEl && container) {
-      const containerRect = container.getBoundingClientRect();
-      const tabRect = activeEl.getBoundingClientRect();
-      setIndicatorStyle({
-        left: tabRect.left - containerRect.left,
-        width: tabRect.width,
-        ready: true
-      });
-    }
-  }, [activeFilter, counts]);
 
   // Filter and search
   const filteredPackages = useMemo(() => {
@@ -372,7 +355,7 @@ export function DriversPage({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-hidden no-drag-region select-none min-w-0">
-      <div className="flex-1 overflow-y-auto p-6 pt-5 min-w-0">
+      <motion.div layoutScroll className="flex-1 overflow-y-auto p-6 pt-5 min-w-0">
         <div className="max-w-4xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
         {/* TOP HEADER & SEARCH */}
@@ -448,225 +431,262 @@ export function DriversPage({
           </div>
         </div>
 
-        {/* FILTER TABS (SLIDING INDICATOR) */}
-        <div 
-          ref={tabsContainerRef} 
-          className="relative flex items-center p-1 bg-[#f4f4f5] dark:bg-[#0f0f10] rounded-lg w-fit border border-black/[0.06] dark:border-white/[0.06] select-none transition-colors"
-        >
-          {/* Sliding Pill */}
-          <div
-            className="absolute left-0 top-1 bottom-1 bg-white dark:bg-[#232325] rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-black/[0.06] dark:border-white/[0.08] pointer-events-none transition-colors"
-            style={{
-              transform: `translateX(${indicatorStyle.left}px)`,
-              width: `${indicatorStyle.width}px`,
-              transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1)',
-              opacity: indicatorStyle.ready ? 1 : 0,
-            }}
-          />
+        {/* FILTER TABS (SHARED-ELEMENT LIQUID MORPH PILL) */}
+        <LayoutGroup id="drivers-filter-tabs">
+          <div className="relative flex items-center p-1 bg-[#f4f4f5] dark:bg-[#0f0f10] rounded-lg w-fit border border-black/[0.06] dark:border-white/[0.06] select-none transition-colors">
+            {[
+              { id: 'all', label: t('drivers.filterAll'), count: counts.all },
+              { id: 'installed', label: t('drivers.filterInstalled'), count: counts.installed },
+              { id: 'updates', label: t('drivers.filterUpdates'), count: counts.updates },
+              { id: 'not_installed', label: t('drivers.filterMissing'), count: counts.not_installed }
+            ].map(tab => {
+              const isActive = activeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    if (activeFilter !== tab.id) haptic.tab();
+                    setActiveFilter(tab.id);
+                  }}
+                  className={cn(
+                    "relative h-7 px-3 rounded-md text-xs transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
+                    isActive
+                      ? "text-neutral-900 dark:text-[#ededed] font-medium"
+                      : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed]"
+                  )}
+                >
+                  {isActive && (
+                    <FluidMorphPill
+                      layoutId="drivers-filter-pill"
+                      className="absolute inset-0 bg-white dark:bg-[#232325] rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-black/[0.06] dark:border-white/[0.08] pointer-events-none"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                  <span className={cn(
+                    "relative z-10 text-[11px] font-mono tabular-nums transition-colors",
+                    isActive
+                      ? "text-neutral-600 dark:text-[#a1a1a6]"
+                      : "text-neutral-400 dark:text-[#85858b]"
+                  )}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
 
-          {[
-            { id: 'all', label: t('drivers.filterAll'), count: counts.all },
-            { id: 'installed', label: t('drivers.filterInstalled'), count: counts.installed },
-            { id: 'updates', label: t('drivers.filterUpdates'), count: counts.updates },
-            { id: 'not_installed', label: t('drivers.filterMissing'), count: counts.not_installed }
-          ].map(tab => {
-            const isActive = activeFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                ref={el => { if (el) tabRefs.current[tab.id] = el; }}
-                onClick={() => {
-                  if (activeFilter !== tab.id) haptic.tab();
-                  setActiveFilter(tab.id);
-                }}
-                className={cn(
-                  "relative z-10 h-7 px-3 rounded-md text-xs transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
-                  isActive
-                    ? "text-neutral-900 dark:text-[#ededed] font-medium"
-                    : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed]"
-                )}
-              >
-                <span>{tab.label}</span>
-                <span className={cn(
-                  "text-[11px] font-mono tabular-nums transition-colors",
-                  isActive
-                    ? "text-neutral-600 dark:text-[#a1a1a6]"
-                    : "text-neutral-400 dark:text-[#85858b]"
-                )}>
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {/* DRIVERS LIST GROUPED BY CATEGORY (FLUID FILTER & SEARCH REFLOW) */}
+        <LayoutGroup id="drivers-catalog">
+          <div className="flex flex-col gap-5 pb-4">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {groupedCategories.length === 0 ? (
+                <motion.div
+                  key="drivers-empty"
+                  initial={{ opacity: 0, scale: 0.94, y: 8, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', transition: DROPLET_SPRING }}
+                  exit={{ opacity: 0, scale: 0.94, y: -6, filter: 'blur(6px)', transition: GLASS_EXIT }}
+                  className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2"
+                >
+                  <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
+                  <h4 className="text-sm font-medium text-neutral-800 dark:text-[#ededed]">{t('drivers.noDrivers')}</h4>
+                  <p className="text-xs text-neutral-500 dark:text-[#85858b] max-w-sm">
+                    Adjust the search query or switch filters above
+                  </p>
+                </motion.div>
+              ) : (
+                groupedCategories.map(([category, items], groupIdx) => (
+                  <motion.div
+                    key={category}
+                    layout="position"
+                    initial={{ opacity: 0, y: 8, scale: 0.985, filter: 'blur(4px)' }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                      filter: 'blur(0px)',
+                      transition: {
+                        ...DROPLET_SPRING,
+                        layout: getCoupledDisplacementTransition(groupIdx)
+                      }
+                    }}
+                    exit={{ opacity: 0, scale: 0.97, filter: 'blur(4px)', transition: GLASS_EXIT }}
+                    className="flex flex-col gap-2"
+                  >
+                    {/* Category Header */}
+                    <h3 className="text-xs font-medium text-neutral-500 dark:text-[#85858b] px-1">
+                      {category}
+                    </h3>
 
-        {/* DRIVERS LIST GROUPED BY CATEGORY */}
-        <div className="flex flex-col gap-5 pb-4">
-          {groupedCategories.length === 0 ? (
-            <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2">
-              <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
-              <h4 className="text-sm font-medium text-neutral-800 dark:text-[#ededed]">{t('drivers.noDrivers')}</h4>
-              <p className="text-xs text-neutral-500 dark:text-[#85858b] max-w-sm">
-                Adjust the search query or switch filters above
-              </p>
-            </div>
-          ) : (
-            groupedCategories.map(([category, items]) => (
-              <div key={category} className="flex flex-col gap-2">
-                {/* Category Header */}
-                <h3 className="text-xs font-medium text-neutral-500 dark:text-[#85858b] px-1">
-                  {category}
-                </h3>
+                    {/* Category Cards */}
+                    <div className="flex flex-col gap-2">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {items.map((item, itemIdx) => {
+                          const isChecked = selectedIds.has(item.id);
+                          const isCardInstalling = item.isThisInstalling;
+                          const isRecentlyInstalled = Boolean(recentlyInstalled[item.id]);
 
-                {/* Category Cards */}
-                <div className="flex flex-col gap-2">
-                  {items.map((item) => {
-                    const isChecked = selectedIds.has(item.id);
-                    const isCardInstalling = item.isThisInstalling;
-                    const isRecentlyInstalled = Boolean(recentlyInstalled[item.id]);
-
-                    return (
-                      <div
-                        key={item.id}
-                        data-icon-trigger
-                        className={cn(
-                          "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col gap-3 relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
-                          isCardInstalling
-                            ? "border-emerald-600/60 dark:border-emerald-500/60"
-                            : isChecked
-                              ? "border-emerald-600/45 dark:border-emerald-500/45 bg-emerald-600/[0.02] dark:bg-emerald-500/[0.03]"
-                              : "border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.14] dark:hover:border-white/[0.14]"
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-4">
-                          
-                          {/* Left: Checkbox + Icon + Details */}
-                          <div className="flex items-center gap-3 min-w-0">
-                            {/* Checkbox */}
-                            <button
-                              type="button"
-                              onClick={() => handleToggleSelect(item.id)}
-                              className={cn(
-                                "w-4 h-4 rounded border flex items-center justify-center transition-colors duration-150 cursor-pointer shrink-0 active:scale-95",
-                                isChecked
-                                  ? "bg-emerald-600 dark:bg-emerald-500 border-emerald-600 dark:border-emerald-500 text-white dark:text-[#092018]"
-                                  : "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 bg-white dark:bg-[#232325]"
-                              )}
-                            >
-                              {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
-                            </button>
-
-                            {/* Colored Hardware Icon Box */}
-                            <div className={cn(
-                              "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
-                              item.iconBg
-                            )}>
-                              {renderIcon(item.iconType, isCardInstalling)}
-                            </div>
-
-                            {/* Title & Description */}
-                            <div className="flex flex-col min-w-0">
-                              <div className="flex items-center gap-2">
-                                <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
-                                  {item.title}
-                                </h4>
-                                {item.version && (
-                                  <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.06]">
-                                    v{item.version}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] truncate mt-0.5">
-                                {item.desc}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Right: Mode Tag + Status + Action */}
-                          <div className="flex items-center gap-2.5 shrink-0">
-                            
-                            {/* Mode Tag */}
-                            <span className={cn(
-                              "text-[11px] font-mono px-2 py-0.5 rounded-md border select-none",
-                              item.modeColor
-                            )}>
-                              {item.modeTag}
-                            </span>
-
-                            {/* Status Badge */}
-                            <span className={cn(
-                              "text-[11px] font-medium px-2 py-0.5 rounded-md border select-none transition-colors",
-                              item.status === 'installed' && "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/20",
-                              item.status === 'updates' && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
-                              item.status === 'not_installed' && "bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border-black/[0.06] dark:border-white/[0.06]"
-                            )}>
-                              {item.statusLabel}
-                            </span>
-
-                            {/* Action Control */}
-                            {isCardInstalling ? (
-                              <div className="min-w-[112px] h-8 px-2.5 bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/30 rounded-lg flex items-center justify-between gap-2">
-                                <span className="text-[11px] font-medium text-neutral-700 dark:text-[#ededed]">Installing</span>
-                                <span className="text-emerald-700 dark:text-emerald-400 font-mono font-medium tabular-nums text-xs">
-                                  {item.progress}%
-                                </span>
-                              </div>
-                            ) : isRecentlyInstalled ? (
-                              <div className="min-w-[84px] h-8 px-2.5 bg-emerald-600/10 border border-emerald-600/25 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center justify-center gap-1.5 text-xs font-medium select-none">
-                                <Check className="w-3.5 h-3.5 stroke-[2.2]" />
-                                <span>Verified</span>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => handleInstallSingle(item.id)}
-                                disabled={isInstalling}
+                          return (
+                            <FluidSiblingItem key={item.id} index={itemIdx} animateMount>
+                              <div
+                                data-icon-trigger
                                 className={cn(
-                                  "min-w-[84px] h-8 px-3 text-xs font-medium rounded-lg transition-colors duration-150 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed",
-                                  item.status === 'installed'
-                                    ? "bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:bg-neutral-50 dark:hover:bg-[#2c2c30]"
-                                    : "bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018]"
+                                  "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+                                  isCardInstalling
+                                    ? "border-emerald-600/60 dark:border-emerald-500/60"
+                                    : isChecked
+                                      ? "border-emerald-600/45 dark:border-emerald-500/45 bg-emerald-600/[0.02] dark:bg-emerald-500/[0.03]"
+                                      : "border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.14] dark:hover:border-white/[0.14]"
                                 )}
                               >
-                                <span>{item.actionLabel}</span>
-                              </button>
-                            )}
+                                <div className="flex items-center justify-between gap-4">
+                                  {/* Left: Checkbox + Icon + Details */}
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {/* Checkbox */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleSelect(item.id)}
+                                      className={cn(
+                                        "w-4 h-4 rounded border flex items-center justify-center transition-colors duration-150 cursor-pointer shrink-0 active:scale-95",
+                                        isChecked
+                                          ? "bg-emerald-600 dark:bg-emerald-500 border-emerald-600 dark:border-emerald-500 text-white dark:text-[#092018]"
+                                          : "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 bg-white dark:bg-[#232325]"
+                                      )}
+                                    >
+                                      {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                                    </button>
 
-                          </div>
+                                    {/* Colored Hardware Icon Box */}
+                                    <div className={cn(
+                                      "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
+                                      item.iconBg
+                                    )}>
+                                      {renderIcon(item.iconType, isCardInstalling)}
+                                    </div>
 
-                        </div>
+                                    {/* Title & Description */}
+                                    <div className="flex flex-col min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <h4 className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
+                                          {item.title}
+                                        </h4>
+                                        {item.version && (
+                                          <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.06]">
+                                            v{item.version}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] truncate mt-0.5">
+                                        {item.desc}
+                                      </p>
+                                    </div>
+                                  </div>
 
-                        {/* Inline Progress Bar */}
-                        {isCardInstalling && (
-                          <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5 animate-luxury-in">
-                            <div className="flex items-center justify-between text-[11px] font-mono">
-                              <span className="text-neutral-600 dark:text-[#a1a1a6] truncate max-w-md">
-                                {item.progressMessage || 'Injecting INF package into Windows DriverStore'}
-                              </span>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums text-xs shrink-0">
-                                {item.progress}%
-                              </span>
-                            </div>
-                            <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] h-1.5 rounded-full overflow-hidden">
-                              <div 
-                                className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-300"
-                                style={{ width: `${Math.max(item.progress, 5)}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
+                                  {/* Right: Mode Tag + Status + Action */}
+                                  <div className="flex items-center gap-2.5 shrink-0">
+                                    {/* Mode Tag */}
+                                    <span className={cn(
+                                      "text-[11px] font-mono px-2 py-0.5 rounded-md border select-none",
+                                      item.modeColor
+                                    )}>
+                                      {item.modeTag}
+                                    </span>
 
-                      </div>
-                    );
-                  })}
-                </div>
+                                    {/* Status Badge */}
+                                    <span className={cn(
+                                      "text-[11px] font-medium px-2 py-0.5 rounded-md border select-none transition-colors",
+                                      item.status === 'installed' && "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/20",
+                                      item.status === 'updates' && "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+                                      item.status === 'not_installed' && "bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border-black/[0.06] dark:border-white/[0.06]"
+                                    )}>
+                                      {item.statusLabel}
+                                    </span>
 
-              </div>
-            ))
-          )}
+                                    {/* Action Control */}
+                                    <AnimatePresence mode="wait" initial={false}>
+                                      {isCardInstalling ? (
+                                        <motion.div
+                                          key="installing"
+                                          initial={{ opacity: 0, scale: 0.94 }}
+                                          animate={{ opacity: 1, scale: 1, transition: DROPLET_SPRING }}
+                                          exit={{ opacity: 0, scale: 0.94, transition: GLASS_EXIT }}
+                                          className="min-w-[112px] h-8 px-2.5 bg-[#f4f4f5] dark:bg-[#232325] border border-emerald-600/30 rounded-lg flex items-center justify-between gap-2"
+                                        >
+                                          <span className="text-[11px] font-medium text-neutral-700 dark:text-[#ededed]">Installing</span>
+                                          <span className="text-emerald-700 dark:text-emerald-400 font-mono font-medium tabular-nums text-xs">
+                                            {item.progress}%
+                                          </span>
+                                        </motion.div>
+                                      ) : isRecentlyInstalled ? (
+                                        <motion.div
+                                          key="verified"
+                                          initial={{ opacity: 0, scale: 0.9 }}
+                                          animate={{ opacity: 1, scale: 1, transition: DROPLET_SPRING }}
+                                          exit={{ opacity: 0, scale: 0.94, transition: GLASS_EXIT }}
+                                          className="min-w-[84px] h-8 px-2.5 bg-emerald-600/10 border border-emerald-600/25 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center justify-center gap-1.5 text-xs font-medium select-none"
+                                        >
+                                          <Check className="w-3.5 h-3.5 stroke-[2.2]" />
+                                          <span>Verified</span>
+                                        </motion.div>
+                                      ) : (
+                                        <motion.button
+                                          key="action"
+                                          initial={{ opacity: 0, scale: 0.94 }}
+                                          animate={{ opacity: 1, scale: 1, transition: DROPLET_SPRING }}
+                                          exit={{ opacity: 0, scale: 0.94, transition: GLASS_EXIT }}
+                                          onClick={() => handleInstallSingle(item.id)}
+                                          disabled={isInstalling}
+                                          className={cn(
+                                            "min-w-[84px] h-8 px-3 text-xs font-medium rounded-lg transition-colors duration-150 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed",
+                                            item.status === 'installed'
+                                              ? "bg-white dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:bg-neutral-50 dark:hover:bg-[#2c2c30]"
+                                              : "bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018]"
+                                          )}
+                                        >
+                                          <span>{item.actionLabel}</span>
+                                        </motion.button>
+                                      )}
+                                    </AnimatePresence>
+                                  </div>
+                                </div>
+
+                                {/* Inline Fluid Spring Progress Bar */}
+                                <FluidAccordion
+                                  isOpen={isCardInstalling}
+                                  innerClassName="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5"
+                                >
+                                  <div className="flex items-center justify-between text-[11px] font-mono">
+                                    <span className="text-neutral-600 dark:text-[#a1a1a6] truncate max-w-md">
+                                      {item.progressMessage || 'Injecting INF package into Windows DriverStore'}
+                                    </span>
+                                    <span className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums text-xs shrink-0">
+                                      {item.progress}%
+                                    </span>
+                                  </div>
+                                  <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] h-1.5 rounded-full overflow-hidden">
+                                    <motion.div
+                                      className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full"
+                                      initial={false}
+                                      animate={{ width: `${Math.max(item.progress, 5)}%` }}
+                                      transition={DROPLET_SPRING}
+                                    />
+                                  </div>
+                                </FluidAccordion>
+                              </div>
+                            </FluidSiblingItem>
+                          );
+                        })}
+                      </AnimatePresence>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </AnimatePresence>
+          </div>
+        </LayoutGroup>
+
         </div>
-
-        </div>
-      </div>
+      </motion.div>
 
       {/* DOCKED BOTTOM ACTION FOOTER (Never overlaps driver cards) */}
       <div className="shrink-0 bg-white dark:bg-[#0f0f10] border-t border-black/[0.08] dark:border-white/[0.08] px-6 py-3 transition-colors">

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, AlertTriangle, Info } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -52,24 +53,33 @@ function ToastCard({ toast, onDismiss }) {
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, y: 16, scale: 0.96 }}
+      initial={{ opacity: 0, y: 18, scale: 0.92, filter: 'blur(6px)' }}
       animate={{
         opacity: 1,
         y: 0,
         scale: 1,
-        transition: { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }
+        filter: 'blur(0px)',
+        transition: {
+          y: DROPLET_SPRING,
+          scale: DROPLET_SPRING,
+          opacity: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
+          filter: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+          layout: getCoupledDisplacementTransition(0)
+        }
       }}
       exit={{
         opacity: 0,
-        y: 8,
-        scale: 0.96,
-        transition: { duration: 0.16, ease: [0.3, 0, 1, 1] }
+        y: 10,
+        scale: 0.94,
+        filter: 'blur(6px)',
+        transition: GLASS_EXIT
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       role="status"
       aria-live="polite"
-      className="pointer-events-auto w-full rounded-xl bg-white/95 dark:bg-[#19191b]/95 backdrop-blur-sm border border-black/[0.08] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] px-3 py-2.5 select-none"
+      style={{ willChange: 'transform, opacity' }}
+      className="pointer-events-auto w-full rounded-xl bg-white/90 dark:bg-[#19191b]/90 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] px-3 py-2.5 select-none"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2 min-w-0 flex-1">

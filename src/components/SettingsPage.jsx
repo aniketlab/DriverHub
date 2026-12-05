@@ -24,8 +24,11 @@ import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { FluidSwitchContent } from './FluidMotion';
+import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 import { haptic } from '../utils/soundEffects';
 
@@ -397,9 +400,14 @@ export function SettingsPage({
     <div ref={pageContainerRef} className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
       <div className="max-w-5xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
-        {/* VIEW 1: SETTINGS OVERVIEW PAGE */}
+        {/* VIEW SWITCH: SETTINGS <-> ABOUT & UPDATES (FLUID DIRECTIONAL SPRING MORPH) */}
+        <FluidSwitchContent
+          contentKey={currentView}
+          direction={viewTransition === 'forward' ? 1 : -1}
+          className="min-w-0"
+        >
         {currentView === 'settings' ? (
-          <div className={cn("flex flex-col gap-5 min-w-0", viewTransition === 'backward' ? "animate-motion-slide-backward" : "animate-motion-tab-enter")}>
+          <div className="flex flex-col gap-5 min-w-0">
             {/* Header */}
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
@@ -734,7 +742,7 @@ export function SettingsPage({
           </div>
         ) : (
           /* VIEW 2: ABOUT & UPDATES SUB-PAGE */
-          <div className="flex flex-col gap-5 min-w-0 animate-motion-slide-forward">
+          <div className="flex flex-col gap-5 min-w-0">
             {/* Header & Breadcrumb Nav */}
             <div className="flex flex-col gap-1">
               <button
@@ -820,9 +828,11 @@ export function SettingsPage({
                         </span>
                       </div>
                       <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] rounded-full h-1.5 mt-2.5 overflow-hidden">
-                        <div 
-                          className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full transition-[width] duration-150"
-                          style={{ width: `${downloadProgress}%` }}
+                        <motion.div
+                          className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full"
+                          initial={false}
+                          animate={{ width: `${downloadProgress}%` }}
+                          transition={DROPLET_SPRING}
                         />
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 font-mono tabular-nums">
@@ -1055,6 +1065,7 @@ export function SettingsPage({
             </div>
           </div>
         )}
+        </FluidSwitchContent>
 
       </div>
 
