@@ -365,148 +365,157 @@ export function SettingsPage({
               </p>
             </div>
 
-            {/* Top 2 Cards: General & Installation */}
-            <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
+            {/* Balanced 2-Column Masonry Grid: zero empty card stretching */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start w-full min-w-0">
               
-              {/* 1. GENERAL CARD (Cols 1-6) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
-                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
-                  {t('settings.general')}
-                </span>
+              {/* LEFT COLUMN: General + Driver Hub & App Updates (Cols 1-6) */}
+              <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
 
-                <div className="flex flex-col gap-4">
-                  {/* Row 1: Theme Selector */}
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.theme')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.themeDesc')}
-                      </span>
-                    </div>
+                {/* 1. GENERAL CARD */}
+                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                  <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
+                    {t('settings.general')}
+                  </span>
 
-                    <SegmentedControl
-                      label={t('settings.theme')}
-                      value={settings.theme}
-                      onChange={(nextTheme) => {
-                        haptic.tick();
-                        updateSetting('theme', nextTheme);
-                      }}
-                      size="sm"
-                      className="shrink-0"
-                    >
-                      {[
-                        { id: 'light', label: t('settings.themeLight'), icon: Sun },
-                        { id: 'dark', label: t('settings.themeDark'), icon: Moon },
-                        { id: 'system', label: t('settings.themeSystem'), icon: Monitor }
-                      ].map((m) => {
-                        const isCurrent = settings.theme === m.id;
-                        const Icon = m.icon;
-                        return (
-                          <SegmentedControlItem
-                            key={m.id}
-                            value={m.id}
-                            label={m.label}
-                            data-theme-btn={m.id}
-                            icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
-                          />
-                        );
-                      })}
-                    </SegmentedControl>
-                  </div>
+                  <div className="flex flex-col gap-4">
+                    {/* Row 1: Theme Selector */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.theme')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.themeDesc')}
+                        </span>
+                      </div>
 
-                  {/* Row 2: Language */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.language')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.languageDesc')}
-                      </span>
-                    </div>
-
-                    <div className="relative">
-                      <select
-                        value={language}
-                        onChange={(e) => {
-                          const newLang = e.target.value;
-                          setLanguage(newLang);
-                          updateSetting('language', newLang);
+                      <SegmentedControl
+                        label={t('settings.theme')}
+                        value={settings.theme}
+                        onChange={(nextTheme) => {
+                          haptic.tick();
+                          updateSetting('theme', nextTheme);
                         }}
-                        className="appearance-none h-8 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] text-neutral-800 dark:text-[#ededed] text-xs font-medium rounded-lg pl-3 pr-8 focus:outline-none focus:border-emerald-600/60 cursor-pointer"
+                        size="sm"
+                        className="shrink-0"
                       >
-                        {supportedLanguages.map(l => (
-                          <option key={l.code} value={l.code}>
-                            {l.native} ({l.label})
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        {[
+                          { id: 'light', label: t('settings.themeLight'), icon: Sun },
+                          { id: 'dark', label: t('settings.themeDark'), icon: Moon },
+                          { id: 'system', label: t('settings.themeSystem'), icon: Monitor }
+                        ].map((m) => {
+                          const isCurrent = settings.theme === m.id;
+                          const Icon = m.icon;
+                          return (
+                            <SegmentedControlItem
+                              key={m.id}
+                              value={m.id}
+                              label={m.label}
+                              data-theme-btn={m.id}
+                              icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
+                            />
+                          );
+                        })}
+                      </SegmentedControl>
                     </div>
-                  </div>
 
-                  {/* Row 3: Start with Windows */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.startWithWindows')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.startWithWindowsDesc')}
-                      </span>
-                    </div>
-                    <Switch
-                      checked={settings.startWithWindows}
-                      onChange={(v) => updateSetting('startWithWindows', v)}
-                    />
-                  </div>
+                    {/* Row 2: Language */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.language')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.languageDesc')}
+                        </span>
+                      </div>
 
-                  {/* Row 4: Minimize to tray */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.minimizeToTray')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.minimizeToTrayDesc')}
-                      </span>
+                      <div className="relative">
+                        <select
+                          value={language}
+                          onChange={(e) => {
+                            const newLang = e.target.value;
+                            setLanguage(newLang);
+                            updateSetting('language', newLang);
+                          }}
+                          className="appearance-none h-8 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] text-neutral-800 dark:text-[#ededed] text-xs font-medium rounded-lg pl-3 pr-8 focus:outline-none focus:border-emerald-600/60 cursor-pointer"
+                        >
+                          {supportedLanguages.map(l => (
+                            <option key={l.code} value={l.code}>
+                              {l.native} ({l.label})
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
                     </div>
-                    <Switch
-                      checked={settings.minimizeToTray}
-                      onChange={(v) => updateSetting('minimizeToTray', v)}
-                    />
+
+                    {/* Row 3: Start with Windows */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.startWithWindows')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.startWithWindowsDesc')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.startWithWindows}
+                        onChange={(v) => updateSetting('startWithWindows', v)}
+                      />
+                    </div>
+
+                    {/* Row 4: Minimize to tray */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.minimizeToTray')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.minimizeToTrayDesc')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.minimizeToTray}
+                        onChange={(v) => updateSetting('minimizeToTray', v)}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* 2. INSTALLATION CARD (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
-                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
-                  {t('settings.installation')}
-                </span>
+                {/* 2. DRIVER HUB APP & OTA UPDATES CARD */}
+                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3.5 min-w-0 transition-colors">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
+                      <img 
+                        src="./logo/driverhub_app_icon_squircle.png" 
+                        alt="Driver Hub" 
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = '/logo/driverhub_app_icon_squircle.png';
+                        }}
+                      />
+                    </div>
 
-                <div className="flex flex-col gap-4">
-                  {/* Row 1: Create restore point */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.restorePoint')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.restorePointDesc')}
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                        <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          Driver Hub
+                        </h4>
+                        <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] shrink-0">
+                          {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
+                        </span>
+                      </div>
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums truncate">
+                        v{appBuildInfo.version || '1.0.0'} · {appBuildInfo.isPortable ? 'Standalone portable build' : 'Windows installed build'}
                       </span>
                     </div>
-                    <Switch
-                      checked={settings.createRestorePoint}
-                      onChange={(v) => updateSetting('createRestorePoint', v)}
-                    />
                   </div>
 
-                  {/* Row 2: Automatic App Updates (OTA) */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
+                  <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
+                    <div className="flex flex-col min-w-0">
                       <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
                         {t('settings.autoAppUpdates')}
                       </span>
@@ -520,210 +529,204 @@ export function SettingsPage({
                     />
                   </div>
 
-                  {/* Row 3: Check for driver updates */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.checkUpdates')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.checkUpdatesDesc')}
-                      </span>
+                  <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-1.5 text-xs min-w-0 tabular-nums">
+                      {updateStatus === 'update_available' && updateInfo?.latestVersion ? (
+                        <>
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                          <span className="text-rose-600 dark:text-rose-400 font-medium truncate">
+                            {updateInfo.latestVersion} available
+                          </span>
+                        </>
+                      ) : updateStatus === 'downloading' ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                            Downloading {downloadProgress}%
+                          </span>
+                        </>
+                      ) : updateStatus === 'downloaded' ? (
+                        <>
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                            {updateInfo?.latestVersion || 'Update'} ready to install
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="text-neutral-500 dark:text-[#a1a1a6] truncate">
+                            {t('about.upToDate')}
+                          </span>
+                        </>
+                      )}
                     </div>
-                    <Switch
-                      checked={settings.checkForDriverUpdates}
-                      onChange={(v) => updateSetting('checkForDriverUpdates', v)}
+
+                    <Button
+                      variant={hasPendingUpdate ? 'primary' : 'secondary'}
+                      size="md"
+                      onClick={navigateToAbout}
+                      label={t('settings.aboutUpdates')}
+                      endContent={hasPendingUpdate ? (
+                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
+                          1
+                        </span>
+                      ) : null}
+                      className="px-3 rounded-lg text-xs shrink-0 ml-auto"
                     />
                   </div>
+                </div>
 
-                  {/* Row 3: Download folder */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
+              </div>
+
+              {/* RIGHT COLUMN: Installation + Device Detection (Cols 7-12) */}
+              <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
+
+                {/* 3. INSTALLATION CARD */}
+                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                  <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
+                    {t('settings.installation')}
+                  </span>
+
+                  <div className="flex flex-col gap-4">
+                    {/* Row 1: Create restore point */}
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                          {t('settings.downloadFolder')}
+                          {t('settings.restorePoint')}
                         </span>
                         <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                          {t('settings.downloadFolderDesc')}
+                          {t('settings.restorePointDesc')}
                         </span>
                       </div>
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        onClick={handleChangeDownloadFolder}
-                        label={t('settings.change')}
-                        className="px-3 rounded-lg text-xs shrink-0"
+                      <Switch
+                        checked={settings.createRestorePoint}
+                        onChange={(v) => updateSetting('createRestorePoint', v)}
                       />
                     </div>
-                    <div 
-                      className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate"
-                      title={settings.downloadFolder}
-                    >
-                      {settings.downloadFolder}
-                    </div>
-                  </div>
 
-                  {/* Row 4: Run as Administrator */}
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.runAsAdmin')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.runAsAdminDesc')}
-                      </span>
+                    {/* Row 2: Check for driver updates */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.checkUpdates')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.checkUpdatesDesc')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.checkForDriverUpdates}
+                        onChange={(v) => updateSetting('checkForDriverUpdates', v)}
+                      />
                     </div>
-                    {Boolean(propIsAdmin ?? settings.isAdmin) ? (
-                      <span className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 border border-emerald-600/20 rounded-lg shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {t('settings.adminElevated')}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleElevate}
-                        disabled={isElevating}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 rounded-lg transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60 shrink-0"
-                        title="Click to relaunch Driver Hub as Administrator"
+
+                    {/* Row 3: Download folder */}
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                            {t('settings.downloadFolder')}
+                          </span>
+                          <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                            {t('settings.downloadFolderDesc')}
+                          </span>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          onClick={handleChangeDownloadFolder}
+                          label={t('settings.change')}
+                          className="px-3 rounded-lg text-xs shrink-0"
+                        />
+                      </div>
+                      <div 
+                        className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate"
+                        title={settings.downloadFolder}
                       >
-                        {isElevating ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Requesting</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShieldAlert className="w-3.5 h-3.5" />
-                            <span>{t('settings.restartAsAdmin')}</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Bottom 2 Cards: Device Detection & About Tile */}
-            <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
-              
-              {/* 3. DEVICE DETECTION (Cols 1-6) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
-                <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
-                  {t('settings.deviceDetection')}
-                </span>
-
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.autoDetect')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.autoDetectDesc')}
-                      </span>
+                        {settings.downloadFolder}
+                      </div>
                     </div>
-                    <Switch
-                      checked={settings.autoDetectDevices}
-                      onChange={(v) => updateSetting('autoDetectDevices', v)}
-                    />
-                  </div>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        {t('settings.notifications')}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
-                        {t('settings.notificationsDesc')}
-                      </span>
+                    {/* Row 4: Run as Administrator */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.runAsAdmin')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.runAsAdminDesc')}
+                        </span>
+                      </div>
+                      {Boolean(propIsAdmin ?? settings.isAdmin) ? (
+                        <span className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-600/10 border border-emerald-600/20 rounded-lg shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {t('settings.adminElevated')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleElevate}
+                          disabled={isElevating}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 rounded-lg transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60 shrink-0"
+                          title="Click to relaunch Driver Hub as Administrator"
+                        >
+                          {isElevating ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Requesting</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              <span>{t('settings.restartAsAdmin')}</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
-                    <Switch
-                      checked={settings.connectionNotifications}
-                      onChange={(v) => updateSetting('connectionNotifications', v)}
-                    />
                   </div>
                 </div>
-              </div>
 
-              {/* 4. DRIVER HUB APP TILE (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
-                
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
-                    <img 
-                      src="./logo/driverhub_app_icon_squircle.png" 
-                      alt="Driver Hub" 
-                      className="w-full h-full object-contain"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src = '/logo/driverhub_app_icon_squircle.png';
-                      }}
-                    />
-                  </div>
+                {/* 4. DEVICE DETECTION CARD */}
+                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                  <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
+                    {t('settings.deviceDetection')}
+                  </span>
 
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
-                      <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                        Driver Hub
-                      </h4>
-                      <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] shrink-0">
-                        {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
-                      </span>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.autoDetect')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.autoDetectDesc')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.autoDetectDevices}
+                        onChange={(v) => updateSetting('autoDetectDevices', v)}
+                      />
                     </div>
-                    <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums truncate">
-                      v{appBuildInfo.version || '1.0.0'} · {appBuildInfo.isPortable ? 'Standalone portable build' : 'Windows installed build'}
-                    </span>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.notifications')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.notificationsDesc')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.connectionNotifications}
+                        onChange={(v) => updateSetting('connectionNotifications', v)}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-1.5 text-xs min-w-0 tabular-nums">
-                    {updateStatus === 'update_available' && updateInfo?.latestVersion ? (
-                      <>
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                        <span className="text-rose-600 dark:text-rose-400 font-medium truncate">
-                          {updateInfo.latestVersion} available
-                        </span>
-                      </>
-                    ) : updateStatus === 'downloading' ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                          Downloading {downloadProgress}%
-                        </span>
-                      </>
-                    ) : updateStatus === 'downloaded' ? (
-                      <>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                          {updateInfo?.latestVersion || 'Update'} ready to install
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                        <span className="text-neutral-500 dark:text-[#a1a1a6] truncate">
-                          {t('about.upToDate')}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <Button
-                    variant={hasPendingUpdate ? 'primary' : 'secondary'}
-                    size="md"
-                    onClick={navigateToAbout}
-                    label={t('settings.aboutUpdates')}
-                    endContent={hasPendingUpdate ? (
-                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
-                        1
-                      </span>
-                    ) : null}
-                    className="px-3 rounded-lg text-xs shrink-0 ml-auto"
-                  />
-                </div>
               </div>
 
             </div>
