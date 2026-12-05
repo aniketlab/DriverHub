@@ -15,6 +15,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { CleanTooltip } from './CleanTooltip';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -297,16 +298,17 @@ export function PlatformToolsPage({
             </p>
           </div>
 
-          <Button
-            variant="secondary"
-            size="lg"
-            isDisabled={checkingUpdates || isInstallingAdb}
-            onClick={handleCheckUpdates}
-            tooltip="Check Google repository for Platform-Tools updates"
-            label={checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}
-            icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />}
-            className="px-3.5 rounded-lg text-xs shrink-0"
-          />
+          <CleanTooltip content="Check Google repository for Platform-Tools updates" placement="below">
+            <Button
+              variant="secondary"
+              size="lg"
+              isDisabled={checkingUpdates || isInstallingAdb}
+              onClick={handleCheckUpdates}
+              label={checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}
+              icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />}
+              className="px-3.5 rounded-lg text-xs shrink-0"
+            />
+          </CleanTooltip>
         </div>
 
         {/* ROW 1: 2 MAIN CARDS (Platform-Tools Info + ADB Server) */}
@@ -394,35 +396,38 @@ export function PlatformToolsPage({
 
             {/* Bottom 3 Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={handleOpenFolder}
-                tooltip="Open platform-tools folder in Windows File Explorer"
-                label="Open folder"
-                icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
-                className="px-3.5 rounded-lg text-xs"
-              />
+              <CleanTooltip content="Open platform-tools folder in Windows File Explorer" placement="above">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={handleOpenFolder}
+                  label="Open folder"
+                  icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
+                  className="px-3.5 rounded-lg text-xs"
+                />
+              </CleanTooltip>
 
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={handleChangeLocation}
-                tooltip="Select a custom platform-tools directory"
-                label={t('tools.change')}
-                className="px-3.5 rounded-lg text-xs"
-              />
+              <CleanTooltip content="Select a custom platform-tools directory" placement="above">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={handleChangeLocation}
+                  label={t('tools.change')}
+                  className="px-3.5 rounded-lg text-xs"
+                />
+              </CleanTooltip>
 
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={isInstallingAdb}
-                onClick={handleReinstall}
-                tooltip="Re-extract and verify official platform-tools binaries"
-                label={isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}
-                icon={isInstallingAdb ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" /> : null}
-                className="px-3.5 rounded-lg text-xs"
-              />
+              <CleanTooltip content="Re-extract and verify official platform-tools binaries" placement="above">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  isDisabled={isInstallingAdb}
+                  onClick={handleReinstall}
+                  label={isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}
+                  icon={isInstallingAdb ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" /> : null}
+                  className="px-3.5 rounded-lg text-xs"
+                />
+              </CleanTooltip>
             </div>
 
           </div>
@@ -488,31 +493,35 @@ export function PlatformToolsPage({
 
             {/* Bottom 2 Buttons */}
             <div className="flex items-center gap-2 mt-4">
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={serverBusy}
-                onClick={() => handleServerAction('restart')}
-                tooltip="Restart ADB daemon"
-                label={t('tools.restartServer')}
-                icon={<RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />}
-                className="flex-1 rounded-lg text-xs"
-              />
+              <CleanTooltip content="Restart ADB daemon" placement="above" className="flex-1 flex">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  width="100%"
+                  isDisabled={serverBusy}
+                  onClick={() => handleServerAction('restart')}
+                  label={t('tools.restartServer')}
+                  icon={<RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />}
+                  className="flex-1 rounded-lg text-xs"
+                />
+              </CleanTooltip>
 
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={serverBusy}
-                onClick={() => handleServerAction(status.serverRunning ? 'stop' : 'start')}
-                tooltip={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"}
-                label={status.serverRunning ? t('tools.killServer') : t('tools.startServer')}
-                icon={status.serverRunning ? (
-                  <Square className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                ) : (
-                  <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                )}
-                className="flex-1 rounded-lg text-xs"
-              />
+              <CleanTooltip content={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"} placement="above" className="flex-1 flex">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  width="100%"
+                  isDisabled={serverBusy}
+                  onClick={() => handleServerAction(status.serverRunning ? 'stop' : 'start')}
+                  label={status.serverRunning ? t('tools.killServer') : t('tools.startServer')}
+                  icon={status.serverRunning ? (
+                    <Square className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
+                  ) : (
+                    <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  className="flex-1 rounded-lg text-xs"
+                />
+              </CleanTooltip>
             </div>
 
           </div>

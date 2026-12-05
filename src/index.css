@@ -7,11 +7,34 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "Consolas", ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Preserve parent container typography (like font-mono terminal logs) on <p> inside Astryx theme scope */
+@layer reset {
+  @scope ([data-astryx-theme="neutral"]) to ([data-astryx-theme]) {
+    :where(p) {
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: inherit;
+      line-height: inherit;
+      color: inherit;
+    }
+
+    :where(h1, h2, h3, h4, h5, h6) {
+      font-family: var(--font-family-heading);
+    }
+  }
+}
+
 /* Astryx Design System Emerald + Graphite Brand Overrides */
 @layer astryx-theme {
   :root {
-    --font-family-body: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-    --font-family-heading: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    --font-family-body: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    --font-family-heading: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    --font-family-code: "Cascadia Mono", "JetBrains Mono", "Consolas", ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", "Courier New", monospace;
 
     --color-accent: light-dark(#16a34a, #10b981);
     --color-accent-muted: light-dark(rgba(22, 163, 74, 0.14), rgba(16, 185, 129, 0.18));
@@ -41,8 +64,9 @@
 
   @scope ([data-astryx-theme="neutral"]) to ([data-astryx-theme]) {
     :scope {
-      --font-family-body: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-      --font-family-heading: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-family-body: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-family-heading: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-family-code: "Cascadia Mono", "JetBrains Mono", "Consolas", ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", "Courier New", monospace;
 
       --color-accent: light-dark(#16a34a, #10b981);
       --color-accent-muted: light-dark(rgba(22, 163, 74, 0.14), rgba(16, 185, 129, 0.18));
@@ -77,12 +101,16 @@
 
     .astryx-toast {
       width: auto;
-      min-width: 220px;
-      max-width: 288px;
+      min-width: 224px;
+      max-width: 280px;
       padding-block: 10px;
-      padding-inline: 14px;
-      font-size: 12.5px;
-      border: 1px solid light-dark(rgba(255, 255, 255, 0.1), rgba(237, 237, 237, 0.14));
+      padding-inline: 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      background-color: light-dark(#ffffff, #1c1c1f) !important;
+      color: light-dark(#171717, #ededed) !important;
+      border: 1px solid light-dark(rgba(23, 23, 23, 0.1), rgba(237, 237, 237, 0.12));
+      box-shadow: light-dark(0 8px 24px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45));
     }
   }
 }
@@ -121,9 +149,8 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  -webkit-font-smoothing: antialiased;
+  font-family: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: auto;
   user-select: none;
   -webkit-user-select: none;
 }

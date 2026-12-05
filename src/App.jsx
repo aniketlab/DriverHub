@@ -28,11 +28,11 @@ import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { LayerProvider } from '@astryxdesign/core/Layer';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Button } from '@astryxdesign/core/Button';
-import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { createStaticSource } from '@astryxdesign/core/Typeahead';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { CleanTooltip } from './components/CleanTooltip';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
@@ -44,7 +44,20 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-function App({ theme, setTheme }) {
+function formatLogTime() {
+  try {
+    return new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+  } catch {
+    return '';
+  }
+}
+
+function App({ theme, setTheme, activeTab, setActiveTab }) {
   const { t } = useLanguage();
   const showToast = useToast();
   const showToastRef = useRef(showToast);
@@ -52,7 +65,44 @@ function App({ theme, setTheme }) {
     showToastRef.current = showToast;
   }, [showToast]);
 
-  const [activeTab, setActiveTab] = useState('Dashboard');
+  const notifyToast = ({ uniqueID, type = 'info', body, autoHideDuration = 3500 }) => {
+    showToastRef.current({
+      uniqueID,
+      collisionBehavior: 'overwrite',
+      type,
+      body,
+      isAutoHide: true,
+      autoHideDuration,
+      renderContent: ({ body: text, dismiss }) => (
+        <div className="flex items-center justify-between gap-2.5 w-full">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={cn(
+                'w-2 h-2 rounded-full shrink-0',
+                type === 'error'
+                  ? 'bg-rose-500'
+                  : type === 'warning'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              )}
+            />
+            <span className="text-xs font-normal text-neutral-800 dark:text-[#ededed] leading-snug truncate">
+              {text}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => dismiss('closeButton')}
+            aria-label="Dismiss notification"
+            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] px-1 rounded transition-colors cursor-pointer shrink-0 leading-none text-sm"
+          >
+            ×
+          </button>
+        </div>
+      )
+    });
+  };
+
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [installingTarget, setInstallingTarget] = useState(null);
@@ -64,12 +114,12 @@ function App({ theme, setTheme }) {
   const terminalLogsRef = useRef(null);
 
   // Dynamic live terminal logs
-  const [logs, setLogs] = useState([
-    { type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.' }
+  const [logs, setLogs] = useState(() => [
+    { type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.', time: formatLogTime() }
   ]);
 
   const addLog = (type, text) => {
-    setLogs(prev => [...prev, { type, text, time: new Date().toLocaleTimeString() }]);
+    setLogs(prev => [...prev, { type, text, time: formatLogTime() }]);
   };
 
   const [copiedLogs, setCopiedLogs] = useState(false);
@@ -101,11 +151,10 @@ function App({ theme, setTheme }) {
       const text = logs.map(l => `[${l.time || ''}] [${l.type}] ${l.text}`).join('\n');
       navigator.clipboard.writeText(text);
       setCopiedLogs(true);
-      showToast({
+      notifyToast({
         uniqueID: 'logs-copied',
-        collisionBehavior: 'overwrite',
+        type: 'info',
         body: 'Terminal logs copied to clipboard',
-        isAutoHide: true,
         autoHideDuration: 2500
       });
       setTimeout(() => setCopiedLogs(false), 2000);
@@ -534,33 +583,27 @@ function App({ theme, setTheme }) {
           const deviceLabel = status.model ? `${status.brand || ''} ${status.model}`.trim() : (status.brand || 'Android Device');
           if (status.driverError) {
             addLog('warning', `USB Plugged: ${deviceLabel} detected (${status.mode || 'Device'}). Driver missing in Windows Device Manager.`);
-            showToastRef.current({
+            notifyToast({
               uniqueID: 'device-connection',
-              collisionBehavior: 'overwrite',
               type: 'error',
               body: `${deviceLabel}: driver missing (Code ${status.missingDriverInfo?.errorCode || '28'})`,
-              isAutoHide: true,
               autoHideDuration: 6000
             });
           } else {
             addLog('success', `USB Plugged: ${deviceLabel} connected (${status.mode || 'USB'}).`);
-            showToastRef.current({
+            notifyToast({
               uniqueID: 'device-connection',
-              collisionBehavior: 'overwrite',
               type: 'info',
               body: `${deviceLabel} connected (${status.mode || 'USB'})`,
-              isAutoHide: true,
               autoHideDuration: 4000
             });
           }
         } else if (wasConnected && !isNowConnected) {
           addLog('info', 'USB Unplugged: Device disconnected.');
-          showToastRef.current({
+          notifyToast({
             uniqueID: 'device-connection',
-            collisionBehavior: 'overwrite',
             type: 'info',
             body: 'USB device disconnected',
-            isAutoHide: true,
             autoHideDuration: 3000
           });
         } else if (wasConnected && isNowConnected) {
@@ -710,23 +753,20 @@ function App({ theme, setTheme }) {
       }
       // Hold 100% completion state for a smooth visual transition
       await new Promise(r => setTimeout(r, 600));
-      showToast({
+      notifyToast({
         uniqueID: 'driver-install',
-        collisionBehavior: 'overwrite',
+        type: 'info',
         body: 'Selected drivers installed successfully',
-        isAutoHide: true,
         autoHideDuration: 4000
       });
       handleScan();
     } catch (err) {
       console.error('Installation error:', err);
       addLog('error', `Installation interrupted: ${err.message || 'Unknown error'}`);
-      showToast({
+      notifyToast({
         uniqueID: 'driver-install',
-        collisionBehavior: 'overwrite',
         type: 'error',
         body: `Install failed: ${err.message || 'Unknown error'}`,
-        isAutoHide: true,
         autoHideDuration: 5500
       });
     } finally {
@@ -748,11 +788,10 @@ function App({ theme, setTheme }) {
         const res = results[installTarget] || (driverKey && results[driverKey]) || Object.values(results).find(r => r && r.success);
         if (res && res.success) {
           addLog('success', `Driver fixed and registered in DriverStore: ${res.name || installTarget}`);
-          showToast({
+          notifyToast({
             uniqueID: 'driver-install',
-            collisionBehavior: 'overwrite',
+            type: 'info',
             body: `${res.name || installTarget} fixed and registered`,
-            isAutoHide: true,
             autoHideDuration: 4500
           });
           if (driverKey) {
@@ -773,12 +812,10 @@ function App({ theme, setTheme }) {
     } catch (err) {
       console.error('Quick fix failed:', err);
       addLog('error', `Quick-fix error: ${err.message || 'Unknown error'}`);
-      showToast({
+      notifyToast({
         uniqueID: 'driver-install',
-        collisionBehavior: 'overwrite',
         type: 'error',
         body: `Quick-fix failed: ${err.message || 'Unknown error'}`,
-        isAutoHide: true,
         autoHideDuration: 5500
       });
     } finally {
@@ -816,11 +853,10 @@ function App({ theme, setTheme }) {
         });
 
         addLog('success', `Installation completed successfully for: ${targets.join(', ')}.`);
-        showToast({
+        notifyToast({
           uniqueID: 'driver-install',
-          collisionBehavior: 'overwrite',
+          type: 'info',
           body: `Installed ${targets.map(t => t.toUpperCase()).join(', ')}`,
-          isAutoHide: true,
           autoHideDuration: 4000
         });
       } else {
@@ -830,12 +866,10 @@ function App({ theme, setTheme }) {
     } catch (err) {
       console.error('Driver installation error:', err);
       addLog('error', `Installation interrupted: ${err.message || 'Unknown error'}`);
-      showToast({
+      notifyToast({
         uniqueID: 'driver-install',
-        collisionBehavior: 'overwrite',
         type: 'error',
         body: err.message || 'Driver installation failed',
-        isAutoHide: true,
         autoHideDuration: 5500
       });
     } finally {
@@ -1034,40 +1068,41 @@ function App({ theme, setTheme }) {
             </span>
           </div>
         </div>
-        {/* Quick Command Palette Trigger + Windows Titlebar Controls Placement Area */}
-        <div className="flex items-center gap-2 shrink-0 h-full">
-          <div className="no-drag-region flex items-center" data-icon-trigger>
-            <Tooltip content="Quick command palette (Ctrl+K)" placement="below">
-              <button
-                type="button"
-                onClick={() => {
-                  haptic.tick();
-                  setIsCommandPaletteOpen(true);
-                }}
-                className="h-6 px-2 rounded-md bg-neutral-100 hover:bg-neutral-200/75 dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.1] flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer active:scale-[0.98]"
-                aria-label="Open command palette (Ctrl+K)"
-              >
-                <Search className="w-3 h-3 text-neutral-500 dark:text-[#85858b]" />
-                <span>Commands</span>
-                <kbd className="text-[10px] font-mono px-1 rounded bg-white/80 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.08] text-neutral-500 dark:text-[#85858b]">Ctrl+K</kbd>
-              </button>
-            </Tooltip>
-          </div>
-          <div className="w-32 h-full" />
-        </div>
+        {/* Windows Titlebar Controls Placement Area */}
+        <div className="w-36 h-full" />
       </header>
 
       {/* 2. BODY CONTAINER BELOW TITLE BAR */}
       <div className="flex flex-1 overflow-hidden h-[calc(100vh-40px)] w-full relative z-10">
         {/* LEFT SIDEBAR */}
         <div className="w-60 bg-[#f4f4f5]/95 dark:bg-[#0f0f10]/95 border-r border-black/[0.08] dark:border-white/[0.08] flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
-          <nav className="flex flex-col gap-1">
-            <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
-            <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
-            <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
-            <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
-            <NavItem icon={Settings} label={t('nav.settings')} active={activeTab === 'Settings'} onClick={() => setActiveTab('Settings')} />
-          </nav>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                haptic.tick();
+                setIsCommandPaletteOpen(true);
+              }}
+              aria-label="Open command palette (Ctrl+K)"
+              className="w-full h-8 px-2.5 rounded-lg bg-white/90 hover:bg-white dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between text-xs text-neutral-500 dark:text-[#a1a1a6] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] shrink-0" />
+                <span className="truncate font-normal">Quick search</span>
+              </span>
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.08] text-neutral-500 dark:text-[#85858b] shrink-0 leading-none">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <nav className="flex flex-col gap-1">
+              <NavItem icon={LayoutDashboard} label={t('nav.dashboard')} active={activeTab === 'Dashboard'} onClick={() => setActiveTab('Dashboard')} />
+              <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
+              <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
+              <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
+              <NavItem icon={Settings} label={t('nav.settings')} active={activeTab === 'Settings'} onClick={() => setActiveTab('Settings')} />
+            </nav>
+          </div>
 
           <div className="pt-2">
             {isAdmin ? (
@@ -1201,40 +1236,42 @@ function App({ theme, setTheme }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0" data-icon-trigger>
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={isScanning || isInstalling}
-                onClick={handleScan}
-                tooltip="Scan PC for installed drivers"
-                label={isScanning ? t('dashboard.scanning') : t('drivers.scanAll')}
-                icon={isScanning ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
-                )}
-                className="px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed]"
-              />
+              <CleanTooltip content="Scan PC for installed drivers" placement="above">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  isDisabled={isScanning || isInstalling}
+                  onClick={handleScan}
+                  label={isScanning ? t('dashboard.scanning') : t('drivers.scanAll')}
+                  icon={isScanning ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                  )}
+                  className="px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed]"
+                />
+              </CleanTooltip>
 
-              <Button
-                variant="primary"
-                size="lg"
-                isDisabled={isInstalling || isScanning || selectedCount === 0}
-                onClick={handleInstall}
-                tooltip={selectedCount === 0 ? 'Select at least one driver to install' : 'Install selected drivers'}
-                label={isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}
-                icon={isInstalling ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5 stroke-[1.75]" />
-                )}
-                endContent={selectedCount > 0 && !isInstalling ? (
-                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono font-medium tabular-nums leading-none">
-                    {selectedCount}
-                  </span>
-                ) : null}
-                className="px-3.5 rounded-lg text-xs"
-              />
+              <CleanTooltip content={selectedCount === 0 ? 'Select at least one driver to install' : 'Install selected drivers'} placement="above">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  isDisabled={isInstalling || isScanning || selectedCount === 0}
+                  onClick={handleInstall}
+                  label={isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}
+                  icon={isInstalling ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 stroke-[1.75]" />
+                  )}
+                  endContent={selectedCount > 0 && !isInstalling ? (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono font-medium tabular-nums leading-none">
+                      {selectedCount}
+                    </span>
+                  ) : null}
+                  className="px-3.5 rounded-lg text-xs"
+                />
+              </CleanTooltip>
             </div>
           </div>
 
@@ -1281,22 +1318,23 @@ function App({ theme, setTheme }) {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5 shrink-0 sm:self-center">
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        isDisabled={isInstalling || isQuickFixing}
-                        onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
-                        tooltip="Automatically install missing Windows driver"
-                        label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
-                        icon={isQuickFixing ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Zap className="w-3.5 h-3.5" />
-                        )}
-                        style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
-                        className="px-3.5 rounded-lg text-xs"
-                      />
-                      <Tooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
+                      <CleanTooltip content="Automatically install missing Windows driver" placement="above">
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          isDisabled={isInstalling || isQuickFixing}
+                          onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
+                          label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
+                          icon={isQuickFixing ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Zap className="w-3.5 h-3.5" />
+                          )}
+                          style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
+                          className="px-3.5 rounded-lg text-xs"
+                        />
+                      </CleanTooltip>
+                      <CleanTooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
                         <button
                           onClick={() => window.electronAPI?.openDeviceManager?.()}
                           className="text-[11px] text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] underline flex items-center gap-1 transition-colors cursor-pointer"
@@ -1304,7 +1342,7 @@ function App({ theme, setTheme }) {
                           <span>Open Device Manager</span>
                           <ExternalLink className="w-3 h-3" />
                         </button>
-                      </Tooltip>
+                      </CleanTooltip>
                     </div>
                   </div>
 
@@ -1358,15 +1396,16 @@ function App({ theme, setTheme }) {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setActiveTab('Device Monitor')}
-                      tooltip="Inspect live USB telemetry and ADB controls"
-                      label="Diagnostics"
-                      endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Inspect live USB telemetry and ADB controls" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setActiveTab('Device Monitor')}
+                        label="Diagnostics"
+                        endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
                   </div>
                 </div>
               )}
@@ -1560,15 +1599,18 @@ function App({ theme, setTheme }) {
           </div>
 
           {/* Terminal / Install Log */}
-          <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 h-28 font-mono text-[11px] text-neutral-600 dark:text-[#a1a1a6] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
-            <div className="flex items-center justify-between mb-2 shrink-0">
-              <h4 className="font-medium text-neutral-800 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
+          <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 h-[148px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0 flex flex-col transition-colors">
+            <div className="flex items-center justify-between mb-1.5 shrink-0">
               <div className="flex items-center gap-2">
-                <Tooltip content="Copy terminal logs to clipboard" placement="above">
+                <h4 className="font-medium text-neutral-800 dark:text-[#ededed] font-sans text-xs">{t('dashboard.terminalLogs')}</h4>
+                <span className="text-[10.5px] font-mono text-neutral-400 dark:text-[#85858b]">Console</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CleanTooltip content="Copy terminal logs to clipboard" placement="above">
                   <button
                     type="button"
                     onClick={copyLogsToClipboard}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-sans font-medium bg-[#f4f4f5] hover:bg-neutral-200/80 dark:bg-[#232325] dark:hover:bg-[#2c2c30] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer border border-black/[0.06] dark:border-white/[0.06] active:scale-[0.98]"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-sans font-normal bg-[#f4f4f5] hover:bg-neutral-200/80 dark:bg-[#232325] dark:hover:bg-[#2c2c30] text-neutral-600 dark:text-[#a1a1a6] transition-colors cursor-pointer border border-black/[0.06] dark:border-white/[0.06] active:scale-[0.98]"
                   >
                     {copiedLogs ? (
                       <>
@@ -1582,20 +1624,55 @@ function App({ theme, setTheme }) {
                       </>
                     )}
                   </button>
-                </Tooltip>
-                <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-sans">Console</span>
+                </CleanTooltip>
               </div>
             </div>
-            <div ref={terminalLogsRef} className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1.5 custom-scrollbar-slim">
+            <div
+              ref={terminalLogsRef}
+              style={{ maskImage: 'linear-gradient(to bottom, transparent 0px, black 10px, black 100%)', WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 10px, black 100%)' }}
+              className="flex-1 overflow-y-auto flex flex-col gap-1 bg-[#f8f9fa] dark:bg-[#111113] border border-black/[0.05] dark:border-white/[0.06] rounded-lg px-2.5 pt-2.5 pb-2 font-mono text-[10.5px] font-normal text-neutral-700 dark:text-[#d4d4d8] custom-scrollbar-slim"
+            >
               {logs.map((log, index) => (
-                <p key={index} className="leading-relaxed">
-                  {log.type === 'success' && <span className="text-emerald-600 dark:text-emerald-400 font-medium mr-1.5">[ok]</span>}
-                  {log.type === 'pending' && <span className="text-sky-600 dark:text-sky-400 font-medium mr-1.5">[..]</span>}
-                  {log.type === 'warning' && <span className="text-amber-600 dark:text-amber-400 font-medium mr-1.5">[!]</span>}
-                  {log.type === 'error' && <span className="text-red-600 dark:text-red-400 font-medium mr-1.5">[err]</span>}
-                  {log.type === 'info' && <span className="text-neutral-400 dark:text-[#85858b] font-medium mr-1.5">[--]</span>}
-                  <span>{log.text}</span>
-                </p>
+                <div key={index} className="flex items-baseline gap-2 leading-[1.4]">
+                  {log.time && (
+                    <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-[#63636a] shrink-0 select-none">
+                      {log.time}
+                    </span>
+                  )}
+                  {log.type === 'success' && (
+                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 select-none">
+                      <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                      OK
+                    </span>
+                  )}
+                  {log.type === 'pending' && (
+                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20 shrink-0 select-none">
+                      <span className="w-1 h-1 rounded-full bg-sky-500" />
+                      SCAN
+                    </span>
+                  )}
+                  {log.type === 'warning' && (
+                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0 select-none">
+                      <span className="w-1 h-1 rounded-full bg-amber-500" />
+                      WARN
+                    </span>
+                  )}
+                  {log.type === 'error' && (
+                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/25 shrink-0 select-none">
+                      <span className="w-1 h-1 rounded-full bg-rose-500" />
+                      ERR
+                    </span>
+                  )}
+                  {log.type === 'info' && (
+                    <span className="inline-flex items-center gap-1 px-1.5 rounded text-[9.5px] font-medium tracking-wide uppercase bg-black/[0.04] dark:bg-white/[0.06] text-neutral-500 dark:text-[#85858b] border border-black/[0.06] dark:border-white/[0.08] shrink-0 select-none">
+                      <span className="w-1 h-1 rounded-full bg-neutral-400 dark:bg-[#85858b]" />
+                      INFO
+                    </span>
+                  )}
+                  <span className="min-w-0 break-words font-mono text-[10.5px] font-normal">
+                    {log.text}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
@@ -1811,7 +1888,7 @@ function DriverCard({
 
         <div className="flex items-center gap-3 shrink-0 ml-2">
           {onExplore && (
-            <Tooltip content="Open folder in File Explorer" placement="above">
+            <CleanTooltip content="Open folder in File Explorer" placement="above">
               <button 
                 type="button"
                 onClick={onExplore}
@@ -1819,7 +1896,7 @@ function DriverCard({
                 <FolderOpen className="w-3.5 h-3.5" />
                 <span>Explore</span>
               </button>
-            </Tooltip>
+            </CleanTooltip>
           )}
           <div className={cn("px-2 py-0.5 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors duration-150 whitespace-nowrap", statusColor)}>
             {isScanning && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -2137,6 +2214,7 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function SafeApp() {
+  const [activeTab, setActiveTab] = useState('Dashboard');
   const [rootTheme, setRootTheme] = useState(() => {
     try {
       return localStorage.getItem('driverhub_theme') || 'light';
@@ -2148,8 +2226,16 @@ export default function SafeApp() {
   return (
     <ErrorBoundary>
       <Theme theme={neutralTheme} mode={rootTheme}>
-        <LayerProvider toast={{ position: 'topEnd', maxVisible: 3 }} inset={{ blockStart: 44 }}>
-          <App theme={rootTheme} setTheme={setRootTheme} />
+        <LayerProvider
+          toast={{ position: 'bottomEnd', maxVisible: 2 }}
+          inset={{ blockEnd: activeTab === 'Drivers' ? 76 : 16 }}
+        >
+          <App
+            theme={rootTheme}
+            setTheme={setRootTheme}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+          />
         </LayerProvider>
       </Theme>
     </ErrorBoundary>

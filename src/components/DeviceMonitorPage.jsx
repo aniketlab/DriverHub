@@ -15,6 +15,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { CleanTooltip } from './CleanTooltip';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -115,16 +116,17 @@ export function DeviceMonitorPage({
             )}
 
             {/* Refresh Button */}
-            <Button
-              variant="secondary"
-              size="lg"
-              isDisabled={isRefreshing}
-              onClick={onRefresh}
-              tooltip="Refresh live hardware and driver status"
-              label={t('monitor.refresh')}
-              icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
-              className="px-3.5 rounded-lg text-xs"
-            />
+            <CleanTooltip content="Refresh live hardware and driver status" placement="below">
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={isRefreshing}
+                onClick={onRefresh}
+                label={t('monitor.refresh')}
+                icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
+                className="px-3.5 rounded-lg text-xs"
+              />
+            </CleanTooltip>
           </div>
         </div>
 
@@ -684,121 +686,132 @@ export function DeviceMonitorPage({
                 {/* Bottom Section: Context-Aware Dynamic Action Buttons */}
                 {isMtp ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
-                      tooltip="Open phone storage folder in Windows File Explorer"
-                      label="Browse phone in Explorer"
-                      icon={<FolderOpen className="w-3.5 h-3.5" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Open phone storage folder in Windows File Explorer" placement="above">
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
+                        label="Browse phone in Explorer"
+                        icon={<FolderOpen className="w-3.5 h-3.5" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={() => setShowUsbGuide(true)}
-                      tooltip="Learn how to turn on USB debugging"
-                      label="Enable USB debugging"
-                      icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Learn how to turn on USB debugging" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={() => setShowUsbGuide(true)}
+                        label="Enable USB debugging"
+                        icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      isDisabled={isRefreshing}
-                      onClick={onRefresh}
-                      tooltip="Refresh hardware status"
-                      label="Refresh"
-                      icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Refresh hardware status" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        isDisabled={isRefreshing}
+                        onClick={onRefresh}
+                        label="Refresh"
+                        icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
                   </div>
                 ) : isAdb ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      onClick={onRebootBootloader}
-                      tooltip="Execute: adb reboot bootloader"
-                      label={t('monitor.rebootBootloader')}
-                      icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: adb reboot bootloader" placement="above">
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        onClick={onRebootBootloader}
+                        label={t('monitor.rebootBootloader')}
+                        icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={onRebootRecovery}
-                      tooltip="Execute: adb reboot recovery"
-                      label={t('monitor.rebootRecovery')}
-                      icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: adb reboot recovery" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={onRebootRecovery}
+                        label={t('monitor.rebootRecovery')}
+                        icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={onOpenShell}
-                      tooltip="Open interactive cmd.exe adb shell terminal"
-                      label={t('monitor.openShell')}
-                      icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Open interactive cmd.exe adb shell terminal" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={onOpenShell}
+                        label={t('monitor.openShell')}
+                        icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={onRebootSystem}
-                      tooltip="Execute: adb reboot"
-                      label={t('monitor.rebootSystem')}
-                      icon={<RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: adb reboot" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={onRebootSystem}
+                        label={t('monitor.rebootSystem')}
+                        icon={<RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
                   </div>
                 ) : isFastboot ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      onClick={onRebootSystem}
-                      tooltip="Execute: fastboot reboot"
-                      label={t('monitor.rebootSystem')}
-                      icon={<RefreshCw className="w-3.5 h-3.5" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: fastboot reboot" placement="above">
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        onClick={onRebootSystem}
+                        label={t('monitor.rebootSystem')}
+                        icon={<RefreshCw className="w-3.5 h-3.5" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={onRebootBootloader}
-                      tooltip="Execute: fastboot reboot-bootloader"
-                      label={t('monitor.rebootBootloader')}
-                      icon={<ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: fastboot reboot-bootloader" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={onRebootBootloader}
+                        label={t('monitor.rebootBootloader')}
+                        icon={<ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={onRebootRecovery}
-                      tooltip="Execute: fastboot reboot recovery"
-                      label={t('monitor.rebootRecovery')}
-                      icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Execute: fastboot reboot recovery" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={onRebootRecovery}
+                        label={t('monitor.rebootRecovery')}
+                        icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
 
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      isDisabled={isRefreshing}
-                      onClick={onRefresh}
-                      tooltip="Refresh hardware status"
-                      label={t('monitor.refresh')}
-                      icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
-                      className="px-3.5 rounded-lg text-xs"
-                    />
+                    <CleanTooltip content="Refresh hardware status" placement="above">
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        isDisabled={isRefreshing}
+                        onClick={onRefresh}
+                        label={t('monitor.refresh')}
+                        icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
+                        className="px-3.5 rounded-lg text-xs"
+                      />
+                    </CleanTooltip>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">

@@ -16,10 +16,10 @@ import {
   VolumeX
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
-import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Switch } from '@astryxdesign/core/Switch';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { CleanTooltip } from './CleanTooltip';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -411,7 +411,7 @@ export function DriversPage({
             </div>
 
             {/* Refresh Status Button */}
-            <Tooltip content="Re-scan DriverStore" placement="above">
+            <CleanTooltip content="Re-scan DriverStore" placement="above">
               <button
                 onClick={() => {
                   haptic.tick();
@@ -422,10 +422,10 @@ export function DriversPage({
               >
                 <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
               </button>
-            </Tooltip>
+            </CleanTooltip>
 
             {/* Tactile Audio Toggle */}
-            <Tooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
+            <CleanTooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
               <button
                 onClick={() => {
                   const next = haptic.toggle();
@@ -444,7 +444,7 @@ export function DriversPage({
                   <VolumeX className="w-4 h-4 stroke-[1.75]" />
                 )}
               </button>
-            </Tooltip>
+            </CleanTooltip>
           </div>
         </div>
 
@@ -705,21 +705,22 @@ export function DriversPage({
               className="px-3.5 rounded-lg text-xs"
             />
 
-            <Button
-              variant="primary"
-              size="lg"
-              isDisabled={selectedIds.size === 0 || isInstalling}
-              onClick={handleInstallSelected}
-              tooltip={selectedIds.size === 0 ? 'Select at least one package to install' : 'Install selected driver packages'}
-              label={isInstalling ? 'Installing drivers' : t('dashboard.installSelected')}
-              icon={isInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-              endContent={!isInstalling && selectedIds.size > 0 ? (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono tabular-nums leading-none">
-                  {selectedIds.size}
-                </span>
-              ) : null}
-              className={cn("px-4 rounded-lg text-xs", isInstalling && "min-w-[168px]")}
-            />
+            <CleanTooltip content={selectedIds.size === 0 ? 'Select at least one package to install' : 'Install selected driver packages'} placement="above">
+              <Button
+                variant="primary"
+                size="lg"
+                isDisabled={selectedIds.size === 0 || isInstalling}
+                onClick={handleInstallSelected}
+                label={isInstalling ? 'Installing drivers' : t('dashboard.installSelected')}
+                icon={isInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                endContent={!isInstalling && selectedIds.size > 0 ? (
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-black/15 dark:bg-black/20 rounded-md text-[11px] font-mono tabular-nums leading-none">
+                    {selectedIds.size}
+                  </span>
+                ) : null}
+                className={cn("px-4 rounded-lg text-xs", isInstalling && "min-w-[168px]")}
+              />
+            </CleanTooltip>
           </div>
 
         </div>
