@@ -29,6 +29,7 @@ import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { FluidSwitchContent } from './FluidMotion';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
+import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
 import { useLanguage } from '../utils/i18n.jsx';
 import { haptic } from '../utils/soundEffects';
 
@@ -73,6 +74,7 @@ const getDefaultSettings = (currentTheme) => ({
   connectionNotifications: true,
   createRestorePoint: true,
   checkForDriverUpdates: true,
+  autoCheckAppUpdates: true,
   downloadFolder: 'C:\\Android\\drivers',
   isAdmin: false,
   version: '1.0.0',
@@ -102,14 +104,18 @@ export function SettingsPage({
   onThemeChange,
   isAdmin: propIsAdmin,
   onElevateAdmin,
-  addLog = () => {}
+  addLog = () => {},
+  appBuildInfo = { isPortable: false, buildType: 'setup', version: '1.0.0' },
+  updateState = null,
+  onCheckForUpdates,
+  onDownloadUpdate,
+  onInstallUpdate,
+  navRequest = null
 }) {
   const { language, setLanguage, t, supportedLanguages } = useLanguage();
   const [currentView, setCurrentView] = useState('settings'); // 'settings' | 'about'
   const [viewTransition, setViewTransition] = useState('forward'); // 'forward' | 'backward'
   const [isElevating, setIsElevating] = useState(false);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [lastCheckedTime, setLastCheckedTime] = useState('Today, 10:40 AM');
   const [showChangelogModal, setShowChangelogModal] = useState(false);
   const themeClickEventRef = useRef(null);
 
@@ -125,33 +131,44 @@ export function SettingsPage({
     setCurrentView('settings');
   };
 
-  // GitHub Releases OTA Update State
-  const [updateStatus, setUpdateStatus] = useState('idle'); // 'idle' | 'checking' | 'up_to_date' | 'update_available' | 'downloading' | 'downloaded' | 'error'
-  const [updateInfo, setUpdateInfo] = useState(null);
-  const [downloadProgress, setDownloadProgress] = useState(0);
-  const [downloadSpeed, setDownloadSpeed] = useState(0);
-  const [downloadedFilePath, setDownloadedFilePath] = useState(null);
-  const [updateError, setUpdateError] = useState(null);
-
+  // Handle external deep-link navigation (e.g. clicking OTA toast button or Command Palette)
   useEffect(() => {
-    if (window.electronAPI?.onUpdateDownloadProgress) {
-      window.electronAPI.onUpdateDownloadProgress((progress) => {
-        setDownloadProgress(progress.percent || 0);
-        if (progress.speed) setDownloadSpeed(progress.speed);
-      });
+    if (navRequest?.view === 'about') {
+      setViewTransition('forward');
+      setCurrentView('about');
+    } else if (navRequest?.view === 'settings') {
+      setViewTransition('backward');
+      setCurrentView('settings');
     }
-    if (window.electronAPI?.onUpdateDownloaded) {
-      window.electronAPI.onUpdateDownloaded((data) => {
-        setDownloadedFilePath(data.filePath);
-        setUpdateStatus('downloaded');
-      });
-    }
-    return () => {
-      if (window.electronAPI?.removeUpdateListeners) {
-        window.electronAPI.removeUpdateListeners();
-      }
-    };
-  }, []);
+  }, [navRequest?.nonce, navRequest?.view]);
+
+  const effectiveUpdate = updateState || {
+    status: 'idle',
+    info: null,
+    progress: 0,
+    speed: 0,
+    transferred: 0,
+    total: 0,
+    downloadedFilePath: null,
+    error: null,
+    lastCheckedTime: 'Not checked yet'
+  };
+  const updateStatus = effectiveUpdate.status;
+  const updateInfo = effectiveUpdate.info;
+  const downloadProgress = effectiveUpdate.progress || 0;
+  const downloadSpeed = effectiveUpdate.speed || 0;
+  const downloadTransferred = effectiveUpdate.transferred || 0;
+  const downloadTotal = effectiveUpdate.total || updateInfo?.assetSize || 0;
+  const updateError = effectiveUpdate.error;
+  const lastCheckedTime = effectiveUpdate.lastCheckedTime || 'Today, 10:40 AM';
+  const checkingUpdate = updateStatus === 'checking';
+  const hasPendingUpdate = updateStatus === 'update_available' || updateStatus === 'downloaded' || updateStatus === 'downloading';
+  const parsedReleaseNotes = parseReleaseNotes(updateInfo?.releaseNotes);
+  const hasStructuredNotes =
+    parsedReleaseNotes.added.length > 0 ||
+    parsedReleaseNotes.improved.length > 0 ||
+    parsedReleaseNotes.fixed.length > 0 ||
+    Boolean(parsedReleaseNotes.summary);
 
   // Settings State - initialized synchronously from persistent cache to prevent toggle flash/glitch
   const [settings, setSettings] = useState(() => getCachedSettings(theme));
@@ -309,90 +326,21 @@ export function SettingsPage({
     }
   };
 
-  // Real GitHub Releases Update Checker
-  const handleCheckForUpdates = async () => {
-    if (checkingUpdate || updateStatus === 'downloading') return;
-    setCheckingUpdate(true);
-    setUpdateError(null);
-    addLog('info', 'Checking for updates on GitHub (aniketlab/DriverHub)...');
-
-    try {
-      if (window.electronAPI?.checkForUpdates) {
-        const res = await window.electronAPI.checkForUpdates();
-        const now = new Date();
-        setLastCheckedTime(`Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-
-        if (res.updateAvailable) {
-          setUpdateStatus('update_available');
-          setUpdateInfo(res);
-          addLog('success', `New update found on GitHub: ${res.latestVersion}!`);
-        } else {
-          setUpdateStatus('up_to_date');
-          setUpdateInfo(res);
-          addLog('info', res.message || 'Driver Hub is up to date.');
-        }
-      } else {
-        // Fallback for non-electron environment
-        await new Promise(r => setTimeout(r, 800));
-        const now = new Date();
-        setLastCheckedTime(`Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-        setUpdateStatus('up_to_date');
-      }
-    } catch (err) {
-      console.error('Update check failed:', err);
-      setUpdateError(err.message || 'Failed to check GitHub releases');
-      setUpdateStatus('error');
-      addLog('error', `Update check failed: ${err.message}`);
-    } finally {
-      setCheckingUpdate(false);
+  const handleCheckForUpdates = () => {
+    if (onCheckForUpdates) {
+      onCheckForUpdates();
     }
   };
 
-  // Download Over-The-Air Update Installer
-  const handleDownloadUpdate = async () => {
-    if (!updateInfo) return;
-    
-    if (!updateInfo.downloadUrl || !updateInfo.hasInstaller) {
-      if (updateInfo.htmlUrl) {
-        handleOpenUrl(updateInfo.htmlUrl);
-      }
-      return;
-    }
-
-    setUpdateStatus('downloading');
-    setDownloadProgress(0);
-    setDownloadSpeed(0);
-    addLog('info', `Starting OTA download: ${updateInfo.assetName}...`);
-
-    try {
-      if (window.electronAPI?.downloadUpdate) {
-        const res = await window.electronAPI.downloadUpdate({
-          downloadUrl: updateInfo.downloadUrl,
-          assetName: updateInfo.assetName
-        });
-        if (res && res.filePath) {
-          setDownloadedFilePath(res.filePath);
-          setUpdateStatus('downloaded');
-          addLog('success', 'Update downloaded successfully. Ready to install!');
-        }
-      }
-    } catch (err) {
-      setUpdateStatus('error');
-      setUpdateError(err.message || 'Failed to download update');
-      addLog('error', `OTA download failed: ${err.message}`);
+  const handleDownloadUpdate = () => {
+    if (onDownloadUpdate) {
+      onDownloadUpdate();
     }
   };
 
-  // Launch Installer and Restart Driver Hub
-  const handleInstallUpdate = async () => {
-    if (!downloadedFilePath) return;
-    addLog('warning', 'Launching installer with Administrator permissions...');
-    try {
-      if (window.electronAPI?.installUpdate) {
-        await window.electronAPI.installUpdate(downloadedFilePath);
-      }
-    } catch (err) {
-      addLog('error', `Installer launch failed: ${err.message}`);
+  const handleInstallUpdate = () => {
+    if (onInstallUpdate) {
+      onInstallUpdate();
     }
   };
 
@@ -561,7 +509,23 @@ export function SettingsPage({
                     />
                   </div>
 
-                  {/* Row 2: Check for driver updates */}
+                  {/* Row 2: Automatic App Updates (OTA) */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                        {t('settings.autoAppUpdates')}
+                      </span>
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                        {t('settings.autoAppUpdatesDesc')}
+                      </span>
+                    </div>
+                    <Switch
+                      checked={settings.autoCheckAppUpdates ?? true}
+                      onChange={(v) => updateSetting('autoCheckAppUpdates', v)}
+                    />
+                  </div>
+
+                  {/* Row 3: Check for driver updates */}
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
@@ -689,9 +653,9 @@ export function SettingsPage({
               </div>
 
               {/* 4. DRIVER HUB APP TILE (Cols 7-12) */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-4 transition-colors">
+              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-3 transition-colors">
                 
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
                     <img 
                       src="./logo/driverhub_app_icon_squircle.png" 
@@ -705,20 +669,40 @@ export function SettingsPage({
                   </div>
 
                   <div className="flex flex-col min-w-0">
-                    <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
-                      Driver Hub
-                    </h4>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-base font-medium text-neutral-900 dark:text-[#ededed] leading-tight whitespace-nowrap">
+                        Driver Hub
+                      </h4>
+                      <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] shrink-0">
+                        {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
+                      </span>
+                    </div>
                     <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 tabular-nums whitespace-nowrap">
-                      v1.0.0 · {t('about.upToDate')}
+                      {updateStatus === 'update_available' && updateInfo?.latestVersion ? (
+                        <span className="text-rose-600 dark:text-rose-400 font-medium">
+                          v{appBuildInfo.version || '1.0.0'} → {updateInfo.latestVersion} available
+                        </span>
+                      ) : updateStatus === 'downloaded' ? (
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                          {updateInfo?.latestVersion || 'Update'} ready to install
+                        </span>
+                      ) : (
+                        <>v{appBuildInfo.version || '1.0.0'} · {t('about.upToDate')}</>
+                      )}
                     </span>
                   </div>
                 </div>
 
                 <Button
-                  variant="secondary"
+                  variant={hasPendingUpdate ? 'primary' : 'secondary'}
                   size="lg"
                   onClick={navigateToAbout}
                   label={t('settings.aboutUpdates')}
+                  endContent={hasPendingUpdate ? (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
+                      1
+                    </span>
+                  ) : null}
                   className="px-3.5 rounded-lg text-xs shrink-0"
                 />
               </div>
@@ -788,7 +772,10 @@ export function SettingsPage({
                   
                   <div className="flex items-center gap-2 mt-3 flex-wrap">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
-                      Version 1.0.0
+                      Version {appBuildInfo.version || '1.0.0'}
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
+                      {appBuildInfo.isPortable ? 'Portable Edition' : 'Installed (Setup)'}
                     </span>
                     <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
                       Windows 10 / 11
@@ -802,32 +789,35 @@ export function SettingsPage({
                 <div>
                   {updateStatus === 'update_available' ? (
                     <div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <ArrowDownToLine className="w-3 h-3" />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+                          <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] truncate">
+                            {t('about.updateAvailable')} ({updateInfo?.latestVersion})
+                          </span>
                         </div>
-                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
-                          {t('about.updateAvailable')} ({updateInfo?.latestVersion})
+                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none shrink-0">
+                          1
                         </span>
                       </div>
-                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 block font-mono tabular-nums">
-                        {updateInfo?.assetSize ? formatBytes(updateInfo.assetSize) : 'Release'} · GitHub OTA
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-1.5 block font-mono tabular-nums">
+                        {updateInfo?.assetSize ? formatBytes(updateInfo.assetSize) : 'Release'} · {updateInfo?.assetKind === 'portable' ? 'Portable OTA' : 'Setup OTA'}
                       </span>
-                      {updateInfo?.releaseNotes && (
-                        <div className="mt-2.5 p-2.5 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg text-[11px] text-neutral-600 dark:text-[#a1a1a6] line-clamp-3 leading-relaxed">
-                          {updateInfo.releaseNotes}
-                        </div>
-                      )}
+                      <p className="text-[11px] text-neutral-500 dark:text-[#a1a1a6] mt-1.5 leading-snug">
+                        {updateInfo?.assetKind === 'portable'
+                          ? 'Downloads & updates this portable .exe automatically.'
+                          : 'Downloads & launches the verified Windows Setup installer.'}
+                      </p>
                     </div>
                   ) : updateStatus === 'downloading' ? (
                     <div>
                       <div className="flex items-center gap-2">
                         <Loader2 className="w-4 h-4 text-emerald-500 animate-spin shrink-0" />
                         <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
-                          Downloading update
+                          Downloading {updateInfo?.latestVersion || 'update'}
                         </span>
                       </div>
-                      <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] rounded-full h-1.5 mt-2.5 overflow-hidden">
+                      <div className="w-full bg-[#f4f4f5] dark:bg-[#232325] rounded-full h-1.5 mt-3 overflow-hidden">
                         <motion.div
                           className="bg-emerald-600 dark:bg-emerald-500 h-full rounded-full"
                           initial={false}
@@ -835,8 +825,10 @@ export function SettingsPage({
                           transition={DROPLET_SPRING}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 font-mono tabular-nums">
-                        <span>{downloadProgress}%</span>
+                      <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] mt-1.5 font-mono tabular-nums">
+                        <span>
+                          {downloadProgress}%{downloadTotal > 0 ? ` · ${formatBytes(downloadTransferred)} / ${formatBytes(downloadTotal)}` : ''}
+                        </span>
                         {downloadSpeed > 0 && <span>{formatBytes(downloadSpeed)}/s</span>}
                       </div>
                     </div>
@@ -847,11 +839,13 @@ export function SettingsPage({
                           <Check className="w-3 h-3" strokeWidth={2.5} />
                         </div>
                         <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed]">
-                          {t('about.restartInstall')}
+                          {updateInfo?.latestVersion || 'Update'} ready
                         </span>
                       </div>
-                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1 block">
-                        Package ready to install
+                      <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1.5 block leading-snug">
+                        {appBuildInfo.isPortable
+                          ? 'Click below to swap executable & relaunch automatically.'
+                          : 'Package verified on disk. Restart to apply update.'}
                       </span>
                     </div>
                   ) : updateStatus === 'error' ? (
@@ -897,15 +891,14 @@ export function SettingsPage({
                       icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
                       className="rounded-lg text-xs"
                     />
-                    {updateInfo?.htmlUrl && (
-                      <button
-                        onClick={() => handleOpenUrl(updateInfo.htmlUrl)}
-                        className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <span>View release notes</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowChangelogModal(true)}
+                      className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>{t('about.releaseNotesBtn')}</span>
+                    </button>
                   </div>
                 ) : updateStatus === 'downloading' ? (
                   <Button
@@ -913,19 +906,29 @@ export function SettingsPage({
                     size="lg"
                     width="100%"
                     isDisabled
-                    label="Downloading"
+                    label="Downloading in progress"
                     className="rounded-lg text-xs"
                   />
                 ) : updateStatus === 'downloaded' ? (
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    width="100%"
-                    onClick={handleInstallUpdate}
-                    label={t('about.restartInstall')}
-                    icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                    className="rounded-lg text-xs"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      width="100%"
+                      onClick={handleInstallUpdate}
+                      label={t('about.restartInstall')}
+                      icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
+                      className="rounded-lg text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowChangelogModal(true)}
+                      className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>{t('about.releaseNotesBtn')}</span>
+                    </button>
+                  </div>
                 ) : (
                   <Button
                     variant="primary"
@@ -942,6 +945,88 @@ export function SettingsPage({
 
             </div>
 
+            {/* IN-APP STRUCTURED RELEASE NOTES CARD (When update or notes available) */}
+            {(hasPendingUpdate || hasStructuredNotes) && updateInfo?.latestVersion && (
+              <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
+                      What&apos;s in {updateInfo.latestVersion}
+                    </span>
+                    {updateInfo.updateAvailable && (
+                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
+                        New release
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-neutral-400 dark:text-[#85858b] font-mono tabular-nums">
+                    {updateInfo.publishedAt && <span>{formatReleaseDate(updateInfo.publishedAt)}</span>}
+                    {updateInfo.assetSize > 0 && <span>· {formatBytes(updateInfo.assetSize)}</span>}
+                    <button
+                      type="button"
+                      onClick={() => setShowChangelogModal(true)}
+                      className="text-emerald-600 dark:text-emerald-400 hover:underline font-sans font-medium cursor-pointer ml-1"
+                    >
+                      Expand
+                    </button>
+                  </div>
+                </div>
+
+                {hasStructuredNotes ? (
+                  <div
+                    className={cn(
+                      "grid grid-cols-1 gap-3 text-xs",
+                      [parsedReleaseNotes.added.length > 0, parsedReleaseNotes.improved.length > 0, parsedReleaseNotes.fixed.length > 0].filter(Boolean).length === 2 && "md:grid-cols-2",
+                      [parsedReleaseNotes.added.length > 0, parsedReleaseNotes.improved.length > 0, parsedReleaseNotes.fixed.length > 0].filter(Boolean).length >= 3 && "md:grid-cols-3"
+                    )}
+                  >
+                    {parsedReleaseNotes.added.length > 0 && (
+                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
+                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20">
+                          Added
+                        </span>
+                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
+                          {parsedReleaseNotes.added.slice(0, 4).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {parsedReleaseNotes.improved.length > 0 && (
+                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
+                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20">
+                          Improved
+                        </span>
+                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
+                          {parsedReleaseNotes.improved.slice(0, 4).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {parsedReleaseNotes.fixed.length > 0 && (
+                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
+                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                          Fixed
+                        </span>
+                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
+                          {parsedReleaseNotes.fixed.slice(0, 4).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
+                    {updateInfo.message || 'Inspect complete release details inside the Release notes modal.'}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Middle 2 Cards: App Details & Links */}
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
@@ -954,7 +1039,7 @@ export function SettingsPage({
                 <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
                   <div className="flex items-center justify-between py-2.5 text-xs">
                     <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.version')}</span>
-                    <span className="font-mono font-medium tabular-nums text-neutral-900 dark:text-[#ededed]">1.0.0</span>
+                    <span className="font-mono font-medium tabular-nums text-neutral-900 dark:text-[#ededed]">{appBuildInfo?.version || '1.0.0'}</span>
                   </div>
 
                   <div className="flex items-center justify-between py-2.5 text-xs">
@@ -1096,21 +1181,54 @@ export function SettingsPage({
         <Layout
           header={
             <DialogHeader
-              title={`${t('changelog.title')} · v1.0.0`}
+              title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
+              subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : undefined}
               onOpenChange={setShowChangelogModal}
             />
           }
           content={
             <LayoutContent>
-              <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-2.5 max-h-[60vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
-                {updateInfo?.releaseNotes && updateInfo.latestVersion && (
-                  <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg">
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed] block mb-1">
-                      Latest release on GitHub: {updateInfo.latestVersion}
-                    </span>
-                    <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] whitespace-pre-wrap leading-relaxed">
-                      {updateInfo.releaseNotes}
-                    </div>
+              <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3 max-h-[42vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
+                {updateInfo?.latestVersion && hasStructuredNotes && (
+                  <div className="space-y-2.5">
+                    {parsedReleaseNotes.summary && (
+                      <p className="text-xs text-neutral-700 dark:text-[#ededed] leading-relaxed">
+                        {parsedReleaseNotes.summary}
+                      </p>
+                    )}
+
+                    {parsedReleaseNotes.added.length > 0 && (
+                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20">
+                          Added
+                        </span>
+                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
+                          {parsedReleaseNotes.added.map((line, i) => <li key={i}>{line}</li>)}
+                        </ul>
+                      </div>
+                    )}
+
+                    {parsedReleaseNotes.improved.length > 0 && (
+                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20">
+                          Improved
+                        </span>
+                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
+                          {parsedReleaseNotes.improved.map((line, i) => <li key={i}>{line}</li>)}
+                        </ul>
+                      </div>
+                    )}
+
+                    {parsedReleaseNotes.fixed.length > 0 && (
+                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                          Fixed
+                        </span>
+                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
+                          {parsedReleaseNotes.fixed.map((line, i) => <li key={i}>{line}</li>)}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1129,7 +1247,31 @@ export function SettingsPage({
                 </ul>
               </div>
 
-              <div className="flex justify-end pt-4">
+              <div className="flex items-center justify-end gap-2 pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0">
+                {updateStatus === 'update_available' && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => {
+                      setShowChangelogModal(false);
+                      handleDownloadUpdate();
+                    }}
+                    label={t('about.downloadOTA')}
+                    className="px-4 rounded-lg text-xs"
+                  />
+                )}
+                {updateStatus === 'downloaded' && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => {
+                      setShowChangelogModal(false);
+                      handleInstallUpdate();
+                    }}
+                    label={t('about.restartInstall')}
+                    className="px-4 rounded-lg text-xs"
+                  />
+                )}
                 <Button
                   variant="primary"
                   size="lg"

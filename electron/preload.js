@@ -44,9 +44,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   relaunchAsAdmin: () => ipcRenderer.invoke('app:relaunch-admin'),
 
   // GitHub Releases OTA Update APIs
+  getAppBuildInfo: () => ipcRenderer.invoke('app:get-build-info'),
   checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
   downloadUpdate: (payload) => ipcRenderer.invoke('app:download-update', payload),
-  installUpdate: (filePath) => ipcRenderer.invoke('app:install-update', filePath),
+  installUpdate: (payload) => ipcRenderer.invoke('app:install-update', payload),
   onUpdateDownloadProgress: (callback) => ipcRenderer.on('update:download-progress', (_e, v) => callback(v)),
   onUpdateDownloaded: (callback) => ipcRenderer.on('update:downloaded', (_e, v) => callback(v)),
   removeUpdateListeners: () => {

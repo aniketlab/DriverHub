@@ -1,12 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import electronPkg from 'electron';
+
 const app = electronPkg?.app || electronPkg?.default?.app;
-const shell = electronPkg?.shell || electronPkg?.default?.shell;
-
-
 
 const GITHUB_OWNER = 'aniketlab';
 const GITHUB_REPO = 'DriverHub';
@@ -19,37 +17,89 @@ try {
   }
 } catch {}
 
-function parseSemver(v) {
-  if (!v) return [0, 0, 0];
-  const clean = v.replace(/^v/i, '').trim();
-  const parts = clean.split('.').map(n => parseInt(n, 10) || 0);
+export function parseSemver(v) {
+  if (!v) return { major: 0, minor: 0, patch: 0, prerelease: '' };
+  const clean = String(v).replace(/^v/i, '').trim();
+  const [corePart, prePart = ''] = clean.split('-', 2);
+  const parts = corePart.split('.').map(n => parseInt(n, 10) || 0);
   while (parts.length < 3) parts.push(0);
-  return parts;
+  return {
+    major: parts[0],
+    minor: parts[1],
+    patch: parts[2],
+    prerelease: prePart
+  };
 }
 
-function isNewerVersion(latest, current) {
-  const [lMaj, lMin, lPat] = parseSemver(latest);
-  const [cMaj, cMin, cPat] = parseSemver(current);
-  if (lMaj > cMaj) return true;
-  if (lMaj < cMaj) return false;
-  if (lMin > cMin) return true;
-  if (lMin < cMin) return false;
-  return lPat > cPat;
+export function isNewerVersion(latest, current) {
+  const l = parseSemver(latest);
+  const c = parseSemver(current);
+  if (l.major !== c.major) return l.major > c.major;
+  if (l.minor !== c.minor) return l.minor > c.minor;
+  if (l.patch !== c.patch) return l.patch > c.patch;
+  // Final release (no prerelease) is newer than a prerelease of the same version
+  if (!l.prerelease && c.prerelease) return true;
+  if (l.prerelease && !c.prerelease) return false;
+  if (l.prerelease && c.prerelease) return l.prerelease > c.prerelease;
+  return false;
 }
 
 export function getCurrentVersion() {
   try {
-    return app.isPackaged ? app.getVersion() : '1.0.0';
+    return app?.isPackaged ? app.getVersion() : '1.0.0';
   } catch {
     return '1.0.0';
   }
 }
 
 /**
+ * Detect whether Driver Hub is running in Portable executable mode or installed Setup mode.
+ */
+export function getBuildContext() {
+  const portablePath = process.env.PORTABLE_EXECUTABLE_FILE || '';
+  const isPortable = Boolean(portablePath);
+  return {
+    isPortable,
+    buildType: isPortable ? 'portable' : 'setup',
+    executablePath: portablePath || process.execPath,
+    version: getCurrentVersion()
+  };
+}
+
+/**
+ * Select the right release asset for Portable vs installed Setup users.
+ */
+export function selectReleaseAsset(assets = [], isPortable = false) {
+  const exeAssets = (Array.isArray(assets) ? assets : []).filter(
+    a => a && typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe')
+  );
+
+  const isSetupName = (name) => /(?:setup|installer)/i.test(name) && !/portable/i.test(name);
+  const isPortableName = (name) => /portable/i.test(name);
+
+  const setupAsset = exeAssets.find(a => isSetupName(a.name)) || null;
+  const portableAsset =
+    exeAssets.find(a => isPortableName(a.name)) ||
+    exeAssets.find(a => !isSetupName(a.name)) ||
+    null;
+
+  if (isPortable) {
+    const picked = portableAsset || setupAsset || null;
+    const assetKind = picked ? (picked === setupAsset && picked !== portableAsset ? 'setup' : 'portable') : null;
+    return { picked, assetKind, setupAsset, portableAsset };
+  }
+
+  const picked = setupAsset || portableAsset || null;
+  const assetKind = picked ? (picked === setupAsset ? 'setup' : 'portable') : null;
+  return { picked, assetKind, setupAsset, portableAsset };
+}
+
+/**
  * Check GitHub Releases for newer version
  */
 export async function checkForAppUpdates() {
-  const currentVersion = getCurrentVersion();
+  const buildCtx = getBuildContext();
+  const currentVersion = buildCtx.version;
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 
   try {
@@ -61,14 +111,15 @@ export async function checkForAppUpdates() {
     });
 
     if (res.status === 404) {
-      // No releases exist yet on repository
       return {
         success: true,
         updateAvailable: false,
         status: 'no_releases',
         currentVersion,
         latestVersion: currentVersion,
-        message: 'No releases published yet on GitHub. You are on the latest build (v' + currentVersion + ').',
+        buildType: buildCtx.buildType,
+        isPortable: buildCtx.isPortable,
+        message: 'You are on the latest available build (v' + currentVersion + ').',
         repoUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`
       };
     }
@@ -80,13 +131,12 @@ export async function checkForAppUpdates() {
     const data = await res.json();
     const tagName = data.tag_name || '';
     const hasNewer = isNewerVersion(tagName, currentVersion);
-
-    // Look for Windows installer asset (.exe), prioritizing Setup installer for OTA installation
-    const assets = Array.isArray(data.assets) ? data.assets : [];
-    const exeAsset = assets.find(a => a.name && /(?:setup|installer)/i.test(a.name) && a.name.toLowerCase().endsWith('.exe'))
-      || assets.find(a => a.name && a.name.toLowerCase().endsWith('.exe'));
+    const { picked, assetKind } = selectReleaseAsset(data.assets, buildCtx.isPortable);
 
     if (hasNewer) {
+      const fallbackName = buildCtx.isPortable
+        ? `Driver-Hub-Portable-${tagName}.exe`
+        : `Driver-Hub-Setup-${tagName}.exe`;
       return {
         success: true,
         updateAvailable: true,
@@ -97,10 +147,13 @@ export async function checkForAppUpdates() {
         releaseNotes: data.body || '',
         publishedAt: data.published_at,
         htmlUrl: data.html_url,
-        downloadUrl: exeAsset ? exeAsset.browser_download_url : data.html_url,
-        assetName: exeAsset ? exeAsset.name : `DriverHub-Setup-${tagName}.exe`,
-        assetSize: exeAsset ? exeAsset.size : 0,
-        hasInstaller: Boolean(exeAsset),
+        buildType: buildCtx.buildType,
+        isPortable: buildCtx.isPortable,
+        assetKind: assetKind || buildCtx.buildType,
+        downloadUrl: picked ? picked.browser_download_url : data.html_url,
+        assetName: picked ? picked.name : fallbackName,
+        assetSize: picked ? picked.size : 0,
+        hasInstaller: Boolean(picked),
         repoUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`
       };
     } else {
@@ -114,6 +167,8 @@ export async function checkForAppUpdates() {
         releaseNotes: data.body || '',
         publishedAt: data.published_at,
         htmlUrl: data.html_url,
+        buildType: buildCtx.buildType,
+        isPortable: buildCtx.isPortable,
         message: `Driver Hub is up to date (v${currentVersion}).`,
         repoUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`
       };
@@ -125,6 +180,8 @@ export async function checkForAppUpdates() {
       updateAvailable: false,
       status: 'error',
       currentVersion,
+      buildType: buildCtx.buildType,
+      isPortable: buildCtx.isPortable,
       message: `Could not check GitHub releases: ${err.message}`,
       repoUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`
     };
@@ -132,15 +189,20 @@ export async function checkForAppUpdates() {
 }
 
 /**
- * Download OTA update file with live progress streaming
+ * Download OTA update file into atomic .part staging file with live progress streaming
  */
 export async function downloadUpdateFile(downloadUrl, assetName, sender) {
   if (!downloadUrl) {
     throw new Error('No download URL provided for update.');
   }
 
-  const fileName = assetName || `DriverHub-Update-${Date.now()}.exe`;
-  const targetPath = path.join(UPDATES_DIR, fileName);
+  if (!fs.existsSync(UPDATES_DIR)) {
+    fs.mkdirSync(UPDATES_DIR, { recursive: true });
+  }
+
+  const safeName = path.basename(assetName || `DriverHub-Update-${Date.now()}.exe`).replace(/[<>:"/\\|?*]/g, '_');
+  const targetPath = path.join(UPDATES_DIR, safeName);
+  const partPath = `${targetPath}.part`;
 
   try {
     const res = await fetch(downloadUrl, {
@@ -155,21 +217,23 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
 
     const total = parseInt(res.headers.get('content-length') || '0', 10);
     let transferred = 0;
-    const fileStream = fs.createWriteStream(targetPath);
+    const fileStream = fs.createWriteStream(partPath);
 
     const reader = res.body.getReader();
     let lastEmit = Date.now();
-    let startTime = Date.now();
+    const startTime = Date.now();
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
       transferred += value.length;
-      fileStream.write(Buffer.from(value));
+      if (!fileStream.write(Buffer.from(value))) {
+        await new Promise((resolve) => fileStream.once('drain', resolve));
+      }
 
       const now = Date.now();
-      if (now - lastEmit > 120) {
+      if (now - lastEmit > 100) {
         lastEmit = now;
         const elapsedSec = (now - startTime) / 1000;
         const speed = elapsedSec > 0 ? transferred / elapsedSec : 0;
@@ -181,7 +245,7 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
             transferred,
             total,
             speed,
-            assetName: fileName
+            assetName: safeName
           });
         }
       }
@@ -193,40 +257,130 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
       fileStream.on('error', reject);
     });
 
+    if (fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+    fs.renameSync(partPath, targetPath);
+
     if (sender && !sender.isDestroyed()) {
       sender.send('update:download-progress', {
         percent: 100,
         transferred: total || transferred,
         total: total || transferred,
         speed: 0,
-        assetName: fileName
+        assetName: safeName
       });
       sender.send('update:downloaded', {
         filePath: targetPath,
-        assetName: fileName
+        assetName: safeName
       });
     }
 
-    return { success: true, filePath: targetPath };
+    return { success: true, filePath: targetPath, assetName: safeName };
   } catch (err) {
     console.error('Update download error:', err);
     try {
-      if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+      if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
     } catch {}
     throw err;
   }
 }
 
 /**
- * Execute downloaded installer and restart Driver Hub
+ * Check whether directory can be written without admin elevation
  */
-export async function installDownloadedUpdate(filePath) {
+function isDirectoryWritable(dirPath) {
+  try {
+    fs.accessSync(dirPath, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Apply downloaded update cleanly:
+ * - For Portable builds: waits for current process/NSIS stub exit, swaps the running .exe in place, and relaunches it.
+ * - For Setup builds (or Setup installers): launches the elevated Setup executable and closes Driver Hub.
+ */
+export async function installDownloadedUpdate(filePath, assetKind = null) {
   if (!filePath || !fs.existsSync(filePath)) {
-    throw new Error('Downloaded installer file does not exist on disk.');
+    throw new Error('Downloaded update file does not exist on disk.');
   }
 
+  const ctx = getBuildContext();
+  const baseName = path.basename(filePath);
+  const downloadedIsSetup = assetKind === 'setup' || (/(?:setup|installer)/i.test(baseName) && !/portable/i.test(baseName));
+
+  // Mode 1: True Self-Replacing Portable Update
+  if (ctx.isPortable && !downloadedIsSetup && ctx.executablePath && fs.existsSync(ctx.executablePath)) {
+    try {
+      const targetExe = ctx.executablePath;
+      const scriptPath = path.join(UPDATES_DIR, 'apply_portable_update.ps1');
+      const psScript = `param(
+  [string]$TargetExe,
+  [string]$NewExe
+)
+$ErrorActionPreference = 'Stop'
+for ($i = 0; $i -lt 70; $i++) {
   try {
-    // Launch installer with elevated privileges
+    if (Test-Path -LiteralPath $TargetExe) {
+      $fs = [System.IO.File]::Open($TargetExe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+      $fs.Close()
+      $fs.Dispose()
+    }
+    break
+  } catch {
+    Start-Sleep -Milliseconds 500
+  }
+}
+$backup = "$TargetExe.bak"
+if (Test-Path -LiteralPath $TargetExe) {
+  Copy-Item -LiteralPath $TargetExe -Destination $backup -Force -ErrorAction SilentlyContinue
+}
+try {
+  Copy-Item -LiteralPath $NewExe -Destination $TargetExe -Force
+  Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $NewExe -Force -ErrorAction SilentlyContinue
+} catch {
+  if (Test-Path -LiteralPath $backup) {
+    Copy-Item -LiteralPath $backup -Destination $TargetExe -Force -ErrorAction SilentlyContinue
+  }
+  throw
+}
+Start-Sleep -Milliseconds 350
+Start-Process -FilePath $TargetExe
+Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+`;
+      fs.writeFileSync(scriptPath, psScript, 'utf8');
+
+      const writable = isDirectoryWritable(path.dirname(targetExe));
+      if (writable) {
+        const child = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-TargetExe', targetExe, '-NewExe', filePath],
+          { detached: true, stdio: 'ignore' }
+        );
+        child.unref();
+      } else {
+        const psCmd = `Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath.replace(/'/g, "''")}" -TargetExe "${targetExe.replace(/'/g, "''")}" -NewExe "${filePath.replace(/'/g, "''")}"' -Verb RunAs -WindowStyle Hidden`;
+        const encoded = Buffer.from(psCmd, 'utf16le').toString('base64');
+        exec(`powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand ${encoded}`, () => {});
+      }
+
+      setTimeout(() => {
+        app.exit(0);
+      }, 650);
+
+      return { success: true, mode: 'portable' };
+    } catch (err) {
+      console.error('Failed to stage portable update:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  // Mode 2: Standard Setup Installer Update
+  try {
     const psCmd = `Start-Process -FilePath '${filePath.replace(/'/g, "''")}' -Verb RunAs`;
     const encoded = Buffer.from(psCmd, 'utf16le').toString('base64');
 
@@ -236,12 +390,11 @@ export async function installDownloadedUpdate(filePath) {
       }
     });
 
-    // Close current instance after a brief moment to allow installer to run cleanly
     setTimeout(() => {
       app.exit(0);
-    }, 1200);
+    }, 900);
 
-    return { success: true };
+    return { success: true, mode: 'setup' };
   } catch (err) {
     console.error('Failed to launch installer:', err);
     return { success: false, error: err.message };

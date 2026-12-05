@@ -42,7 +42,7 @@ import {
   FluidSiblingItem,
   FluidSwitchContent
 } from './components/FluidMotion';
-import { DROPLET_SPRING, getCoupledDisplacementTransition } from './utils/fluidMotion';
+import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './utils/fluidMotion';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
@@ -75,12 +75,12 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const notifyToast = ({ uniqueID, type = 'info', body, autoHideDuration = 3500 }) => {
+  const notifyToast = ({ uniqueID, type = 'info', body, autoHideDuration = 3500, actionLabel, onAction }) => {
     const toastId = uniqueID || `${Date.now()}-${Math.random()}`;
     const updatedAt = Date.now();
     setToasts((prev) => {
       const existingIdx = prev.findIndex((item) => item.id === toastId);
-      const nextItem = { id: toastId, type, body, autoHideDuration, updatedAt };
+      const nextItem = { id: toastId, type, body, autoHideDuration, actionLabel, onAction, updatedAt };
       if (existingIdx !== -1) {
         const clone = [...prev];
         clone[existingIdx] = nextItem;
@@ -100,6 +100,23 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const [installingTarget, setInstallingTarget] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isElevating, setIsElevating] = useState(false);
+  const [settingsNavRequest, setSettingsNavRequest] = useState(null);
+  const [appBuildInfo, setAppBuildInfo] = useState({
+    isPortable: false,
+    buildType: 'setup',
+    version: '1.0.0'
+  });
+  const [updateState, setUpdateState] = useState({
+    status: 'idle', // 'idle' | 'checking' | 'up_to_date' | 'update_available' | 'downloading' | 'downloaded' | 'error'
+    info: null,
+    progress: 0,
+    speed: 0,
+    transferred: 0,
+    total: 0,
+    downloadedFilePath: null,
+    error: null,
+    lastCheckedTime: 'Not checked yet'
+  });
 
   const darkOriginRef = useRef(null);
   const viewsContainerRef = useRef(null);
@@ -396,21 +413,207 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     checkAdminStatus();
   }, []);
 
-  // Background check for newer Driver Hub release on launch (if enabled in settings)
+  const openSettingsAbout = () => {
+    setSettingsNavRequest({ view: 'about', nonce: Date.now() });
+    setActiveTab('Settings');
+  };
+
+  const handleCheckAppUpdates = async (silent = false) => {
+    if (updateState.status === 'checking' || updateState.status === 'downloading') return;
+    setUpdateState(prev => ({
+      ...prev,
+      status: prev.status === 'downloaded' ? 'downloaded' : 'checking',
+      error: null
+    }));
+    if (!silent) {
+      addLog('info', 'Checking GitHub Releases for Driver Hub updates...');
+    }
+
+    try {
+      if (window.electronAPI?.checkForUpdates) {
+        const res = await window.electronAPI.checkForUpdates();
+        const nowStr = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        if (res.buildType) {
+          setAppBuildInfo(prev => ({
+            ...prev,
+            isPortable: Boolean(res.isPortable),
+            buildType: res.buildType,
+            version: res.currentVersion || prev.version
+          }));
+        }
+
+        if (res.updateAvailable) {
+          setUpdateState(prev => ({
+            ...prev,
+            status: 'update_available',
+            info: res,
+            lastCheckedTime: nowStr,
+            error: null
+          }));
+          addLog('success', `Driver Hub ${res.latestVersion} available (${res.assetKind === 'portable' ? 'Portable' : 'Setup'} OTA).`);
+          showToastRef.current({
+            uniqueID: 'app-ota-update',
+            type: 'update',
+            body: `Driver Hub ${res.latestVersion} is ready to update`,
+            actionLabel: 'View & update →',
+            onAction: openSettingsAbout,
+            autoHideDuration: 7000
+          });
+        } else if (res.success === false) {
+          setUpdateState(prev => ({
+            ...prev,
+            status: 'error',
+            info: res,
+            error: res.message || 'Could not reach GitHub Releases',
+            lastCheckedTime: nowStr
+          }));
+          if (!silent) addLog('error', `Update check failed: ${res.message || 'Unknown error'}`);
+        } else {
+          setUpdateState(prev => ({
+            ...prev,
+            status: 'up_to_date',
+            info: res,
+            lastCheckedTime: nowStr,
+            error: null
+          }));
+          if (!silent) addLog('info', res.message || 'Driver Hub is up to date.');
+        }
+      } else {
+        await new Promise(r => setTimeout(r, 600));
+        const nowStr = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        setUpdateState(prev => ({
+          ...prev,
+          status: 'up_to_date',
+          lastCheckedTime: nowStr
+        }));
+      }
+    } catch (err) {
+      setUpdateState(prev => ({
+        ...prev,
+        status: 'error',
+        error: err.message || 'Failed to check GitHub releases'
+      }));
+      if (!silent) addLog('error', `Update check failed: ${err.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleDownloadAppUpdate = async () => {
+    const info = updateState.info;
+    if (!info || updateState.status === 'downloading') return;
+    if (!info.downloadUrl || !info.hasInstaller) {
+      if (info.htmlUrl) window.electronAPI?.openExternalUrl?.(info.htmlUrl);
+      return;
+    }
+
+    setUpdateState(prev => ({
+      ...prev,
+      status: 'downloading',
+      progress: 0,
+      speed: 0,
+      transferred: 0,
+      total: info.assetSize || 0,
+      error: null
+    }));
+    addLog('info', `Downloading ${info.assetName || info.latestVersion}...`);
+
+    try {
+      const res = await window.electronAPI?.downloadUpdate?.({
+        downloadUrl: info.downloadUrl,
+        assetName: info.assetName
+      });
+      if (res?.filePath) {
+        setUpdateState(prev => ({
+          ...prev,
+          status: 'downloaded',
+          progress: 100,
+          downloadedFilePath: res.filePath
+        }));
+        addLog('success', `Update ${info.latestVersion} downloaded cleanly. Ready to restart & apply.`);
+      }
+    } catch (err) {
+      setUpdateState(prev => ({
+        ...prev,
+        status: 'error',
+        error: err.message || 'Download failed'
+      }));
+      addLog('error', `OTA download failed: ${err.message || 'Unknown error'}`);
+      notifyToast({
+        uniqueID: 'app-ota-update',
+        type: 'error',
+        body: `Update download failed: ${err.message || 'Network error'}`,
+        autoHideDuration: 5500
+      });
+    }
+  };
+
+  const handleInstallAppUpdate = async () => {
+    const filePath = updateState.downloadedFilePath;
+    if (!filePath) return;
+    const isPort = updateState.info?.assetKind === 'portable' || appBuildInfo.isPortable;
+    addLog('warning', isPort ? 'Applying portable update and restarting Driver Hub...' : 'Launching Setup updater with Administrator permissions...');
+    try {
+      const res = await window.electronAPI?.installUpdate?.({
+        filePath,
+        assetKind: updateState.info?.assetKind || appBuildInfo.buildType
+      });
+      if (res && res.success === false) {
+        throw new Error(res.error || 'Could not start update');
+      }
+    } catch (err) {
+      addLog('error', `Update launch failed: ${err.message}`);
+      notifyToast({
+        uniqueID: 'app-ota-update',
+        type: 'error',
+        body: err.message || 'Could not install update',
+        autoHideDuration: 5500
+      });
+    }
+  };
+
+  // Load runtime build mode (Portable vs Setup), subscribe to OTA events, and run optional startup update check
   useEffect(() => {
-    const autoCheckRelease = async () => {
+    let cancelled = false;
+    window.electronAPI?.getAppBuildInfo?.().then((info) => {
+      if (!cancelled && info) {
+        setAppBuildInfo(info);
+      }
+    }).catch(() => {});
+
+    window.electronAPI?.onUpdateDownloadProgress?.((p) => {
+      setUpdateState(prev => ({
+        ...prev,
+        status: 'downloading',
+        progress: p.percent || 0,
+        speed: p.speed || 0,
+        transferred: p.transferred || 0,
+        total: p.total || prev.total
+      }));
+    });
+
+    window.electronAPI?.onUpdateDownloaded?.((data) => {
+      setUpdateState(prev => ({
+        ...prev,
+        status: 'downloaded',
+        progress: 100,
+        downloadedFilePath: data.filePath
+      }));
+    });
+
+    const autoCheckTimer = setTimeout(async () => {
       try {
         const s = await window.electronAPI?.getSettings?.();
-        if (s?.checkForDriverUpdates && window.electronAPI?.checkForUpdates) {
-          const res = await window.electronAPI.checkForUpdates();
-          if (res?.updateAvailable) {
-            addLog('info', `Driver Hub update ${res.latestVersion} available in Settings > About.`);
-          }
+        const shouldAutoCheck = s ? (s.autoCheckAppUpdates ?? s.checkForDriverUpdates ?? true) : true;
+        if (!cancelled && shouldAutoCheck) {
+          handleCheckAppUpdates(true);
         }
       } catch {}
+    }, 1800);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(autoCheckTimer);
+      window.electronAPI?.removeUpdateListeners?.();
     };
-    const timer = setTimeout(autoCheckRelease, 2500);
-    return () => clearTimeout(timer);
   }, []);
 
   // Individual driver scan states (Dashboard)
@@ -1003,6 +1206,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const selectedCount = Object.values(selectedDrivers).filter(Boolean).length;
 
   const isAnyDeviceConnected = deviceStatus.connected;
+  const hasPendingAppUpdate =
+    updateState.status === 'update_available' ||
+    updateState.status === 'downloaded' ||
+    updateState.status === 'downloading';
 
   const commandItems = useMemo(() => {
     const items = [
@@ -1014,6 +1221,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       { id: 'action:scan', label: 'Scan PC for installed drivers', auxiliaryData: { group: 'Drivers', hint: 'Action', aliases: ['scan', 'refresh', 'detect', 'check'] } },
       { id: 'action:install-selected', label: `Install selected drivers (${selectedCount})`, auxiliaryData: { group: 'Drivers', hint: 'Install', aliases: ['install', 'setup', 'fix'] } },
       { id: 'action:copy-logs', label: 'Copy terminal console logs', auxiliaryData: { group: 'Utilities', hint: 'Clipboard', aliases: ['copy', 'logs', 'console'] } },
+      { id: 'action:check-updates', label: 'Check for Driver Hub updates', auxiliaryData: { group: 'Utilities', hint: 'OTA', aliases: ['update', 'release', 'version', 'ota'] } },
       { id: 'action:device-manager', label: 'Open Windows Device Manager', auxiliaryData: { group: 'Utilities', hint: 'devmgmt.msc', aliases: ['devmgmt', 'windows', 'ports'] } }
     ];
 
@@ -1064,6 +1272,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     }
     if (commandId === 'action:copy-logs') {
       copyLogsToClipboard();
+      return;
+    }
+    if (commandId === 'action:check-updates') {
+      openSettingsAbout();
+      handleCheckAppUpdates(false);
       return;
     }
     if (commandId === 'action:device-manager') {
@@ -1155,7 +1368,13 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                 <NavItem icon={Download} label={t('nav.drivers')} active={activeTab === 'Drivers'} onClick={() => setActiveTab('Drivers')} />
                 <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
                 <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
-                <NavItem icon={Settings} label={t('nav.settings')} active={activeTab === 'Settings'} onClick={() => setActiveTab('Settings')} />
+                <NavItem
+                  icon={Settings}
+                  label={t('nav.settings')}
+                  active={activeTab === 'Settings'}
+                  badgeCount={hasPendingAppUpdate ? 1 : 0}
+                  onClick={() => setActiveTab('Settings')}
+                />
               </nav>
             </LayoutGroup>
           </div>
@@ -1271,6 +1490,12 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             isAdmin={isAdmin}
             onElevateAdmin={handleElevateAdmin}
             addLog={addLog}
+            appBuildInfo={appBuildInfo}
+            updateState={updateState}
+            onCheckForUpdates={() => handleCheckAppUpdates(false)}
+            onDownloadUpdate={handleDownloadAppUpdate}
+            onInstallUpdate={handleInstallAppUpdate}
+            navRequest={settingsNavRequest}
           />
         </div>
 
@@ -1904,7 +2129,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   );
 }
 
-function NavItem({ icon: Icon, label, active, onClick }) {
+function NavItem({ icon: Icon, label, active, badgeCount = 0, onClick }) {
   return (
     <button 
       onClick={() => {
@@ -1912,7 +2137,7 @@ function NavItem({ icon: Icon, label, active, onClick }) {
         onClick();
       }}
       className={cn(
-        "group relative flex items-center gap-2.5 h-9 px-3 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap cursor-pointer border border-transparent text-left active:scale-[0.98]",
+        "group relative flex items-center justify-between h-9 px-3 rounded-lg text-[13px] transition-colors duration-150 whitespace-nowrap cursor-pointer border border-transparent text-left active:scale-[0.98]",
         active 
           ? "text-emerald-900 dark:text-emerald-200 font-medium" 
           : "text-neutral-600 dark:text-[#a1a1a6] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.04] hover:text-neutral-900 dark:hover:text-[#ededed]"
@@ -1924,10 +2149,26 @@ function NavItem({ icon: Icon, label, active, onClick }) {
           className="absolute inset-0 rounded-lg bg-emerald-500/[0.10] dark:bg-emerald-500/[0.12] border border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_2px_rgba(16,185,129,0.06)] pointer-events-none"
         />
       )}
-      <span className="relative z-10 w-4 h-4 flex items-center justify-center shrink-0">
-        <Icon className={cn("w-4 h-4 stroke-[1.75] transition-colors duration-150", active ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-500 dark:text-[#85858b] group-hover:text-neutral-800 dark:group-hover:text-[#ededed]")} />
+      <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+        <span className="w-4 h-4 flex items-center justify-center shrink-0">
+          <Icon className={cn("w-4 h-4 stroke-[1.75] transition-colors duration-150", active ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-500 dark:text-[#85858b] group-hover:text-neutral-800 dark:group-hover:text-[#ededed]")} />
+        </span>
+        <span className="truncate">{label}</span>
       </span>
-      <span className="relative z-10">{label}</span>
+
+      <AnimatePresence initial={false}>
+        {badgeCount > 0 && (
+          <motion.span
+            key="nav-badge"
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1, transition: DROPLET_SPRING }}
+            exit={{ scale: 0.4, opacity: 0, transition: GLASS_EXIT }}
+            className="relative z-10 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-[0_1px_3px_rgba(244,63,94,0.4)] shrink-0"
+          >
+            {badgeCount}
+          </motion.span>
+        )}
+      </AnimatePresence>
     </button>
   );
 }

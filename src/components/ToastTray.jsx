@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, AlertTriangle, Info } from 'pulsoicon-react';
+import { CheckCircle2, AlertTriangle, Info, ArrowDownToLine } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
@@ -49,6 +49,7 @@ function ToastCard({ toast, onDismiss }) {
 
   const isError = toast.type === 'error';
   const isWarning = toast.type === 'warning';
+  const isUpdate = toast.type === 'update';
 
   return (
     <motion.div
@@ -88,22 +89,40 @@ function ToastCard({ toast, onDismiss }) {
               'w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border',
               isError
                 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                : isWarning
-                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                : isUpdate
+                  ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25'
+                  : isWarning
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
             )}
           >
             {isError || isWarning ? (
               <AlertTriangle className="w-3 h-3 stroke-[1.75]" />
+            ) : isUpdate ? (
+              <ArrowDownToLine className="w-3 h-3 stroke-[1.75]" />
             ) : toast.type === 'success' ? (
               <CheckCircle2 className="w-3 h-3 stroke-[1.75]" />
             ) : (
               <Info className="w-3 h-3 stroke-[1.75]" />
             )}
           </span>
-          <p className="text-xs font-normal text-neutral-800 dark:text-[#ededed] leading-snug break-words">
-            {toast.body}
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-normal text-neutral-800 dark:text-[#ededed] leading-snug break-words">
+              {toast.body}
+            </p>
+            {toast.actionLabel && typeof toast.onAction === 'function' && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onAction();
+                  onDismiss(toast.id);
+                }}
+                className="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+          </div>
         </div>
 
         <button

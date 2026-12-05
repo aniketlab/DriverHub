@@ -28,6 +28,7 @@ import {
 import { 
   checkForAppUpdates, 
   downloadUpdateFile, 
+  getBuildContext,
   installDownloadedUpdate 
 } from './services/updateService.js';
 
@@ -379,6 +380,10 @@ function setupIpc() {
   });
 
   // GitHub Releases OTA Update APIs
+  ipcMain.handle('app:get-build-info', () => {
+    return getBuildContext();
+  });
+
   ipcMain.handle('app:check-updates', async () => {
     return await checkForAppUpdates();
   });
@@ -388,8 +393,12 @@ function setupIpc() {
     return await downloadUpdateFile(downloadUrl, assetName, event.sender);
   });
 
-  ipcMain.handle('app:install-update', async (event, filePath) => {
-    return await installDownloadedUpdate(filePath);
+  ipcMain.handle('app:install-update', async (event, payload) => {
+    if (typeof payload === 'string') {
+      return await installDownloadedUpdate(payload);
+    }
+    const { filePath, assetKind } = payload || {};
+    return await installDownloadedUpdate(filePath, assetKind);
   });
 
   // 1-Click Driver & Tools Installer with System Restore Support

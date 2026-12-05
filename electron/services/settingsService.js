@@ -28,6 +28,7 @@ const DEFAULT_SETTINGS = {
   connectionNotifications: true,
   createRestorePoint: true,
   checkForDriverUpdates: true,
+  autoCheckAppUpdates: true,
   downloadFolder: DRIVERS_DIR
 };
 
