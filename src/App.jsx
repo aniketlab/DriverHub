@@ -1256,18 +1256,18 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#fafafa] dark:bg-[#141415] text-neutral-900 dark:text-[#ededed] overflow-hidden font-sans relative transition-colors duration-200 select-none">
-      {/* Subtle Emerald Brand Atmosphere (Crisp gradient tint, no heavy blurry blobs) */}
+      {/* Subtle Emerald Brand Atmosphere (Crisp gradient tint feeding frosted glass chrome) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-90"
+        className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-95"
         style={{
           backgroundImage:
-            'radial-gradient(64% 48% at 14% 6%, rgba(16, 185, 129, 0.075), transparent 72%), radial-gradient(52% 45% at 88% 92%, rgba(16, 185, 129, 0.06), transparent 74%)'
+            'radial-gradient(64% 48% at 14% 6%, rgba(16, 185, 129, 0.105), transparent 72%), radial-gradient(52% 45% at 88% 92%, rgba(16, 185, 129, 0.075), transparent 74%)'
         }}
       />
 
-      {/* 1. TOP UNIFIED TITLE BAR */}
-      <header className="h-10 w-full bg-white/95 dark:bg-[#0f0f10]/95 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between px-4 select-none drag-region shrink-0 z-40 transition-colors">
+      {/* 1. TOP UNIFIED TITLE BAR (Frosted Glass Chrome) */}
+      <header className="h-10 w-full bg-white/76 dark:bg-[#0f0f10]/74 backdrop-blur-xl backdrop-saturate-150 border-b border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_-1px_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] flex items-center justify-between px-4 select-none drag-region shrink-0 z-40 transition-colors">
         <div className="flex items-center gap-2 no-drag-region" data-icon-trigger>
           <span className="w-6 h-6 rounded-md bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center shrink-0">
             <MonitorSmartphone className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1287,8 +1287,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
       {/* 2. BODY CONTAINER BELOW TITLE BAR */}
       <div className="flex flex-1 overflow-hidden h-[calc(100vh-40px)] w-full relative z-10">
-        {/* LEFT SIDEBAR */}
-        <div className="w-60 bg-[#f4f4f5]/95 dark:bg-[#0f0f10]/95 border-r border-black/[0.08] dark:border-white/[0.08] flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
+        {/* LEFT SIDEBAR (Subtle Frosted Chrome) */}
+        <div className="w-60 bg-[#f4f4f5]/78 dark:bg-[#0f0f10]/78 backdrop-blur-xl backdrop-saturate-125 border-r border-black/[0.08] dark:border-white/[0.08] shadow-[inset_-1px_0_0_rgba(255,255,255,0.45)] dark:shadow-none flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
           <div className="flex flex-col gap-3">
             <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
               <button
@@ -1951,7 +1951,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       </motion.div>
 
       {/* RIGHT SIDEBAR: DEVICE MONITOR */}
-        <div className="w-[272px] bg-[#f4f4f5] dark:bg-[#0f0f10] border-l border-black/[0.08] dark:border-white/[0.08] p-5 h-full flex flex-col relative z-10 no-drag-region shrink-0 transition-colors select-none">
+        <div className="w-[272px] bg-[#f4f4f5]/78 dark:bg-[#0f0f10]/78 backdrop-blur-xl backdrop-saturate-125 border-l border-black/[0.08] dark:border-white/[0.08] shadow-[inset_1px_0_0_rgba(255,255,255,0.45)] dark:shadow-none p-5 h-full flex flex-col relative z-10 no-drag-region shrink-0 transition-colors select-none">
         <div className="flex items-center justify-between mb-3">
           <h4 className="font-medium text-neutral-800 dark:text-[#ededed] text-[13px]">{t('monitor.title')}</h4>
           <span className="flex h-2 w-2 relative">
@@ -2096,7 +2096,7 @@ function NavItem({ icon: Icon, label, active, badgeCount = 0, onClick }) {
       {active && (
         <FluidMorphPill
           layoutId="sidebar-active-pill"
-          className="absolute inset-0 rounded-lg bg-emerald-500/[0.10] dark:bg-emerald-500/[0.12] border border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_2px_rgba(16,185,129,0.06)] pointer-events-none"
+          className="absolute inset-0 rounded-lg bg-emerald-500/[0.11] dark:bg-emerald-500/[0.14] backdrop-blur-sm border border-emerald-500/25 dark:border-emerald-500/30 shadow-[0_1px_3px_rgba(16,185,129,0.08),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.10)] pointer-events-none"
         />
       )}
       <span className="relative z-10 flex items-center gap-2.5 min-w-0">

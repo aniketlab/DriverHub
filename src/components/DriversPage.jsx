@@ -688,8 +688,8 @@ export function DriversPage({
         </div>
       </motion.div>
 
-      {/* DOCKED BOTTOM ACTION FOOTER (Never overlaps driver cards) */}
-      <div className="shrink-0 bg-white dark:bg-[#0f0f10] border-t border-black/[0.08] dark:border-white/[0.08] px-6 py-3 transition-colors">
+      {/* DOCKED BOTTOM ACTION FOOTER (Frosted glass bar over scrolling cards) */}
+      <div className="shrink-0 bg-white/78 dark:bg-[#0f0f10]/78 backdrop-blur-xl backdrop-saturate-150 border-t border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] px-6 py-3 transition-colors">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
           
           {/* Left: Restore Point Toggle */}
