@@ -2400,9 +2400,12 @@ function NavItem({ icon: Icon, label, active, badgeCount = 0, onClick }) {
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: 1, transition: DROPLET_SPRING }}
             exit={{ scale: 0.4, opacity: 0, transition: GLASS_EXIT }}
-            className="relative z-10 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-[0_1px_3px_rgba(244,63,94,0.4)] shrink-0"
+            className={cn(
+              "relative z-10 inline-flex items-center justify-center rounded-full bg-rose-500 text-white font-sans font-semibold leading-none tabular-nums shadow-[0_1px_3px_rgba(244,63,94,0.38)] shrink-0 select-none",
+              badgeCount > 9 ? "h-5 min-w-5 px-1.5 text-[10.5px]" : "w-5 h-5 text-[11px]"
+            )}
           >
-            {badgeCount}
+            {badgeCount > 99 ? '99+' : badgeCount}
           </motion.span>
         )}
       </AnimatePresence>

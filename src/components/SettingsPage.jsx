@@ -760,7 +760,7 @@ export function SettingsPage({
                       onClick={navigateToAbout}
                       label={t('settings.aboutUpdates')}
                       endContent={hasPendingUpdate ? (
-                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none tabular-nums shadow-sm">
+                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shadow-sm shrink-0">
                           1
                         </span>
                       ) : null}
@@ -1010,7 +1010,7 @@ export function SettingsPage({
                             {t('about.updateAvailable')} ({updateInfo?.latestVersion})
                           </span>
                         </div>
-                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10.5px] font-mono font-semibold leading-none shrink-0">
+                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shrink-0">
                           1
                         </span>
                       </div>

@@ -1,8 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { exec, spawn } from 'child_process';
+import { exec, execFile, spawn } from 'child_process';
+import util from 'util';
 import electronPkg from 'electron';
+
+const execFilePromise = util.promisify(execFile);
 
 const app = electronPkg?.app || electronPkg?.default?.app;
 
@@ -46,9 +49,9 @@ export function isNewerVersion(latest, current) {
 
 export function getCurrentVersion() {
   try {
-    return app?.isPackaged ? app.getVersion() : '1.3.0';
+    return app?.isPackaged ? app.getVersion() : '1.3.1';
   } catch {
-    return '1.3.0';
+    return '1.3.1';
   }
 }
 
@@ -317,60 +320,119 @@ export async function installDownloadedUpdate(filePath, assetKind = null) {
     try {
       const targetExe = ctx.executablePath;
       const scriptPath = path.join(UPDATES_DIR, 'apply_portable_update.ps1');
+      const logPath = path.join(UPDATES_DIR, 'portable_update.log');
       const psScript = `param(
   [string]$TargetExe,
-  [string]$NewExe
+  [string]$NewExe,
+  [int]$ParentPid,
+  [string]$LogPath
 )
 $ErrorActionPreference = 'Stop'
-for ($i = 0; $i -lt 70; $i++) {
+function Write-Log([string]$msg) {
+  try { Add-Content -LiteralPath $LogPath -Value ("[" + (Get-Date -Format 'HH:mm:ss.fff') + "] " + $msg) -Encoding UTF8 } catch {}
+}
+Write-Log "Updater started (PID=$PID ParentPid=$ParentPid Target=$TargetExe New=$NewExe)"
+
+# 1. Wait for Electron main process to exit completely
+for ($i = 0; $i -lt 60; $i++) {
+  if (-not (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) { break }
+  Start-Sleep -Milliseconds 250
+}
+
+# 2. Wait until portable wrapper releases exclusive write lock on TargetExe
+for ($i = 0; $i -lt 120; $i++) {
   try {
     if (Test-Path -LiteralPath $TargetExe) {
       $fs = [System.IO.File]::Open($TargetExe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
       $fs.Close()
       $fs.Dispose()
     }
+    Write-Log "Target lock released at attempt $i"
     break
   } catch {
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 350
   }
 }
+
 $backup = "$TargetExe.bak"
 if (Test-Path -LiteralPath $TargetExe) {
   Copy-Item -LiteralPath $TargetExe -Destination $backup -Force -ErrorAction SilentlyContinue
 }
 try {
+  Unblock-File -LiteralPath $NewExe -ErrorAction SilentlyContinue
   Copy-Item -LiteralPath $NewExe -Destination $TargetExe -Force
   Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $NewExe -Force -ErrorAction SilentlyContinue
+  Write-Log "Replaced TargetExe successfully"
 } catch {
+  Write-Log ("Replace failed: " + $_.Exception.Message)
   if (Test-Path -LiteralPath $backup) {
     Copy-Item -LiteralPath $backup -Destination $TargetExe -Force -ErrorAction SilentlyContinue
   }
   throw
 }
-Start-Sleep -Milliseconds 350
-Start-Process -FilePath $TargetExe
+
+Start-Sleep -Milliseconds 450
+$workDir = Split-Path -Parent $TargetExe
+Write-Log "Relaunching $TargetExe"
+try {
+  $p = Start-Process -FilePath $TargetExe -WorkingDirectory $workDir -PassThru
+  Write-Log ("Relaunched PID=" + $p.Id + " SessionId=" + $p.SessionId)
+} catch {
+  Write-Log ("Relaunch failed: " + $_.Exception.Message)
+  throw
+}
 Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
 `;
       fs.writeFileSync(scriptPath, psScript, 'utf8');
 
       const writable = isDirectoryWritable(path.dirname(targetExe));
+      const escapedScript = scriptPath.replace(/'/g, "''");
+      const escapedTarget = targetExe.replace(/'/g, "''");
+      const escapedNew = filePath.replace(/'/g, "''");
+      const escapedLog = logPath.replace(/'/g, "''");
+      const escapedDir = UPDATES_DIR.replace(/'/g, "''");
+
       if (writable) {
-        const child = spawn(
-          'powershell.exe',
-          ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-TargetExe', targetExe, '-NewExe', filePath],
-          { detached: true, stdio: 'ignore' }
-        );
-        child.unref();
+        // Launch via WMI Win32_Process.Create so the helper runs under WmiPrvSE outside Electron's Portable Job Object,
+        // inside the user's interactive desktop session, without holding handles inside %TEMP% extraction dir.
+        const innerPsCmd = `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath}" -TargetExe "${targetExe}" -NewExe "${filePath}" -ParentPid ${process.pid} -LogPath "${logPath}"`;
+        const wmiLauncher = `
+$ErrorActionPreference = 'Stop'
+$startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+$cmd = '${innerPsCmd.replace(/'/g, "''")}'
+$res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = '${escapedDir}'; ProcessStartupInformation = $startup }
+if ($res.ReturnValue -ne 0) { throw "WMI Create failed: $($res.ReturnValue)" }
+`;
+        const encodedWmi = Buffer.from(wmiLauncher, 'utf16le').toString('base64');
+        try {
+          await execFilePromise('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', encodedWmi], {
+            cwd: UPDATES_DIR,
+            windowsHide: true,
+            timeout: 8000
+          });
+        } catch {
+          const child = spawn(
+            'powershell.exe',
+            ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-TargetExe', targetExe, '-NewExe', filePath, '-ParentPid', String(process.pid), '-LogPath', logPath],
+            { detached: true, windowsHide: true, cwd: UPDATES_DIR, stdio: 'ignore' }
+          );
+          child.unref();
+        }
       } else {
-        const psCmd = `Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath.replace(/'/g, "''")}" -TargetExe "${targetExe.replace(/'/g, "''")}" -NewExe "${filePath.replace(/'/g, "''")}"' -Verb RunAs -WindowStyle Hidden`;
+        const psCmd = `Start-Process -FilePath 'powershell.exe' -WorkingDirectory '${escapedDir}' -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${escapedScript}" -TargetExe "${escapedTarget}" -NewExe "${escapedNew}" -ParentPid ${process.pid} -LogPath "${escapedLog}"' -Verb RunAs -WindowStyle Hidden`;
         const encoded = Buffer.from(psCmd, 'utf16le').toString('base64');
-        exec(`powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand ${encoded}`, () => {});
+        await execFilePromise('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
+          cwd: UPDATES_DIR,
+          windowsHide: true,
+          timeout: 15000
+        });
       }
 
       setTimeout(() => {
-        app.exit(0);
-      }, 650);
+        try { app.quit(); } catch {}
+        setTimeout(() => app.exit(0), 250);
+      }, 250);
 
       return { success: true, mode: 'portable' };
     } catch (err) {

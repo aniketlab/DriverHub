@@ -637,6 +637,10 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   isQuitting = true;
   stopMirrorSession().catch(() => {});
+  if (tray) {
+    try { tray.destroy(); } catch {}
+    tray = null;
+  }
 });
 
 app.on('window-all-closed', () => {
