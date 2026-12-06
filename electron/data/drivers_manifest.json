@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T00:00:00.000Z",
+  "updatedAt": "2026-12-06T19:35:32.639Z",
   "scrcpy": {
     "version": "5.0.1",
+    "majorSeries": 5,
     "assetName": "scrcpy-win64-v5.0.1.zip",
     "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/scrcpy-win64-v5.0.1.zip",
     "fallbackUrl": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip",
-    "sha256": null,
+    "sha256": "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5",
     "notes": "Verified with Driver Hub WebCodecs H.264 mirror protocol"
   },
   "packages": {
@@ -14,10 +15,12 @@
       "id": "adb",
       "name": "ADB Platform-Tools",
       "latestVersion": "37.0.3",
-      "driverDate": "2026-01-01",
+      "driverDate": "2026-12-06",
       "bundled": true,
-      "downloadUrl": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
-      "sha256": null,
+      "assetName": "platform-tools-v37.0.3-windows.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/platform-tools-v37.0.3-windows.zip",
+      "fallbackUrl": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+      "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
       "changelog": "Android SDK Platform-Tools (ADB & Fastboot CLI binaries) with bundled offline fallback."
     },
     "google_usb": {
@@ -26,8 +29,9 @@
       "latestVersion": "11.0.0.0",
       "driverDate": "01/04/2023",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-google_usb.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-google_usb.zip",
+      "sha256": "78b086bca6a39d866fc18468e484181179b5f843dbb44b3bc7b26c64ef9a7337",
       "changelog": "WHCP-signed Google, Xiaomi (VID_2717), OPPO, Realme, OnePlus, Motorola, MTK, and Qualcomm ADB interface."
     },
     "google_bootloader": {
@@ -36,8 +40,9 @@
       "latestVersion": "11.0.0.0",
       "driverDate": "01/04/2023",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-google_bootloader.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-google_bootloader.zip",
+      "sha256": "507530173d7b929d6c1c7aec755996cf5ef869d33ed91ed23d15488d93814f20",
       "changelog": "WHCP-signed Fastboot & Bootloader WinUSB + Motorola serial & USB network drivers."
     },
     "samsung_usb": {
@@ -46,8 +51,9 @@
       "latestVersion": "2.21.4.0",
       "driverDate": "04/08/2026",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-samsung_usb.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-samsung_usb.zip",
+      "sha256": "428d9d743c97bb51bc98810f149c5c818b4a736ba653c04f9d0951db062024e2",
       "changelog": "WHCP-signed Samsung Mobile USB suite (Composite Bus, ADB, Odin / Download Mode Modem, and RNDIS)."
     },
     "mtk_vcom": {
@@ -56,8 +62,9 @@
       "latestVersion": "3.0.1512.0",
       "driverDate": "01/04/2023",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-mtk.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-mtk.zip",
+      "sha256": "5c8ff376196fd03c74e0c3cfa228555dd46f1f0c261dd666fa80d18ecb43b08a",
       "changelog": "WHCP-signed MediaTek USB VCOM / Preloader (PID_2000 & DA USB) COM port driver."
     },
     "mtk_brom": {
@@ -66,8 +73,9 @@
       "latestVersion": "3.0.1512.0",
       "driverDate": "01/04/2023",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-mtk.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-mtk.zip",
+      "sha256": "5c8ff376196fd03c74e0c3cfa228555dd46f1f0c261dd666fa80d18ecb43b08a",
       "changelog": "WHCP-signed MediaTek BootROM (PID_0003) USB serial flashing & unbrick driver."
     },
     "unisoc_spd": {
@@ -76,8 +84,9 @@
       "latestVersion": "4.19.38.134",
       "driverDate": "12/09/2019",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-unisoc_spd.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-unisoc_spd.zip",
+      "sha256": "576efaa1b1aea6306e637f7b51145380b1e3a8cc7e01e69ca5719d49262026b6",
       "changelog": "WHCP-signed Unisoc / Spreadtrum ADB, VCOM Diag, and USB Modem drivers."
     },
     "qualcomm_9008": {
@@ -86,8 +95,9 @@
       "latestVersion": "2.1.5.2",
       "driverDate": "08/24/2023",
       "bundled": true,
-      "downloadUrl": "",
-      "sha256": null,
+      "assetName": "driverhub-qualcomm_9008.zip",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-qualcomm_9008.zip",
+      "sha256": "67eaa3c11845bb282d7122a62ea68d67f3fb94f4af9ad5653f717a989dedda23",
       "changelog": "WHCP-signed Qualcomm EDL 9008 serial loader + Diagnostics Modem (qcmdm) drivers."
     },
     "usbdk": {
@@ -96,8 +106,10 @@
       "latestVersion": "1.0.22",
       "driverDate": "01/01/2022",
       "bundled": true,
-      "downloadUrl": "https://github.com/daynix/UsbDk/releases/download/v1.00-22/UsbDk_1.0.22_x64.msi",
-      "sha256": null,
+      "assetName": "UsbDk_1.0.22_x64.msi",
+      "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/UsbDk_1.0.22_x64.msi",
+      "fallbackUrl": "https://github.com/daynix/UsbDk/releases/download/v1.00-22/UsbDk_1.0.22_x64.msi",
+      "sha256": "91f6f695e1e13c656024e6d3b55620bf08d8835ef05ee0496935ba6bb62466a5",
       "changelog": "Signed UsbDk x64 MSI filter for MTKClient and BROM auth bypass with offline bundle."
     }
   }
