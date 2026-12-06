@@ -47,6 +47,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternalUrl: (url) => ipcRenderer.invoke('settings:open-external', url),
   setWindowTheme: (theme) => ipcRenderer.invoke('settings:set-theme', theme),
 
+  // Custom Window Controls
+  windowMinimize: () => ipcRenderer.invoke('window:minimize'),
+  windowToggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
+  windowClose: () => ipcRenderer.invoke('window:close'),
+  windowIsMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+  onWindowMaximizedChanged: (callback) => ipcRenderer.on('window:maximized-changed', (_e, val) => callback(Boolean(val))),
+  removeWindowMaximizedListener: () => ipcRenderer.removeAllListeners('window:maximized-changed'),
+
   // Windows UAC Elevation APIs
   checkAdmin: () => ipcRenderer.invoke('app:check-admin'),
   relaunchAsAdmin: () => ipcRenderer.invoke('app:relaunch-admin'),

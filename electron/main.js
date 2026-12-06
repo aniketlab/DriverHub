@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeTheme } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -102,6 +102,7 @@ function createTray() {
 function createWindow() {
   const currentSettings = loadSettings();
   const isDark = currentSettings.theme === 'dark';
+  nativeTheme.themeSource = isDark ? 'dark' : 'light';
 
   mainWindow = new BrowserWindow({
     title: 'Driver Hub',
@@ -109,17 +110,26 @@ function createWindow() {
     height: 700,
     minWidth: 900,
     minHeight: 600,
+    backgroundColor: isDark ? '#141415' : '#fafafa',
     ...(getAppIconPath() ? { icon: getAppIconPath() } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
     },
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: isDark ? '#0f0f10' : '#ffffff',
-      symbolColor: isDark ? '#ededed' : '#171717',
-      height: 40
+    frame: false,
+    autoHideMenuBar: true
+  });
+
+  mainWindow.on('maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximized-changed', true);
+    }
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximized-changed', false);
     }
   });
 
@@ -400,16 +410,41 @@ function setupIpc() {
   });
 
   ipcMain.handle('settings:set-theme', (event, theme) => {
+    const isDark = theme === 'dark';
+    nativeTheme.themeSource = isDark ? 'dark' : 'light';
     if (mainWindow && !mainWindow.isDestroyed()) {
-      const isDark = theme === 'dark';
       try {
-        mainWindow.setTitleBarOverlay({
-          color: isDark ? '#0f0f10' : '#ffffff',
-          symbolColor: isDark ? '#ededed' : '#171717'
-        });
+        mainWindow.setBackgroundColor(isDark ? '#141415' : '#fafafa');
       } catch {}
     }
     return { success: true };
+  });
+
+  // Custom Frameless Window Caption Controls
+  ipcMain.handle('window:minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.minimize();
+    }
+  });
+
+  ipcMain.handle('window:toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return { maximized: false };
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+    return { maximized: mainWindow.isMaximized() };
+  });
+
+  ipcMain.handle('window:close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+  });
+
+  ipcMain.handle('window:is-maximized', () => {
+    return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
   });
 
   // Windows UAC Elevation APIs

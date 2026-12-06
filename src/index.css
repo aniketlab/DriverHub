@@ -630,6 +630,18 @@ html.dark[data-glass-mode="off"] {
   box-shadow: inset 0 1px 0 var(--dh-glass-edge);
 }
 
+.dh-floating-panel {
+  box-shadow: 0 8px 28px rgba(15, 23, 20, 0.065),
+              0 1px 3px rgba(15, 23, 20, 0.04),
+              inset 0 1px 0 var(--dh-glass-edge);
+}
+
+.dark .dh-floating-panel {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42),
+              0 2px 8px rgba(0, 0, 0, 0.24),
+              inset 0 1px 0 var(--dh-glass-edge);
+}
+
 .dh-glass-bar {
   background-color: var(--dh-glass-bar);
   border-color: var(--dh-glass-border);

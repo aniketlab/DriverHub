@@ -103,6 +103,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const [installingTarget, setInstallingTarget] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isElevating, setIsElevating] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
   const [settingsNavRequest, setSettingsNavRequest] = useState(null);
   const [appBuildInfo, setAppBuildInfo] = useState({
     isPortable: false,
@@ -350,7 +351,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     return () => mediaQuery.removeEventListener('change', handler);
   }, [theme]);
 
-  // Initial and reactive check for Windows Administrator elevation
+  // Initial and reactive check for Windows Administrator elevation & window state
   useEffect(() => {
     const checkAdminStatus = async () => {
       try {
@@ -368,6 +369,17 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       }
     };
     checkAdminStatus();
+
+    const api = window.electronAPI;
+    if (api?.windowIsMaximized) {
+      api.windowIsMaximized().then((m) => setIsMaximized(Boolean(m))).catch(() => {});
+    }
+    if (api?.onWindowMaximizedChanged) {
+      api.onWindowMaximizedChanged((m) => setIsMaximized(Boolean(m)));
+    }
+    return () => {
+      api?.removeWindowMaximizedListener?.();
+    };
   }, []);
 
   const openSettingsAbout = () => {
@@ -1410,8 +1422,14 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         }}
       />
 
-      {/* 1. TOP UNIFIED TITLE BAR (Controllable Liquid Glass Chrome) */}
-      <header className="h-10 w-full dh-glass-header border-b flex items-center justify-between px-4 select-none drag-region shrink-0 z-40 transition-colors">
+      {/* 1. TOP UNIFIED TITLE BAR (Continuous edge-to-edge Liquid Glass Chrome) */}
+      <header
+        onDoubleClick={(e) => {
+          if (e.target.closest('.no-drag-region')) return;
+          window.electronAPI?.windowToggleMaximize?.();
+        }}
+        className="h-10 w-full dh-glass-header border-b flex items-center justify-between pl-4 pr-0 select-none drag-region shrink-0 z-40 transition-colors"
+      >
         <div className="flex items-center gap-2 no-drag-region" data-icon-trigger>
           <span className="w-6 h-6 rounded-md bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center shrink-0">
             <MonitorSmartphone className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1425,14 +1443,54 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </span>
           </div>
         </div>
-        {/* Windows Titlebar Controls Placement Area */}
-        <div className="w-36 h-full" />
+
+        {/* Custom Seamless Windows Caption Controls (Zero broken titleBarOverlay step) */}
+        <div className="flex items-stretch h-full no-drag-region shrink-0">
+          <button
+            type="button"
+            aria-label="Minimize window"
+            onClick={() => window.electronAPI?.windowMinimize?.()}
+            className="w-11 h-full flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-[#ededed] transition-colors cursor-pointer"
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+              <path d="M1.5 5.25H8.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+            onClick={() => window.electronAPI?.windowToggleMaximize?.()}
+            className="w-11 h-full flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-[#ededed] transition-colors cursor-pointer"
+          >
+            {isMaximized ? (
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                <path d="M3 2.5H7.5V7" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round" />
+                <rect x="1.5" y="3.5" width="5" height="5" rx="0.6" stroke="currentColor" strokeWidth="1.05" />
+              </svg>
+            ) : (
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                <rect x="1.75" y="1.75" width="6.5" height="6.5" rx="0.7" stroke="currentColor" strokeWidth="1.05" />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-label="Close window"
+            onClick={() => window.electronAPI?.windowClose?.()}
+            className="w-11 h-full flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] hover:bg-[#e81123] hover:text-white transition-colors cursor-pointer"
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+              <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       {/* 2. BODY CONTAINER BELOW TITLE BAR */}
       <div className="flex flex-1 overflow-hidden h-[calc(100vh-40px)] w-full relative z-10">
-        {/* LEFT SIDEBAR (Controllable Liquid Glass Chrome) */}
-        <div className="w-60 dh-glass-chrome border-r flex flex-col justify-between p-4 h-full relative z-10 no-drag-region shrink-0 transition-colors select-none">
+        {/* LEFT FLOATING GLASS SIDEBAR ISLAND */}
+        <aside className="py-3 pl-3 pr-0 h-full relative z-10 no-drag-region shrink-0 select-none flex">
+          <div className="w-[224px] dh-glass-chrome dh-floating-panel border rounded-2xl flex flex-col justify-between p-3.5 h-full transition-colors overflow-y-auto no-scrollbar">
           <div className="flex flex-col gap-3">
             <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
               <button
@@ -1545,9 +1603,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               </button>
             )}
           </div>
-        </div>
-
-        {/* CENTER CONTENT VIEWS CONTAINER WITH SCROLL RESET */}
+          </div>
+        </aside>
         <div ref={viewsContainerRef} className="flex-1 h-full min-w-0 flex overflow-hidden relative">
           {/* VIEW 1: Device Monitor */}
           <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Monitor' ? "animate-motion-tab-enter" : "hidden")}>
@@ -1634,7 +1691,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         {/* VIEW 5: Dashboard */}
         <div className={cn("flex-1 h-full min-w-0 flex select-none", activeTab === 'Dashboard' ? "animate-motion-tab-enter" : "hidden")}>
             {/* MAIN CONTENT AREA */}
-            <motion.div layoutScroll className="flex-1 flex flex-col h-full bg-transparent relative p-6 pt-5 no-drag-region overflow-y-auto min-w-[480px] select-none">
+            <motion.div layoutScroll className="flex-1 flex flex-col h-full bg-transparent relative px-5 pt-5 pb-6 no-drag-region overflow-y-auto min-w-[380px] select-none">
               <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-4">
           
           {/* Header Row */}
@@ -2150,8 +2207,9 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         </div>
       </motion.div>
 
-      {/* RIGHT SIDEBAR: DEVICE MONITOR */}
-        <div className="w-[272px] dh-glass-chrome border-l p-5 h-full flex flex-col relative z-10 no-drag-region shrink-0 transition-colors select-none">
+      {/* RIGHT FLOATING GLASS SIDEBAR: DEVICE MONITOR */}
+      <aside className="py-3 pr-3 pl-0 h-full relative z-10 no-drag-region shrink-0 select-none flex">
+        <div className="w-[258px] dh-glass-chrome dh-floating-panel border rounded-2xl p-4 h-full flex flex-col transition-colors overflow-y-auto no-scrollbar">
         <div className="flex items-center justify-between mb-3">
           <h4 className="font-medium text-neutral-800 dark:text-[#ededed] text-[13px]">{t('monitor.title')}</h4>
           <span className="flex h-2 w-2 relative">
@@ -2248,7 +2306,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             hasError={deviceStatus.unisocError}
           />
         </div>
-      </div>
+        </div>
+      </aside>
     </div>
   </div>
 </div>
