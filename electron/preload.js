@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   scanPc: () => ipcRenderer.invoke('scan-pc'),
@@ -66,16 +66,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setMirrorDisplayPower: (on) => ipcRenderer.invoke('mirror:display-power', Boolean(on)),
   rotateMirrorDevice: () => ipcRenderer.invoke('mirror:rotate'),
   setMirrorAudio: (enabled) => ipcRenderer.invoke('mirror:set-audio', Boolean(enabled)),
+  getDroppedFilePath: (file) => (webUtils && typeof webUtils.getPathForFile === 'function')
+    ? webUtils.getPathForFile(file)
+    : (file?.path || ''),
+  dropMirrorFiles: (filePaths) => ipcRenderer.invoke('mirror:drop-files', filePaths),
   captureMirrorScreenshot: () => ipcRenderer.invoke('mirror:screenshot'),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
   onMirrorStreamMeta: (callback) => ipcRenderer.on('mirror:stream-meta', (_e, val) => callback(val)),
   onMirrorVideoChunk: (callback) => ipcRenderer.on('mirror:video-chunk', (_e, val) => callback(val)),
+  onMirrorDropProgress: (callback) => ipcRenderer.on('mirror:drop-progress', (_e, val) => callback(val)),
   onMirrorDownloadProgress: (callback) => ipcRenderer.on('mirror:download-progress', (_e, val) => callback(val)),
   removeMirrorListeners: () => {
     ipcRenderer.removeAllListeners('mirror:state-changed');
     ipcRenderer.removeAllListeners('mirror:stream-meta');
     ipcRenderer.removeAllListeners('mirror:video-chunk');
+    ipcRenderer.removeAllListeners('mirror:drop-progress');
     ipcRenderer.removeAllListeners('mirror:download-progress');
   },
 

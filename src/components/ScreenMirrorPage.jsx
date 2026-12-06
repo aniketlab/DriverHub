@@ -20,7 +20,8 @@ import {
   ExternalLink,
   DeviceRotate,
   Maximize2,
-  Minimize2
+  Minimize2,
+  PackageImport
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -99,8 +100,11 @@ export function ScreenMirrorPage({
   const [rotateToggled, setRotateToggled] = useState(false);
   const [liveFps, setLiveFps] = useState(0);
   const [isPowerHolding, setIsPowerHolding] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [dropStatus, setDropStatus] = useState(null);
 
   const stageRef = useRef(null);
+  const dragDepthRef = useRef(0);
   const canvasRef = useRef(null);
   const canvasCtxRef = useRef(null);
   const hasRenderedRef = useRef(false);
@@ -307,7 +311,21 @@ export function ScreenMirrorPage({
         setSyncProgress(prog);
       });
     }
+    if (api?.onMirrorDropProgress) {
+      api.onMirrorDropProgress((prog) => {
+        setDropStatus(prog?.active ? prog : null);
+      });
+    }
+    const preventWindowDropNav = (e) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragover', preventWindowDropNav);
+    window.addEventListener('drop', preventWindowDropNav);
     return () => {
+      window.removeEventListener('dragover', preventWindowDropNav);
+      window.removeEventListener('drop', preventWindowDropNav);
       api?.removeMirrorListeners?.();
       resetDecoder();
     };
@@ -639,7 +657,7 @@ export function ScreenMirrorPage({
     if (isSyncingEngine) return;
     haptic.tick();
     setIsSyncingEngine(true);
-    setSyncProgress({ percent: 5, message: 'Checking Genymobile/scrcpy...' });
+    setSyncProgress({ percent: 5, message: 'Checking DriverHub GitHub manifest...' });
     try {
       const res = await window.electronAPI?.syncScrcpyEngine?.();
       if (res?.success) {
@@ -659,6 +677,73 @@ export function ScreenMirrorPage({
     } finally {
       setIsSyncingEngine(false);
       setTimeout(() => setSyncProgress(null), 1200);
+    }
+  };
+
+  const handleStageDragEnter = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleStageDragOver = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleStageDragLeave = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleStageDrop = async (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+
+    if (!isAdbReady) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-drop-noadb',
+        type: 'warning',
+        body: 'Connect an authorized ADB phone before dropping APKs or files.'
+      });
+      return;
+    }
+
+    const fileList = Array.from(e.dataTransfer.files);
+    const paths = fileList
+      .map(f => window.electronAPI?.getDroppedFilePath?.(f) || f.path || '')
+      .filter(Boolean);
+
+    if (paths.length === 0) {
+      onNotifyToast?.({ uniqueID: 'mirror-drop-empty', type: 'warning', body: 'Could not resolve dropped file path.' });
+      return;
+    }
+
+    haptic.tick();
+    const res = await window.electronAPI?.dropMirrorFiles?.(paths);
+    if (res?.success) {
+      const parts = [];
+      if (res.installedCount > 0) parts.push(`Installed ${res.installedCount} APK`);
+      if (res.pushedCount > 0) parts.push(`Sent ${res.pushedCount} file(s) to Downloads`);
+      const summary = parts.join(' & ') || 'Transfer completed cleanly';
+      addLog?.('success', summary);
+      onNotifyToast?.({ uniqueID: 'mirror-drop-ok', type: 'success', body: summary });
+    } else {
+      const msg = res?.error || 'Could not transfer dropped file.';
+      addLog?.('warning', msg);
+      onNotifyToast?.({ uniqueID: 'mirror-drop-err', type: 'warning', body: msg });
     }
   };
 
@@ -769,12 +854,16 @@ export function ScreenMirrorPage({
       {/* MAIN TWIN FLOATING PANELS */}
       <div className="flex-1 min-h-0 px-6 pt-2.5 pb-2.5 flex flex-col">
         <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
-          {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS (Supports Expand / Full View) */}
+          {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS + DRAG & DROP */}
           <div
+            onDragEnter={handleStageDragEnter}
+            onDragOver={handleStageDragOver}
+            onDragLeave={handleStageDragLeave}
+            onDrop={handleStageDrop}
             className={cn(
               isExpandedStage
                 ? 'absolute inset-x-6 top-3 bottom-3 z-50 rounded-2xl border p-3.5 flex flex-col justify-between gap-2 overflow-hidden bg-[#fafafa] dark:bg-[#141416] border-black/[0.1] dark:border-white/[0.1] shadow-2xl'
-                : 'col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden'
+                : 'col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden relative'
             )}
           >
             <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
@@ -844,6 +933,23 @@ export function ScreenMirrorPage({
                     <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
                     <div className="text-xs font-medium text-white">Starting scrcpy video stream...</div>
                     <div className="text-[10.5px] font-mono text-emerald-300/80">Waiting for first H.264 keyframe</div>
+                  </div>
+                )}
+
+                {/* Drag & Drop Install / Push Overlay */}
+                {(isDragOver || dropStatus?.active) && (
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#061811]/88 backdrop-blur-sm border-2 border-dashed border-emerald-400/70 rounded-[17px] text-center px-4 gap-2.5 pointer-events-none">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                      {dropStatus?.active ? <Loader2 className="w-5 h-5 animate-spin" /> : <PackageImport className="w-5 h-5" />}
+                    </div>
+                    <div className="text-xs font-semibold text-white">
+                      {dropStatus?.active ? dropStatus.statusText : 'Drop APK to Install'}
+                    </div>
+                    <p className="text-[10.5px] text-emerald-200/80 leading-snug">
+                      {dropStatus?.active
+                        ? `Item ${dropStatus.current} of ${dropStatus.total}`
+                        : 'Any non-APK file pushes to /sdcard/Download'}
+                    </p>
                   </div>
                 )}
 
@@ -1065,7 +1171,7 @@ export function ScreenMirrorPage({
               </div>
 
               <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-relaxed">
-                Streams direct hardware H.264 video from <span className="font-mono">scrcpy-server</span> over Driver Hub’s bundled <span className="font-mono">adb.exe</span>.
+                Curated via DriverHub GitHub manifest using bundled <span className="font-mono">adb.exe</span> — drop <span className="font-mono">.apk</span> or files onto the phone screen anytime.
               </p>
 
               {syncProgress && (

@@ -1,6 +1,14 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T00:00:00.000Z",
+  "updatedAt": "2026-12-07T00:00:00.000Z",
+  "scrcpy": {
+    "version": "5.0.1",
+    "assetName": "scrcpy-win64-v5.0.1.zip",
+    "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/scrcpy-win64-v5.0.1.zip",
+    "fallbackUrl": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip",
+    "sha256": null,
+    "notes": "Verified with Driver Hub WebCodecs H.264 mirror protocol"
+  },
   "packages": {
     "adb": {
       "id": "adb",

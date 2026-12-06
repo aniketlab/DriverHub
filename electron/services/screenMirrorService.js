@@ -15,6 +15,7 @@ const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
 const SCRCPY_CACHE_DIR = path.join(APP_DATA_DIR, 'scrcpy');
 const CAPTURES_DIR = path.join(APP_DATA_DIR, 'captures');
+const DRIVERHUB_MANIFEST_URL = 'https://raw.githubusercontent.com/aniketlab/DriverHub/master/electron/data/drivers_manifest.json';
 const GITHUB_SCRCPY_LATEST = 'https://api.github.com/repos/Genymobile/scrcpy/releases/latest';
 const FALLBACK_SCRCPY_URL = 'https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip';
 
@@ -1034,7 +1035,128 @@ export async function captureMirrorScreenshot() {
 }
 
 /**
- * Sync latest official Genymobile scrcpy Windows zip into AppData cache.
+ * Handle files dragged & dropped onto Screen Mirror:
+ * - `.apk` files install cleanly onto the device (`adb install -r`)
+ * - All other files push directly into `/sdcard/Download/` with Android MediaScanner notification
+ */
+export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
+  const sendDropProgress = (payload) => {
+    if (sender && !sender.isDestroyed()) {
+      try {
+        sender.send('mirror:drop-progress', payload);
+      } catch {}
+    }
+  };
+
+  try {
+    const cleanPaths = (Array.isArray(filePaths) ? filePaths : [filePaths])
+      .map(p => String(p || '').trim())
+      .filter((p) => {
+        if (!p) return false;
+        try {
+          return fs.statSync(p).isFile();
+        } catch {
+          return false;
+        }
+      });
+
+    if (cleanPaths.length === 0) {
+      return { success: false, error: 'Drop valid .apk or regular files onto the mirror display.' };
+    }
+
+    const adbCheck = await queryAuthorizedAdbDevice().catch((err) => ({ ok: false, reason: err.message }));
+    if (!adbCheck.ok) {
+      return { success: false, error: adbCheck.reason };
+    }
+
+    const adb = getAdbPath();
+    const results = [];
+    let installedCount = 0;
+    let pushedCount = 0;
+
+    for (let i = 0; i < cleanPaths.length; i++) {
+      const fp = cleanPaths[i];
+      const base = path.basename(fp);
+      const isApk = /\.apk$/i.test(base);
+
+      sendDropProgress({
+        active: true,
+        current: i + 1,
+        total: cleanPaths.length,
+        fileName: base,
+        kind: isApk ? 'apk' : 'file',
+        statusText: isApk ? `Installing ${base}...` : `Sending ${base} to Downloads...`
+      });
+
+      if (isApk) {
+        try {
+          const { stdout, stderr } = await execFilePromise(
+            adb,
+            ['-s', adbCheck.serial, 'install', '-r', fp],
+            { timeout: 120000, maxBuffer: 4 * 1024 * 1024 }
+          );
+          const combined = `${stdout || ''} ${stderr || ''}`.trim();
+          const ok = /success/i.test(combined);
+          if (ok) {
+            installedCount++;
+            appendLog(`Installed APK via drag & drop: ${base}`);
+          } else {
+            appendLog(`APK install failed (${base}): ${combined}`);
+          }
+          results.push({ fileName: base, kind: 'apk', success: ok, message: combined || (ok ? 'Installed' : 'Install failed') });
+        } catch (err) {
+          const msg = `${err.stderr || err.stdout || err.message}`.trim();
+          appendLog(`APK install error (${base}): ${msg}`);
+          results.push({ fileName: base, kind: 'apk', success: false, message: msg });
+        }
+      } else {
+        try {
+          const safeRemoteName = base.replace(/[\r\n]/g, '_');
+          const remotePath = `/sdcard/Download/${safeRemoteName}`;
+          const { stdout, stderr } = await execFilePromise(
+            adb,
+            ['-s', adbCheck.serial, 'push', fp, remotePath],
+            { timeout: 120000, maxBuffer: 4 * 1024 * 1024 }
+          );
+          try {
+            await execFilePromise(
+              adb,
+              ['-s', adbCheck.serial, 'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', `file://${remotePath}`],
+              { timeout: 5000 }
+            );
+          } catch {}
+          pushedCount++;
+          appendLog(`Sent file to ${remotePath}`);
+          results.push({ fileName: base, kind: 'file', success: true, remotePath, message: `${stdout || stderr || 'Sent cleanly'}`.trim() });
+        } catch (err) {
+          const msg = `${err.stderr || err.stdout || err.message}`.trim();
+          appendLog(`File push error (${base}): ${msg}`);
+          results.push({ fileName: base, kind: 'file', success: false, message: msg });
+        }
+      }
+    }
+
+    emitMirrorState(sender);
+    sendDropProgress({ active: false });
+
+    const anyOk = results.some(r => r.success);
+    return {
+      success: anyOk,
+      total: results.length,
+      installedCount,
+      pushedCount,
+      results,
+      error: anyOk ? null : (results[0]?.message || 'Transfer failed.')
+    };
+  } catch (err) {
+    sendDropProgress({ active: false });
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Sync scrcpy runtime prioritizing DriverHub's curated GitHub manifest (`aniketlab/DriverHub`),
+ * falling back cleanly to pinned mirror/Genymobile asset only when needed.
  */
 export async function syncScrcpyOnline(sender = null) {
   const sendProgress = (pct, message) => {
@@ -1046,30 +1168,66 @@ export async function syncScrcpyOnline(sender = null) {
   };
 
   try {
-    sendProgress(5, 'Checking latest Genymobile/scrcpy release...');
+    sendProgress(5, 'Checking DriverHub GitHub manifest...');
     let downloadUrl = FALLBACK_SCRCPY_URL;
+    let fallbackUrl = FALLBACK_SCRCPY_URL;
     let latestVersion = '5.0.1';
+    let expectedSha256 = null;
+    let manifestSource = 'DriverHub-GitHub';
 
     try {
-      const res = await fetch(GITHUB_SCRCPY_LATEST, {
+      const mRes = await fetch(`${DRIVERHUB_MANIFEST_URL}?t=${Date.now()}`, {
         headers: { 'User-Agent': 'DriverHub-Desktop' }
       });
-      if (res.ok) {
-        const rel = await res.json();
-        const asset = (rel.assets || []).find(a => /scrcpy-win64-.*\.zip$/i.test(a.name));
-        if (asset?.browser_download_url) {
-          downloadUrl = asset.browser_download_url;
-          latestVersion = String(rel.tag_name || latestVersion).replace(/^v/i, '');
+      if (mRes.ok) {
+        const manifest = await mRes.json();
+        if (manifest?.scrcpy?.version) {
+          latestVersion = String(manifest.scrcpy.version).replace(/^v/i, '');
+        }
+        if (manifest?.scrcpy?.downloadUrl) {
+          downloadUrl = manifest.scrcpy.downloadUrl;
+        }
+        if (manifest?.scrcpy?.fallbackUrl) {
+          fallbackUrl = manifest.scrcpy.fallbackUrl;
+        }
+        if (manifest?.scrcpy?.sha256) {
+          expectedSha256 = String(manifest.scrcpy.sha256).trim().toLowerCase();
         }
       }
     } catch {}
 
+    // Fallback check against Genymobile/scrcpy only if manifest provided neither URL
+    if (!downloadUrl) {
+      try {
+        const res = await fetch(GITHUB_SCRCPY_LATEST, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
+        if (res.ok) {
+          const rel = await res.json();
+          const asset = (rel.assets || []).find(a => /scrcpy-win64-.*\.zip$/i.test(a.name));
+          if (asset?.browser_download_url) {
+            downloadUrl = asset.browser_download_url;
+            latestVersion = String(rel.tag_name || latestVersion).replace(/^v/i, '');
+            manifestSource = 'Genymobile/scrcpy';
+          }
+        }
+      } catch {}
+    }
+
     sendProgress(20, `Downloading scrcpy v${latestVersion}...`);
-    const dl = await fetch(downloadUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
+    let dl = await fetch(downloadUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
+    if (!dl.ok && fallbackUrl && fallbackUrl !== downloadUrl) {
+      dl = await fetch(fallbackUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
+    }
     if (!dl.ok) {
       throw new Error(`HTTP ${dl.status} downloading scrcpy`);
     }
     const buf = Buffer.from(await dl.arrayBuffer());
+    if (expectedSha256) {
+      const actualHash = crypto.createHash('sha256').update(buf).digest('hex').toLowerCase();
+      if (actualHash !== expectedSha256) {
+        throw new Error('scrcpy archive SHA-256 verification mismatch.');
+      }
+    }
+
     const tmpZip = path.join(os.tmpdir(), `driverhub-scrcpy-${Date.now()}.zip`);
     const tmpDir = path.join(os.tmpdir(), `driverhub-scrcpy-dir-${Date.now()}`);
     fs.writeFileSync(tmpZip, buf);
@@ -1092,7 +1250,7 @@ export async function syncScrcpyOnline(sender = null) {
     }
     fs.writeFileSync(
       path.join(SCRCPY_CACHE_DIR, 'version.json'),
-      JSON.stringify({ version: latestVersion, source: 'Genymobile/scrcpy', syncedAt: new Date().toISOString() }, null, 2),
+      JSON.stringify({ version: latestVersion, source: manifestSource, syncedAt: new Date().toISOString() }, null, 2),
       'utf8'
     );
 
