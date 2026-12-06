@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T19:35:32.639Z",
+  "updatedAt": "2026-12-06T19:37:25.424Z",
   "scrcpy": {
     "version": "5.0.1",
     "majorSeries": 5,
@@ -31,7 +31,7 @@
       "bundled": true,
       "assetName": "driverhub-google_usb.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-google_usb.zip",
-      "sha256": "78b086bca6a39d866fc18468e484181179b5f843dbb44b3bc7b26c64ef9a7337",
+      "sha256": "7e64a06cc796155f8120881d6d63df06202ea40ba52afbd959c545d2a68cdf65",
       "changelog": "WHCP-signed Google, Xiaomi (VID_2717), OPPO, Realme, OnePlus, Motorola, MTK, and Qualcomm ADB interface."
     },
     "google_bootloader": {
@@ -42,7 +42,7 @@
       "bundled": true,
       "assetName": "driverhub-google_bootloader.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-google_bootloader.zip",
-      "sha256": "507530173d7b929d6c1c7aec755996cf5ef869d33ed91ed23d15488d93814f20",
+      "sha256": "d93ebd8bed8d36a87144bee5cbbabdc297f9981f870f4ed25d9c07a990b3dac1",
       "changelog": "WHCP-signed Fastboot & Bootloader WinUSB + Motorola serial & USB network drivers."
     },
     "samsung_usb": {
@@ -64,7 +64,7 @@
       "bundled": true,
       "assetName": "driverhub-mtk.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-mtk.zip",
-      "sha256": "5c8ff376196fd03c74e0c3cfa228555dd46f1f0c261dd666fa80d18ecb43b08a",
+      "sha256": "df6e9b26ced026f1b7f2b3768d155b575a3c1d322dd3cce118bb888064292d85",
       "changelog": "WHCP-signed MediaTek USB VCOM / Preloader (PID_2000 & DA USB) COM port driver."
     },
     "mtk_brom": {
@@ -75,7 +75,7 @@
       "bundled": true,
       "assetName": "driverhub-mtk.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-mtk.zip",
-      "sha256": "5c8ff376196fd03c74e0c3cfa228555dd46f1f0c261dd666fa80d18ecb43b08a",
+      "sha256": "df6e9b26ced026f1b7f2b3768d155b575a3c1d322dd3cce118bb888064292d85",
       "changelog": "WHCP-signed MediaTek BootROM (PID_0003) USB serial flashing & unbrick driver."
     },
     "unisoc_spd": {
@@ -86,7 +86,7 @@
       "bundled": true,
       "assetName": "driverhub-unisoc_spd.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-unisoc_spd.zip",
-      "sha256": "576efaa1b1aea6306e637f7b51145380b1e3a8cc7e01e69ca5719d49262026b6",
+      "sha256": "df7261435fd762c2aa642f5b61f6d6b33926d826418ae12e1fdb62fb01a06b2a",
       "changelog": "WHCP-signed Unisoc / Spreadtrum ADB, VCOM Diag, and USB Modem drivers."
     },
     "qualcomm_9008": {
@@ -97,7 +97,7 @@
       "bundled": true,
       "assetName": "driverhub-qualcomm_9008.zip",
       "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/driverhub-qualcomm_9008.zip",
-      "sha256": "67eaa3c11845bb282d7122a62ea68d67f3fb94f4af9ad5653f717a989dedda23",
+      "sha256": "0bcec9a59fe6a7ab1dadcc4f919a773ec4de8f4e389be7db88cdb59cabed84d9",
       "changelog": "WHCP-signed Qualcomm EDL 9008 serial loader + Diagnostics Modem (qcmdm) drivers."
     },
     "usbdk": {
