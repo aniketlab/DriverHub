@@ -4,6 +4,7 @@ import os from 'os';
 import { execFile } from 'child_process';
 import util from 'util';
 import { getAdbExecutable } from './deviceActionService.js';
+import { classifyDevicePackage, isPackageProtected } from './bloatIntelligence.js';
 
 const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
@@ -26,67 +27,6 @@ const BATTERY_STATUS_MAP = {
   4: 'Not charging',
   5: 'Full'
 };
-
-export const PROTECTED_PACKAGES = new Set([
-  'android',
-  'com.android.systemui',
-  'com.android.phone',
-  'com.android.settings',
-  'com.android.vending',
-  'com.google.android.gms',
-  'com.google.android.gsf',
-  'com.android.providers.settings',
-  'com.android.providers.telephony',
-  'com.android.providers.contacts',
-  'com.android.inputmethod.latin'
-]);
-
-/**
- * Curated Android OEM bloatware and system package reference catalog.
- * Only Safe and Advanced tiers can be modified; Protected entries stay locked.
- */
-const DEBLOAT_CATALOG = [
-  // Safe tier (Green)
-  { packageName: 'com.facebook.system', label: 'Facebook App Installer', vendor: 'Meta', tier: 'safe', desc: 'OEM background app installer stub' },
-  { packageName: 'com.facebook.appmanager', label: 'Facebook App Manager', vendor: 'Meta', tier: 'safe', desc: 'Silent background updater for Meta apps' },
-  { packageName: 'com.facebook.services', label: 'Facebook Services', vendor: 'Meta', tier: 'safe', desc: 'Background notification & telemetry service' },
-  { packageName: 'com.facebook.katana', label: 'Facebook Preinstall', vendor: 'Meta', tier: 'safe', desc: 'Preloaded social app (safe to remove)' },
-  { packageName: 'com.miui.msa.global', label: 'MSA Ad Telemetry Daemon', vendor: 'Xiaomi / HyperOS', tier: 'safe', desc: 'MIUI System Ads recommendation service' },
-  { packageName: 'com.miui.analytics', label: 'MIUI Analytics Engine', vendor: 'Xiaomi / HyperOS', tier: 'safe', desc: 'Background usage analytics collector' },
-  { packageName: 'com.miui.daemon', label: 'MIUI Telemetry Daemon', vendor: 'Xiaomi / HyperOS', tier: 'safe', desc: 'Persistent OEM logging background process' },
-  { packageName: 'com.xiaomi.joyose', label: 'Xiaomi Joyose Ad/Game Helper', vendor: 'Xiaomi / HyperOS', tier: 'safe', desc: 'Advertising & promotional push helper' },
-  { packageName: 'com.xiaomi.mipicks', label: 'GetApps Store', vendor: 'Xiaomi / HyperOS', tier: 'safe', desc: 'Redundant OEM app marketplace' },
-  { packageName: 'com.netflix.mediaclient', label: 'Netflix Preinstall', vendor: 'Partner', tier: 'safe', desc: 'Bundled streaming client (reinstallable from Play)' },
-  { packageName: 'com.netflix.partner.activation', label: 'Netflix Partner Stub', vendor: 'Partner', tier: 'safe', desc: 'Preload activation listener' },
-  { packageName: 'com.microsoft.appmanager', label: 'Link to Windows Preload', vendor: 'Microsoft', tier: 'safe', desc: 'OEM companion preload service' },
-  { packageName: 'com.samsung.android.bixby.agent', label: 'Bixby Voice Assistant', vendor: 'Samsung One UI', tier: 'safe', desc: 'Bixby wake listener and assistant overlay' },
-  { packageName: 'com.samsung.android.app.spage', label: 'Samsung Free / Upday', vendor: 'Samsung One UI', tier: 'safe', desc: 'Homescreen -1 advertising feed' },
-  { packageName: 'com.samsung.android.game.gos', label: 'Samsung Game Optimizing Service', vendor: 'Samsung One UI', tier: 'safe', desc: 'Background thermal throttling & telemetry service' },
-  { packageName: 'com.samsung.android.mapsagent', label: 'Samsung App Recommendations', vendor: 'Samsung One UI', tier: 'safe', desc: 'Setup app recommendation push agent' },
-  { packageName: 'com.heytap.market', label: 'App Market (ColorOS / RealmeUI)', vendor: 'OPPO / Realme', tier: 'safe', desc: 'OEM promotional app market' },
-  { packageName: 'com.oppo.quicksearchbox', label: 'ColorOS Global Search Ads', vendor: 'OPPO / Realme', tier: 'safe', desc: 'Search suggestions & ad cards' },
-  { packageName: 'com.glance.internet', label: 'Glance Lockscreen Magazine', vendor: 'OEM', tier: 'safe', desc: 'Lockscreen rotating ads & news stories' },
-  { packageName: 'com.transsion.phoenix', label: 'Phoenix Browser Preload', vendor: 'Transsion / Infinix / Tecno', tier: 'safe', desc: 'Preinstalled browser with push notifications' },
-  { packageName: 'com.aura.oobe.motorola', label: 'Motorola App Box (Aura)', vendor: 'Motorola', tier: 'safe', desc: 'App setup prompt & sponsored suggestions' },
-
-  // Advanced tier (Amber — optional OEM tools)
-  { packageName: 'com.miui.videoplayer', label: 'Mi Video Player', vendor: 'Xiaomi / HyperOS', tier: 'advanced', desc: 'Default video player with online feed' },
-  { packageName: 'com.miui.player', label: 'Mi Music Player', vendor: 'Xiaomi / HyperOS', tier: 'advanced', desc: 'Default music app with ads' },
-  { packageName: 'com.miui.weather2', label: 'MIUI Weather', vendor: 'Xiaomi / HyperOS', tier: 'advanced', desc: 'System weather app (needed for weather widget)' },
-  { packageName: 'com.google.android.apps.tachyon', label: 'Google Meet / Duo', vendor: 'Google', tier: 'advanced', desc: 'Bundled video calling client' },
-  { packageName: 'com.google.android.videos', label: 'Google TV / Play Movies', vendor: 'Google', tier: 'advanced', desc: 'Preloaded Google TV client' },
-  { packageName: 'com.samsung.android.aremoji', label: 'Samsung AR Emoji', vendor: 'Samsung One UI', tier: 'advanced', desc: 'Camera AR avatar sticker module' },
-  { packageName: 'com.samsung.android.arzone', label: 'Samsung AR Zone', vendor: 'Samsung One UI', tier: 'advanced', desc: 'AR doodle & deco pic launcher' },
-  { packageName: 'com.samsung.android.oneconnect', label: 'SmartThings Preload', vendor: 'Samsung One UI', tier: 'advanced', desc: 'IoT device companion framework' },
-  { packageName: 'com.heytap.cloud', label: 'HeyTap Cloud Sync', vendor: 'OPPO / Realme', tier: 'advanced', desc: 'OEM cloud backup client (keep if using HeyTap)' },
-
-  // Protected tier (Red — locked to prevent bootloop)
-  { packageName: 'com.android.systemui', label: 'Android System UI', vendor: 'AOSP Core', tier: 'protected', desc: 'Locked — status bar, lockscreen & navigation UI' },
-  { packageName: 'com.google.android.gms', label: 'Google Play Services', vendor: 'Google Core', tier: 'protected', desc: 'Locked — required by Play Store & banking apps' },
-  { packageName: 'com.android.vending', label: 'Google Play Store', vendor: 'Google Core', tier: 'protected', desc: 'Locked — primary app installer store' },
-  { packageName: 'com.android.phone', label: 'Phone / Cellular Stack', vendor: 'AOSP Core', tier: 'protected', desc: 'Locked — calls, SIM, and mobile radio service' },
-  { packageName: 'com.android.settings', label: 'System Settings', vendor: 'AOSP Core', tier: 'protected', desc: 'Locked — critical OS configuration interface' }
-];
 
 function getAdbPath() {
   return String(getAdbExecutable() || 'adb').replace(/^"|"$/g, '').trim() || 'adb';
@@ -281,7 +221,8 @@ export async function getHardwareDiagnostics() {
 }
 
 /**
- * Scan connected ADB device packages and cross-reference against the safe debloater catalog.
+ * Scan ONLY the REAL packages currently installed, disabled, or restorable on the connected ADB phone.
+ * Returns an empty list when no device is attached (no static mockup entries).
  */
 export async function scanDebloatPackages() {
   const adb = getAdbPath();
@@ -293,14 +234,40 @@ export async function scanDebloatPackages() {
     if (!hasDevice) {
       return {
         connected: false,
-        packages: DEBLOAT_CATALOG.map(p => ({ ...p, status: p.tier === 'protected' ? 'protected' : 'preview' }))
+        brand: null,
+        model: null,
+        packages: [],
+        historyCount: history.size
       };
     }
 
-    const [{ stdout: activeOut }, { stdout: allUsersOut }] = await Promise.all([
-      execFilePromise(adb, ['shell', 'pm', 'list', 'packages'], { timeout: 6000 }),
-      execFilePromise(adb, ['shell', 'pm', 'list', 'packages', '-u'], { timeout: 6000 })
-    ]);
+    const shellScript = [
+      'echo ===START_META===',
+      'echo "brand=$(getprop ro.product.brand)"',
+      'echo "model=$(getprop ro.product.model)"',
+      'echo ===START_ACTIVE===',
+      'pm list packages 2>/dev/null',
+      'echo ===START_THIRD===',
+      'pm list packages -3 2>/dev/null',
+      'echo ===START_DISABLED===',
+      'pm list packages -d 2>/dev/null',
+      'echo ===START_ALL===',
+      'pm list packages -u 2>/dev/null'
+    ].join('; ');
+
+    const { stdout } = await execFilePromise(adb, ['shell', shellScript], {
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 8000
+    });
+    const raw = String(stdout || '');
+
+    const metaText = splitSection(raw, 'META', 'ACTIVE');
+    let brand = '';
+    let model = '';
+    for (const line of metaText.split(/\r?\n/)) {
+      if (line.startsWith('brand=')) brand = line.slice(6).trim();
+      if (line.startsWith('model=')) model = line.slice(6).trim();
+    }
 
     const parseList = (txt) =>
       new Set(
@@ -310,34 +277,58 @@ export async function scanDebloatPackages() {
           .filter(Boolean)
       );
 
-    const activeSet = parseList(activeOut);
-    const allKnownSet = parseList(allUsersOut);
+    const activeSet = parseList(splitSection(raw, 'ACTIVE', 'THIRD'));
+    const thirdSet = parseList(splitSection(raw, 'THIRD', 'DISABLED'));
+    const disabledSet = parseList(splitSection(raw, 'DISABLED', 'ALL'));
+    const allUserZeroHistorySet = parseList(splitSection(raw, 'ALL', null));
 
-    const resolved = DEBLOAT_CATALOG.map((entry) => {
-      const isInstalled = activeSet.has(entry.packageName);
-      const isKnownUninstalled = !isInstalled && (allKnownSet.has(entry.packageName) || history.has(entry.packageName));
-      return {
-        ...entry,
-        status: isInstalled ? 'installed' : isKnownUninstalled ? 'removed' : 'not_present'
-      };
-    });
+    const combined = new Set([...activeSet, ...disabledSet, ...allUserZeroHistorySet]);
+    const brandDisplay = brand ? brand.charAt(0).toUpperCase() + brand.slice(1) : '';
 
-    // Prioritize items installed or previously removed on this device first
+    const resolved = [];
+    for (const pkg of combined) {
+      const isThirdParty = thirdSet.has(pkg);
+      const isDisabled = disabledSet.has(pkg);
+      const isInstalled = activeSet.has(pkg);
+      const isRemoved = !isInstalled && !isDisabled && (allUserZeroHistorySet.has(pkg) || history.has(pkg));
+
+      const status = isRemoved ? 'removed' : isDisabled ? 'disabled' : 'installed';
+      const meta = classifyDevicePackage(pkg, { isThirdParty, deviceBrand: brandDisplay });
+
+      resolved.push({
+        ...meta,
+        isThirdParty,
+        status,
+        desc: meta.reason
+      });
+    }
+
+    // Prioritize phone's detected bloatware (`safe`, then `caution`), followed by `user`, `system`, `protected`
+    const tierRank = { safe: 0, caution: 1, user: 2, system: 3, protected: 4 };
+    const statusRank = { installed: 0, disabled: 1, removed: 2 };
     resolved.sort((a, b) => {
-      const rank = (s) => (s === 'installed' ? 0 : s === 'removed' ? 1 : 2);
-      return rank(a.status) - rank(b.status);
+      const tr = (tierRank[a.tier] ?? 9) - (tierRank[b.tier] ?? 9);
+      if (tr !== 0) return tr;
+      const sr = (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9);
+      if (sr !== 0) return sr;
+      return a.label.localeCompare(b.label);
     });
 
     return {
       connected: true,
+      brand: brandDisplay || null,
+      model: model || null,
       packages: resolved,
-      historyCount: history.size
+      historyCount: resolved.filter(p => p.status === 'removed' || p.status === 'disabled').length
     };
   } catch (err) {
     return {
       connected: false,
+      brand: null,
+      model: null,
       error: err.message,
-      packages: DEBLOAT_CATALOG.map(p => ({ ...p, status: 'preview' }))
+      packages: [],
+      historyCount: history.size
     };
   }
 }
@@ -357,7 +348,7 @@ export async function uninstallBloatPackages(packageNames = []) {
       results.push({ packageName: clean, success: false, message: 'Invalid package identifier' });
       continue;
     }
-    if (PROTECTED_PACKAGES.has(clean)) {
+    if (isPackageProtected(clean)) {
       results.push({ packageName: clean, success: false, message: 'Blocked: Core Android package is protected' });
       continue;
     }
@@ -382,7 +373,46 @@ export async function uninstallBloatPackages(packageNames = []) {
 }
 
 /**
- * Restore previously removed bloatware packages for user 0 (`cmd package install-existing`).
+ * Safely disable selected packages without removing APKs (`pm disable-user --user 0`).
+ */
+export async function disableBloatPackages(packageNames = []) {
+  const adb = getAdbPath();
+  const list = Array.isArray(packageNames) ? packageNames : [packageNames];
+  const history = new Set(readDebloatHistory());
+  const results = [];
+
+  for (const pkg of list) {
+    const clean = String(pkg || '').trim();
+    if (!/^[a-zA-Z0-9._-]+$/.test(clean)) {
+      results.push({ packageName: clean, success: false, message: 'Invalid package identifier' });
+      continue;
+    }
+    if (isPackageProtected(clean)) {
+      results.push({ packageName: clean, success: false, message: 'Blocked: Core Android package is protected' });
+      continue;
+    }
+
+    try {
+      const { stdout, stderr } = await execFilePromise(
+        adb,
+        ['shell', 'pm', 'disable-user', '--user', '0', clean],
+        { timeout: 8000 }
+      );
+      const out = `${stdout || ''} ${stderr || ''}`.trim();
+      const ok = /new state:\s*disabled/i.test(out) || /disabled/i.test(out);
+      if (ok) history.add(clean);
+      results.push({ packageName: clean, success: ok, message: out || (ok ? 'Disabled' : 'Failed') });
+    } catch (err) {
+      results.push({ packageName: clean, success: false, message: err.message });
+    }
+  }
+
+  saveDebloatHistory(Array.from(history));
+  return { success: results.some(r => r.success), results };
+}
+
+/**
+ * Restore or re-enable previously removed/disabled packages (`cmd package install-existing` + `pm enable`).
  */
 export async function restoreBloatPackages(packageNames = []) {
   const adb = getAdbPath();
@@ -396,15 +426,19 @@ export async function restoreBloatPackages(packageNames = []) {
     const clean = String(pkg || '').trim();
     if (!/^[a-zA-Z0-9._-]+$/.test(clean)) continue;
     try {
-      const { stdout, stderr } = await execFilePromise(
-        adb,
-        ['shell', 'cmd', 'package', 'install-existing', clean],
-        { timeout: 8000 }
-      );
-      const out = `${stdout || ''} ${stderr || ''}`.trim();
-      const ok = /installed for user/i.test(out) || /success/i.test(out);
+      let out = '';
+      try {
+        const res1 = await execFilePromise(adb, ['shell', 'cmd', 'package', 'install-existing', clean], { timeout: 6000 });
+        out += `${res1.stdout || ''} ${res1.stderr || ''} `;
+      } catch {}
+      try {
+        const res2 = await execFilePromise(adb, ['shell', 'pm', 'enable', clean], { timeout: 6000 });
+        out += `${res2.stdout || ''} ${res2.stderr || ''} `;
+      } catch {}
+      const cleanOut = out.trim();
+      const ok = /installed for user|new state:\s*enabled|success/i.test(cleanOut);
       if (ok) history.delete(clean);
-      results.push({ packageName: clean, success: ok, message: out || (ok ? 'Restored' : 'Failed') });
+      results.push({ packageName: clean, success: ok, message: cleanOut || (ok ? 'Restored' : 'Failed') });
     } catch (err) {
       results.push({ packageName: clean, success: false, message: err.message });
     }

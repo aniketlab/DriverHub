@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   TvMinimalPlay,
   Play,
@@ -16,7 +16,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Download
+  Download,
+  ExternalLink,
+  DeviceRotate
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -31,10 +33,32 @@ function cn(...inputs) {
 }
 
 const QUALITY_PRESETS = [
-  { id: 'hd', label: '1080p HD', detail: '1920px · 12 Mbps' },
-  { id: 'fast', label: '720p Fast', detail: '1280px · 6 Mbps' },
-  { id: 'original', label: 'Original', detail: 'Native · 20 Mbps' }
+  { id: 'hd', label: '1080p HD', detail: '1440px · 8 Mbps' },
+  { id: 'fast', label: '720p Fast', detail: '1024px · 4 Mbps' },
+  { id: 'original', label: 'Original', detail: 'Native · 16 Mbps' }
 ];
+
+function extractAvcCodecFromAnnexB(data) {
+  for (let i = 0; i < data.length - 6; i++) {
+    const isStart4 = data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] === 1;
+    const isStart3 = !isStart4 && data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1;
+    if (!isStart4 && !isStart3) continue;
+    const nalStart = i + (isStart4 ? 4 : 3);
+    if (nalStart + 3 >= data.length) break;
+    if ((data[nalStart] & 0x1f) === 7) {
+      const hex = (b) => b.toString(16).padStart(2, '0');
+      return `avc1.${hex(data[nalStart + 1])}${hex(data[nalStart + 2])}${hex(data[nalStart + 3])}`;
+    }
+  }
+  return 'avc1.42E01F';
+}
+
+function concatUint8(a, b) {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a, 0);
+  out.set(b, a.length);
+  return out;
+}
 
 export function ScreenMirrorPage({
   deviceStatus,
@@ -48,7 +72,10 @@ export function ScreenMirrorPage({
     version: '5.0.1',
     source: 'offline-bundle',
     running: false,
+    mode: 'embedded',
     resolution: null,
+    width: 0,
+    height: 0,
     capturesDir: '',
     logs: []
   });
@@ -56,15 +83,92 @@ export function ScreenMirrorPage({
   const [turnScreenOff, setTurnScreenOff] = useState(true);
   const [stayAwake, setStayAwake] = useState(true);
   const [audioForward, setAudioForward] = useState(false);
-  const [alwaysOnTop, setAlwaysOnTop] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isSyncingEngine, setIsSyncingEngine] = useState(false);
   const [syncProgress, setSyncProgress] = useState(null);
   const [capturedPreview, setCapturedPreview] = useState(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [streamSize, setStreamSize] = useState({ width: 0, height: 0 });
+  const [hasRenderedFrame, setHasRenderedFrame] = useState(false);
+
+  const canvasRef = useRef(null);
+  const decoderRef = useRef(null);
+  const configChunkRef = useRef(null);
+  const sentInitialKeyRef = useRef(false);
+  const isPointerDownRef = useRef(false);
+  const streamSizeRef = useRef({ width: 0, height: 0 });
 
   const isAdbReady = Boolean(deviceStatus?.connected && deviceStatus?.adb);
+
+  const resetDecoder = useCallback(() => {
+    try {
+      if (decoderRef.current && decoderRef.current.state !== 'closed') {
+        decoderRef.current.close();
+      }
+    } catch {}
+    decoderRef.current = null;
+    configChunkRef.current = null;
+    sentInitialKeyRef.current = false;
+    setHasRenderedFrame(false);
+    setStreamSize({ width: 0, height: 0 });
+    streamSizeRef.current = { width: 0, height: 0 };
+  }, []);
+
+  const ensureConfiguredDecoder = useCallback((codecString) => {
+    if (typeof window.VideoDecoder === 'undefined') return null;
+
+    try {
+      if (decoderRef.current && decoderRef.current.state !== 'closed') {
+        decoderRef.current.close();
+      }
+    } catch {}
+
+    const dec = new window.VideoDecoder({
+      output: (frame) => {
+        try {
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          const fw = frame.displayWidth || frame.codedWidth || 720;
+          const fh = frame.displayHeight || frame.codedHeight || 1600;
+          if (canvas.width !== fw || canvas.height !== fh) {
+            canvas.width = fw;
+            canvas.height = fh;
+          }
+          if (streamSizeRef.current.width !== fw || streamSizeRef.current.height !== fh) {
+            streamSizeRef.current = { width: fw, height: fh };
+            setStreamSize({ width: fw, height: fh });
+          }
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) {
+            ctx.drawImage(frame, 0, 0, fw, fh);
+            setHasRenderedFrame(true);
+          }
+        } finally {
+          frame.close();
+        }
+      },
+      error: (err) => {
+        console.warn('WebCodecs decoder warning:', err?.message || err);
+        sentInitialKeyRef.current = false;
+      }
+    });
+
+    const codecsToTry = [codecString, 'avc1.42E01F', 'avc1.64002A', 'avc1.4D401F'];
+    for (const c of codecsToTry) {
+      if (!c) continue;
+      try {
+        dec.configure({
+          codec: c,
+          optimizeForLatency: true,
+          hardwareAcceleration: 'prefer-hardware'
+        });
+        decoderRef.current = dec;
+        return dec;
+      } catch {}
+    }
+    return null;
+  }, []);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -80,7 +184,64 @@ export function ScreenMirrorPage({
     const api = window.electronAPI;
     if (api?.onMirrorStateChanged) {
       api.onMirrorStateChanged((next) => {
-        if (next) setMirrorStatus((prev) => ({ ...prev, ...next }));
+        if (!next) return;
+        setMirrorStatus((prev) => ({ ...prev, ...next }));
+        if (!next.running) {
+          resetDecoder();
+        }
+      });
+    }
+    if (api?.onMirrorStreamMeta) {
+      api.onMirrorStreamMeta((meta) => {
+        if (meta?.width && meta?.height) {
+          streamSizeRef.current = { width: meta.width, height: meta.height };
+          setStreamSize({ width: meta.width, height: meta.height });
+        }
+      });
+    }
+    if (api?.onMirrorVideoChunk) {
+      api.onMirrorVideoChunk((packet) => {
+        if (!packet || !packet.data) return;
+        const bytes = packet.data instanceof Uint8Array ? packet.data : new Uint8Array(packet.data);
+
+        if (packet.isConfig) {
+          configChunkRef.current = bytes;
+          sentInitialKeyRef.current = false;
+          const codecStr = extractAvcCodecFromAnnexB(bytes);
+          ensureConfiguredDecoder(codecStr);
+          return;
+        }
+
+        let dec = decoderRef.current;
+        if (!dec || dec.state !== 'configured') {
+          const codecStr = configChunkRef.current ? extractAvcCodecFromAnnexB(configChunkRef.current) : 'avc1.42E01F';
+          dec = ensureConfiguredDecoder(codecStr);
+          if (!dec) return;
+        }
+
+        const isKey = Boolean(packet.isKey) || !sentInitialKeyRef.current;
+        if (isKey && !configChunkRef.current) {
+          return;
+        }
+
+        // Prevent frame backlog buildup on high-refresh screens
+        if (!isKey && dec.decodeQueueSize > 6) {
+          return;
+        }
+
+        try {
+          let chunkData = bytes;
+          if (isKey && configChunkRef.current) {
+            chunkData = concatUint8(configChunkRef.current, bytes);
+            sentInitialKeyRef.current = true;
+          }
+          const encChunk = new window.EncodedVideoChunk({
+            type: isKey ? 'key' : 'delta',
+            timestamp: Number(packet.ptsUs) || 0,
+            data: chunkData
+          });
+          dec.decode(encChunk);
+        } catch {}
       });
     }
     if (api?.onMirrorDownloadProgress) {
@@ -90,8 +251,9 @@ export function ScreenMirrorPage({
     }
     return () => {
       api?.removeMirrorListeners?.();
+      resetDecoder();
     };
-  }, [refreshStatus]);
+  }, [refreshStatus, resetDecoder, ensureConfiguredDecoder]);
 
   useEffect(() => {
     if (!mirrorStatus.running || !mirrorStatus.startedAt) {
@@ -110,33 +272,31 @@ export function ScreenMirrorPage({
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  const handleToggleMirror = async () => {
+  const handleToggleMirror = async (usePopout = false) => {
     if (isBusy) return;
     haptic.tick();
     setIsBusy(true);
     try {
-      if (mirrorStatus.running) {
+      if (mirrorStatus.running && !usePopout) {
         const res = await window.electronAPI?.stopScreenMirror?.();
         if (res) setMirrorStatus((prev) => ({ ...prev, ...res }));
+        resetDecoder();
         addLog?.('info', 'Screen Mirror session stopped.');
       } else {
+        setCapturedPreview(null);
+        resetDecoder();
         const res = await window.electronAPI?.startScreenMirror?.({
           preset,
           turnScreenOff,
           stayAwake,
           audioForward,
-          alwaysOnTop
+          popout: usePopout
         });
         if (res?.success) {
           setMirrorStatus((prev) => ({ ...prev, ...res }));
-          addLog?.('success', `Started scrcpy mirror window (${preset.toUpperCase()}).`);
-          onNotifyToast?.({
-            uniqueID: 'mirror-started',
-            type: 'success',
-            body: 'Screen Mirror window launched'
-          });
+          addLog?.('success', usePopout ? `Opened external scrcpy window (${preset.toUpperCase()}).` : `Live Screen Mirror active inside Driver Hub (${preset.toUpperCase()}).`);
         } else {
-          const msg = res?.error || 'Could not launch Screen Mirror.';
+          const msg = res?.error || 'Could not start Screen Mirror.';
           addLog?.('warning', msg);
           onNotifyToast?.({
             uniqueID: 'mirror-error',
@@ -147,6 +307,85 @@ export function ScreenMirrorPage({
       }
     } finally {
       setIsBusy(false);
+    }
+  };
+
+  const mapPointerCoords = (clientX, clientY) => {
+    const canvas = canvasRef.current;
+    const w = streamSizeRef.current.width || mirrorStatus.width || 1080;
+    const h = streamSizeRef.current.height || mirrorStatus.height || 2400;
+    if (!canvas) return { x: 0, y: 0, width: w, height: h };
+    const rect = canvas.getBoundingClientRect();
+    const nx = rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
+    const ny = rect.height > 0 ? Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)) : 0;
+    return {
+      x: Math.round(nx * w),
+      y: Math.round(ny * h),
+      width: w,
+      height: h
+    };
+  };
+
+  const handleCanvasPointerDown = (e) => {
+    if (!mirrorStatus.running || mirrorStatus.mode !== 'embedded') return;
+    e.currentTarget.focus();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    isPointerDownRef.current = true;
+    const pos = mapPointerCoords(e.clientX, e.clientY);
+    window.electronAPI?.sendMirrorTouch?.({ action: 0, ...pos, pointerId: -1, pressure: 1 });
+  };
+
+  const handleCanvasPointerMove = (e) => {
+    if (!isPointerDownRef.current || !mirrorStatus.running) return;
+    const pos = mapPointerCoords(e.clientX, e.clientY);
+    window.electronAPI?.sendMirrorTouch?.({ action: 2, ...pos, pointerId: -1, pressure: 1 });
+  };
+
+  const handleCanvasPointerUp = (e) => {
+    if (!isPointerDownRef.current) return;
+    isPointerDownRef.current = false;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+    const pos = mapPointerCoords(e.clientX, e.clientY);
+    window.electronAPI?.sendMirrorTouch?.({ action: 1, ...pos, pointerId: -1, pressure: 0 });
+  };
+
+  const handleCanvasWheel = (e) => {
+    if (!mirrorStatus.running || mirrorStatus.mode !== 'embedded') return;
+    e.preventDefault();
+    const pos = mapPointerCoords(e.clientX, e.clientY);
+    const vScroll = Math.max(-16, Math.min(16, -e.deltaY / 45));
+    const hScroll = Math.max(-16, Math.min(16, -e.deltaX / 45));
+    window.electronAPI?.sendMirrorScroll?.({ ...pos, hScroll, vScroll });
+  };
+
+  const handleCanvasKeyDown = async (e) => {
+    if (!mirrorStatus.running || mirrorStatus.mode !== 'embedded') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      e.preventDefault();
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip) window.electronAPI?.sendMirrorText?.(clip);
+      } catch {}
+      return;
+    }
+    const specialMap = {
+      Backspace: 'backspace',
+      Enter: 'enter',
+      Escape: 'back',
+      Tab: 'tab',
+      ArrowUp: 'dpad_up',
+      ArrowDown: 'dpad_down',
+      ArrowLeft: 'dpad_left',
+      ArrowRight: 'dpad_right'
+    };
+    if (specialMap[e.key]) {
+      e.preventDefault();
+      window.electronAPI?.sendMirrorKey?.(specialMap[e.key]);
+      return;
+    }
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      window.electronAPI?.sendMirrorText?.(e.key);
     }
   };
 
@@ -162,6 +401,19 @@ export function ScreenMirrorPage({
     }
   };
 
+  const handleRotate = () => {
+    haptic.tick();
+    window.electronAPI?.rotateMirrorDevice?.();
+  };
+
+  const handleToggleScreenOff = (val) => {
+    const next = Boolean(val);
+    setTurnScreenOff(next);
+    if (mirrorStatus.running && mirrorStatus.mode === 'embedded') {
+      window.electronAPI?.setMirrorDisplayPower?.(!next);
+    }
+  };
+
   const handleCaptureScreenshot = async () => {
     if (isCapturing) return;
     haptic.tick();
@@ -169,7 +421,9 @@ export function ScreenMirrorPage({
     try {
       const res = await window.electronAPI?.captureMirrorScreenshot?.();
       if (res?.success) {
-        setCapturedPreview(res);
+        if (!mirrorStatus.running) {
+          setCapturedPreview(res);
+        }
         addLog?.('success', `Saved device screenshot: ${res.filePath}`);
         onNotifyToast?.({
           uniqueID: 'mirror-shot-ok',
@@ -216,6 +470,8 @@ export function ScreenMirrorPage({
   };
 
   const activePresetMeta = QUALITY_PRESETS.find(p => p.id === preset) || QUALITY_PRESETS[0];
+  const isLandscape = streamSize.width > 0 && streamSize.width > streamSize.height;
+  const embeddedLive = mirrorStatus.running && mirrorStatus.mode === 'embedded';
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
@@ -244,7 +500,7 @@ export function ScreenMirrorPage({
               )}
             </div>
             <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1">
-              {t('mirror.subtitle', 'Low-latency scrcpy display mirror with PC mouse & keyboard control, screen-off privacy, and clipboard sync')}
+              {t('mirror.subtitle', 'Live in-app scrcpy display with PC click/swipe, keyboard typing, wheel scroll, and privacy screen-off')}
             </p>
           </div>
 
@@ -262,11 +518,23 @@ export function ScreenMirrorPage({
               </CleanTooltip>
             )}
 
+            <CleanTooltip content="Launch in separate external scrcpy window" placement="below">
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={isBusy || !mirrorStatus.ready}
+                onClick={() => handleToggleMirror(true)}
+                label="Pop Out"
+                icon={<ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />}
+                className="px-3 rounded-lg text-xs"
+              />
+            </CleanTooltip>
+
             <Button
               variant={mirrorStatus.running ? 'secondary' : 'primary'}
               size="lg"
               isDisabled={isBusy || (!mirrorStatus.ready && !mirrorStatus.running)}
-              onClick={handleToggleMirror}
+              onClick={() => handleToggleMirror(false)}
               label={mirrorStatus.running ? 'Stop Mirror' : 'Start Mirror'}
               icon={
                 isBusy ? (
@@ -286,11 +554,13 @@ export function ScreenMirrorPage({
       {/* MAIN TWIN FLOATING PANELS */}
       <div className="flex-1 min-h-0 px-6 pt-3 pb-3 flex flex-col">
         <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
-          {/* LEFT STAGE: PHONE BEZEL + HARDWARE KEYS */}
-          <div className="col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-4 flex flex-col justify-between gap-2.5 overflow-y-auto custom-scrollbar-slim">
-            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b]">
+          {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS */}
+          <div className="col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-4 flex flex-col justify-between gap-2.5 overflow-hidden">
+            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
               <span>
-                {mirrorStatus.resolution || activePresetMeta.detail} · 60 FPS
+                {streamSize.width > 0
+                  ? `${streamSize.width}×${streamSize.height} · Live H.264`
+                  : `${mirrorStatus.resolution || activePresetMeta.detail} · 60 FPS`}
               </span>
               <span
                 className={cn(
@@ -299,71 +569,94 @@ export function ScreenMirrorPage({
                 )}
               >
                 <span className={cn('w-1.5 h-1.5 rounded-full', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
-                {mirrorStatus.running ? `LIVE · ${formatDuration(elapsedSeconds)}` : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
+                {mirrorStatus.running
+                  ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(elapsedSeconds)}`
+                  : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
               </span>
             </div>
 
-            {/* Device Bezel Stage */}
-            <div className="flex-1 flex items-center justify-center min-h-[240px] py-1">
-              <div className="w-[192px] h-[312px] rounded-[26px] border-[3px] border-neutral-800 dark:border-neutral-700 bg-gradient-to-b from-[#0f241c] to-[#08120e] shadow-lg p-2 flex flex-col relative overflow-hidden">
-                {/* Notch Pill */}
-                <div className="mx-auto w-14 h-2.5 rounded-full bg-black/75 border border-white/10 shrink-0 mb-1.5" />
+            {/* Interactive Phone Display Bezel */}
+            <div className="flex-1 min-h-0 flex items-center justify-center py-1 overflow-hidden">
+              <div
+                className={cn(
+                  'rounded-[24px] border-[3px] border-neutral-800 dark:border-neutral-700 bg-black shadow-lg p-1.5 flex flex-col relative overflow-hidden transition-all duration-200',
+                  isLandscape ? 'w-full max-w-[440px] aspect-[20/9]' : 'h-full max-h-[372px] min-h-[260px] aspect-[9/20]'
+                )}
+                style={
+                  streamSize.width > 0 && streamSize.height > 0
+                    ? { aspectRatio: `${streamSize.width} / ${streamSize.height}` }
+                    : undefined
+                }
+              >
+                {/* Live Hardware-Decoded WebCodecs Canvas */}
+                <canvas
+                  ref={canvasRef}
+                  tabIndex={0}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={handleCanvasPointerUp}
+                  onWheel={handleCanvasWheel}
+                  onKeyDown={handleCanvasKeyDown}
+                  className={cn(
+                    'w-full h-full rounded-[17px] bg-black outline-none focus:ring-1 focus:ring-emerald-500/60',
+                    embeddedLive ? 'cursor-pointer block' : 'hidden'
+                  )}
+                />
 
-                {capturedPreview?.dataUrl ? (
-                  <img
-                    src={capturedPreview.dataUrl}
-                    alt="Device screen capture"
-                    className="flex-1 w-full h-full object-contain rounded-[18px] bg-black"
-                  />
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center px-4 gap-3">
-                    <div
-                      className={cn(
-                        'w-12 h-12 rounded-2xl border flex items-center justify-center',
-                        mirrorStatus.running
-                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
-                          : 'bg-white/[0.06] border-white/15 text-neutral-300'
-                      )}
-                    >
-                      {mirrorStatus.running ? (
-                        <TvMinimalPlay className="w-6 h-6" play />
-                      ) : (
-                        <Smartphone className="w-6 h-6" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-white">
-                        {mirrorStatus.running
-                          ? 'Mirror Window Active'
-                          : isAdbReady
-                            ? 'Ready to Stream'
-                            : 'Waiting for ADB Phone'}
-                      </div>
-                      <p className="text-[11px] text-neutral-300/75 mt-1 leading-snug">
-                        {mirrorStatus.running
-                          ? 'Click, scroll & type directly in the launched scrcpy window.'
-                          : isAdbReady
-                            ? 'Click Start Mirror above or Snapshot below to capture live display.'
-                            : 'Plug phone via USB with USB Debugging enabled.'}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        'px-2.5 py-0.5 rounded-full text-[10px] font-mono border',
-                        mirrorStatus.running
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
-                          : 'bg-white/[0.06] text-neutral-300 border-white/15'
-                      )}
-                    >
-                      {mirrorStatus.running ? 'STREAMING USB' : (isAdbReady ? 'ADB READY' : 'DISCONNECTED')}
-                    </span>
+                {/* Connecting Overlay While First Keyframe Arrives */}
+                {embeddedLive && !hasRenderedFrame && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#08120e] text-center px-4 gap-2.5 z-10">
+                    <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+                    <div className="text-xs font-medium text-white">Starting scrcpy video stream...</div>
+                    <div className="text-[10.5px] font-mono text-emerald-300/80">Waiting for first H.264 keyframe</div>
                   </div>
+                )}
+
+                {/* Idle / Pop-Out / Screenshot Overlay */}
+                {!embeddedLive && (
+                  capturedPreview?.dataUrl ? (
+                    <img
+                      src={capturedPreview.dataUrl}
+                      alt="Device screen capture"
+                      className="w-full h-full object-contain rounded-[17px] bg-black"
+                    />
+                  ) : (
+                    <div className="flex-1 flex flex-col items-center justify-center text-center px-3 gap-3 bg-gradient-to-b from-[#0f241c] to-[#08120e] rounded-[17px]">
+                      <div
+                        className={cn(
+                          'w-11 h-11 rounded-2xl border flex items-center justify-center',
+                          mirrorStatus.running
+                            ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                            : 'bg-white/[0.06] border-white/15 text-neutral-300'
+                        )}
+                      >
+                        {mirrorStatus.running ? <TvMinimalPlay className="w-5 h-5" play /> : <Smartphone className="w-5 h-5" />}
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-white">
+                          {mirrorStatus.running
+                            ? 'Pop-Out Window Active'
+                            : isAdbReady
+                              ? 'Ready to Mirror Live'
+                              : 'Waiting for ADB Phone'}
+                        </div>
+                        <p className="text-[10.5px] text-neutral-300/75 mt-1 leading-snug">
+                          {mirrorStatus.running
+                            ? 'Streaming in detached SDL window.'
+                            : isAdbReady
+                              ? 'Click Start Mirror to display & control your phone right here.'
+                              : 'Plug phone via USB with USB Debugging enabled.'}
+                        </p>
+                      </div>
+                    </div>
+                  )
                 )}
               </div>
             </div>
 
             {/* Hardware Navigation Strip */}
-            <div className="flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
+            <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
               {[
                 { id: 'back', label: 'Back', Icon: ArrowLeft },
                 { id: 'home', label: 'Home', Icon: Home },
@@ -383,6 +676,17 @@ export function ScreenMirrorPage({
                   <span>{btn.label}</span>
                 </button>
               ))}
+
+              {embeddedLive && (
+                <button
+                  type="button"
+                  onClick={handleRotate}
+                  className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
+                >
+                  <DeviceRotate className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                  <span>Rotate</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -434,7 +738,7 @@ export function ScreenMirrorPage({
                   label: 'Turn phone screen off',
                   desc: 'Save battery & keep OLED dark while mirroring',
                   checked: turnScreenOff,
-                  onChange: setTurnScreenOff
+                  onChange: handleToggleScreenOff
                 },
                 {
                   label: 'Keep device awake',
@@ -447,12 +751,6 @@ export function ScreenMirrorPage({
                   desc: 'Android 11+ low-latency USB audio stream',
                   checked: audioForward,
                   onChange: setAudioForward
-                },
-                {
-                  label: 'Always on top',
-                  desc: 'Keep mirror window pinned over other apps',
-                  checked: alwaysOnTop,
-                  onChange: setAlwaysOnTop
                 }
               ].map((opt) => (
                 <div key={opt.label} className="py-3 flex items-center justify-between gap-3">
@@ -474,6 +772,12 @@ export function ScreenMirrorPage({
               ))}
             </div>
 
+            {embeddedLive && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-600/10 border border-emerald-600/20 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                Click or drag inside the phone display to tap &amp; swipe, scroll mouse wheel to scroll apps, type on PC keyboard, or press Ctrl+V to paste clipboard text.
+              </div>
+            )}
+
             {/* Engine Card */}
             <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -488,7 +792,7 @@ export function ScreenMirrorPage({
               </div>
 
               <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-relaxed">
-                Shares Driver Hub’s bundled Platform-Tools (<span className="font-mono">adb.exe</span>) to prevent port 5037 restarts.
+                Streams direct hardware H.264 video from <span className="font-mono">scrcpy-server</span> over Driver Hub’s bundled <span className="font-mono">adb.exe</span>.
               </p>
 
               {syncProgress && (

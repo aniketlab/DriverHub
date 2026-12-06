@@ -13,6 +13,11 @@ import {
   startMirrorSession,
   stopMirrorSession,
   sendMirrorKey,
+  sendTouchInput,
+  sendScrollInput,
+  sendTextInput,
+  sendDisplayPower,
+  sendRotateDevice,
   captureMirrorScreenshot,
   syncScrcpyOnline
 } from './services/screenMirrorService.js';
@@ -20,6 +25,7 @@ import {
   getHardwareDiagnostics,
   scanDebloatPackages,
   uninstallBloatPackages,
+  disableBloatPackages,
   restoreBloatPackages
 } from './services/powerToolboxService.js';
 import { 
@@ -566,6 +572,26 @@ function setupIpc() {
     return await sendMirrorKey(keyName);
   });
 
+  ipcMain.on('mirror:touch', (_event, payload) => {
+    sendTouchInput(payload || {});
+  });
+
+  ipcMain.on('mirror:scroll', (_event, payload) => {
+    sendScrollInput(payload || {});
+  });
+
+  ipcMain.handle('mirror:text', async (_event, text) => {
+    return sendTextInput(text);
+  });
+
+  ipcMain.handle('mirror:display-power', async (_event, on) => {
+    return sendDisplayPower(Boolean(on));
+  });
+
+  ipcMain.handle('mirror:rotate', async () => {
+    return sendRotateDevice();
+  });
+
   ipcMain.handle('mirror:screenshot', async () => {
     return await captureMirrorScreenshot();
   });
@@ -585,6 +611,10 @@ function setupIpc() {
 
   ipcMain.handle('toolbox:uninstall-debloat', async (event, packages) => {
     return await uninstallBloatPackages(packages);
+  });
+
+  ipcMain.handle('toolbox:disable-debloat', async (_event, packages) => {
+    return await disableBloatPackages(packages);
   });
 
   ipcMain.handle('toolbox:restore-debloat', async (event, packages) => {

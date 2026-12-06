@@ -60,12 +60,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   startScreenMirror: (options) => ipcRenderer.invoke('mirror:start', options),
   stopScreenMirror: () => ipcRenderer.invoke('mirror:stop'),
   sendMirrorKey: (keyName) => ipcRenderer.invoke('mirror:send-key', keyName),
+  sendMirrorTouch: (payload) => ipcRenderer.send('mirror:touch', payload),
+  sendMirrorScroll: (payload) => ipcRenderer.send('mirror:scroll', payload),
+  sendMirrorText: (text) => ipcRenderer.invoke('mirror:text', text),
+  setMirrorDisplayPower: (on) => ipcRenderer.invoke('mirror:display-power', Boolean(on)),
+  rotateMirrorDevice: () => ipcRenderer.invoke('mirror:rotate'),
   captureMirrorScreenshot: () => ipcRenderer.invoke('mirror:screenshot'),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
+  onMirrorStreamMeta: (callback) => ipcRenderer.on('mirror:stream-meta', (_e, val) => callback(val)),
+  onMirrorVideoChunk: (callback) => ipcRenderer.on('mirror:video-chunk', (_e, val) => callback(val)),
   onMirrorDownloadProgress: (callback) => ipcRenderer.on('mirror:download-progress', (_e, val) => callback(val)),
   removeMirrorListeners: () => {
     ipcRenderer.removeAllListeners('mirror:state-changed');
+    ipcRenderer.removeAllListeners('mirror:stream-meta');
+    ipcRenderer.removeAllListeners('mirror:video-chunk');
     ipcRenderer.removeAllListeners('mirror:download-progress');
   },
 
@@ -73,6 +82,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getToolboxDiagnostics: () => ipcRenderer.invoke('toolbox:get-diagnostics'),
   scanDebloatPackages: () => ipcRenderer.invoke('toolbox:scan-debloat'),
   uninstallDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:uninstall-debloat', packages),
+  disableDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:disable-debloat', packages),
   restoreDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:restore-debloat', packages),
 
   // Windows UAC Elevation APIs
