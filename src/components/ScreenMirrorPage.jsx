@@ -18,7 +18,9 @@ import {
   Loader2,
   Download,
   ExternalLink,
-  DeviceRotate
+  DeviceRotate,
+  Maximize2,
+  Minimize2
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -76,6 +78,7 @@ export function ScreenMirrorPage({
     resolution: null,
     width: 0,
     height: 0,
+    refreshRateHz: null,
     capturesDir: '',
     logs: []
   });
@@ -92,6 +95,10 @@ export function ScreenMirrorPage({
   const [streamSize, setStreamSize] = useState({ width: 0, height: 0 });
   const [hasRenderedFrame, setHasRenderedFrame] = useState(false);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [isExpandedStage, setIsExpandedStage] = useState(false);
+  const [rotateToggled, setRotateToggled] = useState(false);
+  const [liveFps, setLiveFps] = useState(0);
+  const [isPowerHolding, setIsPowerHolding] = useState(false);
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -100,6 +107,11 @@ export function ScreenMirrorPage({
   const sentInitialKeyRef = useRef(false);
   const isPointerDownRef = useRef(false);
   const streamSizeRef = useRef({ width: 0, height: 0 });
+  const fpsTimestampsRef = useRef([]);
+  const lastFpsUpdateRef = useRef(0);
+  const prevLandscapeRef = useRef(false);
+  const powerHoldTimerRef = useRef(null);
+  const powerHoldTriggeredRef = useRef(false);
 
   const isAdbReady = Boolean(deviceStatus?.connected && deviceStatus?.adb);
 
@@ -112,6 +124,11 @@ export function ScreenMirrorPage({
     decoderRef.current = null;
     configChunkRef.current = null;
     sentInitialKeyRef.current = false;
+    fpsTimestampsRef.current = [];
+    lastFpsUpdateRef.current = 0;
+    prevLandscapeRef.current = false;
+    setLiveFps(0);
+    setRotateToggled(false);
     setHasRenderedFrame(false);
     setStreamSize({ width: 0, height: 0 });
     streamSizeRef.current = { width: 0, height: 0 };
@@ -140,11 +157,26 @@ export function ScreenMirrorPage({
           if (streamSizeRef.current.width !== fw || streamSizeRef.current.height !== fh) {
             streamSizeRef.current = { width: fw, height: fh };
             setStreamSize({ width: fw, height: fh });
+            const nextLandscape = fw > fh;
+            if (prevLandscapeRef.current !== nextLandscape) {
+              prevLandscapeRef.current = nextLandscape;
+              setRotateToggled(nextLandscape);
+            }
           }
           const ctx = canvas.getContext('2d', { alpha: false });
           if (ctx) {
             ctx.drawImage(frame, 0, 0, fw, fh);
             setHasRenderedFrame(true);
+          }
+          const now = performance.now();
+          const list = fpsTimestampsRef.current;
+          list.push(now);
+          while (list.length > 0 && list[0] < now - 1000) {
+            list.shift();
+          }
+          if (now - lastFpsUpdateRef.current >= 400) {
+            lastFpsUpdateRef.current = now;
+            setLiveFps(list.length);
           }
         } finally {
           frame.close();
@@ -198,6 +230,11 @@ export function ScreenMirrorPage({
         if (meta?.width && meta?.height) {
           streamSizeRef.current = { width: meta.width, height: meta.height };
           setStreamSize({ width: meta.width, height: meta.height });
+          const nextLandscape = meta.width > meta.height;
+          if (prevLandscapeRef.current !== nextLandscape) {
+            prevLandscapeRef.current = nextLandscape;
+            setRotateToggled(nextLandscape);
+          }
         }
       });
     }
@@ -269,6 +306,26 @@ export function ScreenMirrorPage({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!isAdbReady) return;
+    refreshStatus();
+    const hzPoll = setInterval(() => {
+      refreshStatus();
+    }, 4500);
+    return () => clearInterval(hzPoll);
+  }, [isAdbReady, refreshStatus]);
+
+  useEffect(() => {
+    if (!isExpandedStage) return;
+    const onWinKey = (e) => {
+      if (e.key === 'Escape' && document.activeElement !== canvasRef.current) {
+        setIsExpandedStage(false);
+      }
+    };
+    window.addEventListener('keydown', onWinKey);
+    return () => window.removeEventListener('keydown', onWinKey);
+  }, [isExpandedStage]);
 
   useEffect(() => {
     if (!mirrorStatus.running || !mirrorStatus.startedAt) {
@@ -417,7 +474,42 @@ export function ScreenMirrorPage({
 
   const handleRotate = () => {
     haptic.tick();
+    const currentlyActive = (streamSize.width > 0 && streamSize.width > streamSize.height) || rotateToggled;
+    setRotateToggled(!currentlyActive);
     window.electronAPI?.rotateMirrorDevice?.();
+  };
+
+  const clearPowerHoldTimer = () => {
+    if (powerHoldTimerRef.current) {
+      clearTimeout(powerHoldTimerRef.current);
+      powerHoldTimerRef.current = null;
+    }
+    setIsPowerHolding(false);
+  };
+
+  const handlePowerPointerDown = () => {
+    if (!isAdbReady) return;
+    clearPowerHoldTimer();
+    powerHoldTriggeredRef.current = false;
+    setIsPowerHolding(true);
+    powerHoldTimerRef.current = setTimeout(async () => {
+      powerHoldTriggeredRef.current = true;
+      setIsPowerHolding(false);
+      haptic.tick();
+      const res = await window.electronAPI?.sendMirrorKey?.('power_long');
+      if (res?.success) {
+        onNotifyToast?.({ uniqueID: 'mirror-pwr-menu', type: 'info', body: 'Triggered Power Menu' });
+      } else {
+        onNotifyToast?.({ uniqueID: 'mirror-key-err', type: 'warning', body: res?.error || 'Could not trigger Power Menu' });
+      }
+    }, 550);
+  };
+
+  const handlePowerPointerUp = () => {
+    const alreadyLongPressed = powerHoldTriggeredRef.current;
+    clearPowerHoldTimer();
+    if (!isAdbReady || alreadyLongPressed) return;
+    handleSendKey('power', 'Power');
   };
 
   const handleToggleScreenOff = (val) => {
@@ -486,7 +578,12 @@ export function ScreenMirrorPage({
   const activePresetMeta = QUALITY_PRESETS.find(p => p.id === preset) || QUALITY_PRESETS[0];
   const isLandscape = streamSize.width > 0 && streamSize.width > streamSize.height;
   const embeddedLive = mirrorStatus.running && mirrorStatus.mode === 'embedded';
+  const isRotateHighlighted = embeddedLive && (isLandscape || rotateToggled);
   const displayElapsed = mirrorStatus.running && mirrorStatus.startedAt ? elapsedSeconds : 0;
+  const activeHz = mirrorStatus.refreshRateHz;
+  const leftStageSummary = embeddedLive && streamSize.width > 0
+    ? `${streamSize.width}×${streamSize.height}${activeHz ? ` · ${activeHz} Hz` : ''}${liveFps >= 3 ? ` · ${liveFps} FPS` : ''}`
+    : `${mirrorStatus.resolution || activePresetMeta.detail}${activeHz ? ` · ${activeHz} Hz panel` : ' · 60 FPS'}`;
 
   const targetRatio = streamSize.width > 0 && streamSize.height > 0
     ? streamSize.width / streamSize.height
@@ -505,7 +602,7 @@ export function ScreenMirrorPage({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
+    <div className="relative flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
       {/* FLOATING TOP HEADER ISLAND */}
       <div className="shrink-0 pt-3 px-6 z-20">
         <div className="max-w-5xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-3.5 transition-colors flex flex-wrap items-center justify-between gap-3">
@@ -585,25 +682,48 @@ export function ScreenMirrorPage({
       {/* MAIN TWIN FLOATING PANELS */}
       <div className="flex-1 min-h-0 px-6 pt-2.5 pb-2.5 flex flex-col">
         <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
-          {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS */}
-          <div className="col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden">
-            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
-              <span>
-                {streamSize.width > 0
-                  ? `${streamSize.width}×${streamSize.height} · Live H.264`
-                  : `${mirrorStatus.resolution || activePresetMeta.detail} · 60 FPS`}
-              </span>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1.5 font-medium',
-                  mirrorStatus.running ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]'
-                )}
-              >
-                <span className={cn('w-1.5 h-1.5 rounded-full', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
-                {mirrorStatus.running
-                  ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(displayElapsed)}`
-                  : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
-              </span>
+          {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS (Supports Expand / Full View) */}
+          <div
+            className={cn(
+              isExpandedStage
+                ? 'absolute inset-x-6 top-3 bottom-3 z-50 rounded-2xl border p-3.5 flex flex-col justify-between gap-2 overflow-hidden bg-[#fafafa] dark:bg-[#141416] border-black/[0.1] dark:border-white/[0.1] shadow-2xl'
+                : 'col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden'
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
+              <span className="truncate">{leftStageSummary}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 font-medium',
+                    mirrorStatus.running ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]'
+                  )}
+                >
+                  <span className={cn('w-1.5 h-1.5 rounded-full', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
+                  {mirrorStatus.running
+                    ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(displayElapsed)}`
+                    : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
+                </span>
+                <CleanTooltip content={isExpandedStage ? 'Exit full view (Esc)' : 'Expand full view'} placement="below">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic.tick();
+                      setIsExpandedStage(v => !v);
+                    }}
+                    aria-label={isExpandedStage ? 'Exit full view' : 'Expand full view'}
+                    className={cn(
+                      'h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-sans font-medium transition-colors cursor-pointer',
+                      isExpandedStage
+                        ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed]'
+                    )}
+                  >
+                    {isExpandedStage ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                    <span>{isExpandedStage ? 'Exit' : 'Full'}</span>
+                  </button>
+                </CleanTooltip>
+              </div>
             </div>
 
             {/* Interactive Phone Display Bezel — Dynamically Adapts to Window & Device Ratio */}
@@ -626,7 +746,7 @@ export function ScreenMirrorPage({
                   onWheel={handleCanvasWheel}
                   onKeyDown={handleCanvasKeyDown}
                   className={cn(
-                    'w-full h-full rounded-[17px] bg-black outline-none focus:ring-1 focus:ring-emerald-500/60',
+                    'w-full h-full rounded-[17px] bg-black outline-none focus:outline-none focus-visible:outline-none',
                     embeddedLive ? 'cursor-pointer block' : 'hidden'
                   )}
                 />
@@ -682,15 +802,14 @@ export function ScreenMirrorPage({
               </div>
             </div>
 
-            {/* Hardware Navigation Strip — Single Compact Row */}
+            {/* Hardware Navigation Strip */}
             <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
               {[
                 { id: 'back', label: 'Back', Icon: ArrowLeft },
                 { id: 'home', label: 'Home', Icon: Home },
                 { id: 'recents', label: 'Recents', Icon: Layers },
                 { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
-                { id: 'volume_up', label: 'Vol+', Icon: Volume2 },
-                { id: 'power', label: 'Power', Icon: Power }
+                { id: 'volume_up', label: 'Vol+', Icon: Volume2 }
               ].map((btn) => (
                 <button
                   key={btn.id}
@@ -704,13 +823,44 @@ export function ScreenMirrorPage({
                 </button>
               ))}
 
+              <CleanTooltip content="Click: lock/wake · Hold: Power menu" placement="above">
+                <button
+                  type="button"
+                  onPointerDown={handlePowerPointerDown}
+                  onPointerUp={handlePowerPointerUp}
+                  onPointerLeave={clearPowerHoldTimer}
+                  onPointerCancel={clearPowerHoldTimer}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSendKey('power', 'Power');
+                    }
+                  }}
+                  disabled={!isAdbReady}
+                  className={cn(
+                    'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]',
+                    isPowerHolding
+                      ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                  )}
+                >
+                  <Power className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                  <span>{isPowerHolding ? 'Hold...' : 'Power'}</span>
+                </button>
+              </CleanTooltip>
+
               {embeddedLive && (
                 <button
                   type="button"
                   onClick={handleRotate}
-                  className="h-7 px-1.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
+                  className={cn(
+                    'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]',
+                    isRotateHighlighted
+                      ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                  )}
                 >
-                  <DeviceRotate className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                  <DeviceRotate className={cn('w-3 h-3 stroke-[1.75]', isRotateHighlighted ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]')} />
                   <span>Rotate</span>
                 </button>
               )}
@@ -719,11 +869,22 @@ export function ScreenMirrorPage({
                 type="button"
                 onClick={handleCaptureScreenshot}
                 disabled={!isAdbReady || isCapturing}
-                className="h-7 px-2 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/25 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/15 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
               >
-                {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75]" />}
+                {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
                 <span>Shot</span>
               </button>
+
+              {isExpandedStage && mirrorStatus.running && (
+                <button
+                  type="button"
+                  onClick={() => handleToggleMirror(false)}
+                  className="h-7 px-2 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/15 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
+                >
+                  <Square className="w-2.5 h-2.5" />
+                  <span>Stop</span>
+                </button>
+              )}
             </div>
           </div>
 

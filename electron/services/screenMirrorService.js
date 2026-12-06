@@ -54,6 +54,7 @@ let mirrorSessionInfo = {
   resolution: null,
   width: 0,
   height: 0,
+  refreshRateHz: null,
   deviceName: null,
   lastError: null,
   logs: []
@@ -135,6 +136,51 @@ async function queryAuthorizedAdbDevice() {
   }
   const serial = online.split(/\s+/)[0];
   return { ok: true, serial };
+}
+
+let cachedRefreshRate = { serial: null, hz: null, ts: 0 };
+
+async function queryDeviceRefreshRateHz(serial = null) {
+  const now = Date.now();
+  if (serial && cachedRefreshRate.serial === serial && now - cachedRefreshRate.ts < 3000 && cachedRefreshRate.hz) {
+    return cachedRefreshRate.hz;
+  }
+  try {
+    const adb = getAdbPath();
+    const args = serial ? ['-s', serial, 'shell', 'dumpsys display'] : ['shell', 'dumpsys display'];
+    const { stdout } = await execFilePromise(adb, args, { maxBuffer: 4 * 1024 * 1024, timeout: 3500 });
+    const txt = String(stdout || '');
+    let hz = null;
+    const renderMatch = txt.match(/renderFrameRate\s+([0-9]+(?:\.[0-9]+)?)/i);
+    if (renderMatch) {
+      const val = Math.round(parseFloat(renderMatch[1]));
+      if (val >= 30 && val <= 240) hz = val;
+    }
+    if (!hz) {
+      const modeIdMatch = txt.match(/mActiveModeId=(\d+)/);
+      if (modeIdMatch) {
+        const modeRegex = new RegExp(`DisplayModeRecord\\{mMode=\\{id=${modeIdMatch[1]},[^}]*?fps=([0-9]+(?:\\.[0-9]+)?)`, 'i');
+        const fpsMatch = txt.match(modeRegex);
+        if (fpsMatch) {
+          const val = Math.round(parseFloat(fpsMatch[1]));
+          if (val >= 30 && val <= 240) hz = val;
+        }
+      }
+    }
+    if (!hz) {
+      const baseFps = txt.match(/vsync=([0-9]+(?:\.[0-9]+)?)/i);
+      if (baseFps) {
+        const val = Math.round(parseFloat(baseFps[1]));
+        if (val >= 30 && val <= 240) hz = val;
+      }
+    }
+    if (hz && serial) {
+      cachedRefreshRate = { serial, hz, ts: now };
+    }
+    return hz;
+  } catch {
+    return null;
+  }
 }
 
 function getFreeTcpPort() {
@@ -346,6 +392,18 @@ function writeControlPacket(buf) {
 export async function getScrcpyStatus() {
   const assets = resolveScrcpyAssets();
   const version = assets ? readLocalScrcpyVersion(assets.dir) : null;
+  let refreshRateHz = mirrorSessionInfo.refreshRateHz;
+  try {
+    const adbCheck = await queryAuthorizedAdbDevice();
+    if (adbCheck.ok) {
+      refreshRateHz = (await queryDeviceRefreshRateHz(adbCheck.serial)) || refreshRateHz;
+      if (mirrorSessionInfo.running) {
+        mirrorSessionInfo.refreshRateHz = refreshRateHz;
+      }
+    } else if (!mirrorSessionInfo.running) {
+      refreshRateHz = null;
+    }
+  } catch {}
 
   return {
     ready: Boolean(assets?.serverPath || assets?.exePath),
@@ -355,7 +413,8 @@ export async function getScrcpyStatus() {
     source: assets?.source || 'missing',
     version: version || '5.0.1',
     capturesDir: CAPTURES_DIR,
-    ...mirrorSessionInfo
+    ...mirrorSessionInfo,
+    refreshRateHz
   };
 }
 
@@ -381,10 +440,11 @@ export async function startMirrorSession(options = {}, sender = null) {
 
   const adb = getAdbPath();
   const serverVersion = readLocalScrcpyVersion(assets.dir);
+  const refreshRateHz = await queryDeviceRefreshRateHz(adbCheck.serial);
   const preset = options.preset || 'hd';
   const maxSize = preset === 'fast' ? 1024 : preset === 'original' ? 0 : 1440;
   const bitRate = preset === 'fast' ? 4_000_000 : preset === 'original' ? 16_000_000 : 8_000_000;
-  const maxFps = Number(options.maxFps) || 60;
+  const maxFps = Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60);
   const scid = crypto.randomInt(1, 0x7fffffff).toString(16).padStart(8, '0');
   const localPort = await getFreeTcpPort();
   const socketName = `scrcpy_${scid}`;
@@ -398,6 +458,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     resolution: null,
     width: 0,
     height: 0,
+    refreshRateHz,
     deviceName: adbCheck.serial,
     lastError: null,
     logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
@@ -814,7 +875,19 @@ export function sendRotateDevice() {
  * Send hardware navigation/volume/power key via scrcpy control socket when active, or ADB fallback.
  */
 export async function sendMirrorKey(keyName) {
-  const keyCode = KEY_CODE_MAP[String(keyName || '').toLowerCase()];
+  const cleanKey = String(keyName || '').toLowerCase();
+  if (cleanKey === 'power_long') {
+    try {
+      const adb = getAdbPath();
+      const serialArgs = activeSession?.serial ? ['-s', activeSession.serial] : [];
+      await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
+      return { success: true, key: cleanKey, via: 'adb-longpress' };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  const keyCode = KEY_CODE_MAP[cleanKey];
   if (!keyCode) {
     return { success: false, error: `Unsupported key: ${keyName}` };
   }
@@ -826,7 +899,8 @@ export async function sendMirrorKey(keyName) {
 
   try {
     const adb = getAdbPath();
-    await execFilePromise(adb, ['shell', 'input', 'keyevent', String(keyCode)], { timeout: 4000 });
+    const serialArgs = activeSession?.serial ? ['-s', activeSession.serial] : [];
+    await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', String(keyCode)], { timeout: 4000 });
     return { success: true, key: keyName, via: 'adb' };
   } catch (err) {
     return { success: false, error: err.message };
