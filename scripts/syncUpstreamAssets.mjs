@@ -315,7 +315,17 @@ function collectFilesForDirs(subDirs) {
           walk(full);
         } else if (item.isFile() && !item.name.toLowerCase().endsWith('.pnf')) {
           const rel = path.relative(DRIVERS_BIN_DIR, full).replace(/\\/g, '/');
-          entries.push({ name: rel, data: fs.readFileSync(full) });
+          let data = fs.readFileSync(full);
+          // Git checks UTF-8/ASCII .inf files out with LF on Linux and CRLF on Windows.
+          // Normalize non-UTF16 .inf files to Windows CRLF so hashes match identically across OSes
+          // and WHQL catalog signatures see native CRLF line endings.
+          if (
+            item.name.toLowerCase().endsWith('.inf') &&
+            !(data.length >= 2 && ((data[0] === 0xff && data[1] === 0xfe) || (data[0] === 0xfe && data[1] === 0xff)))
+          ) {
+            data = Buffer.from(data.toString('utf8').replace(/\r?\n/g, '\r\n'), 'utf8');
+          }
+          entries.push({ name: rel, data });
         }
       }
     };
