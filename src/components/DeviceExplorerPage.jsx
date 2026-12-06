@@ -407,12 +407,12 @@ export function DeviceExplorerPage({
         </div>
       </div>
 
-      {/* MAIN SPLIT CATALOG + DEVICE INSPECTOR (Scrolls cleanly beneath floating bar) */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
-        <div className="max-w-5xl mx-auto grid grid-cols-12 gap-5 items-start">
-          {/* LEFT CATALOG RESULTS LIST */}
-          <div className="col-span-12 lg:col-span-7 flex flex-col gap-2 min-w-0">
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] px-1 mb-0.5 font-mono tabular-nums">
+      {/* MAIN SPLIT CATALOG + DEVICE INSPECTOR BOXES (Scroll cleanly inside own rounded containers) */}
+      <div className="flex-1 min-h-0 px-6 pt-3 pb-3 flex flex-col">
+        <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
+          {/* LEFT CATALOG RESULTS BOX */}
+          <div className="col-span-12 lg:col-span-7 h-full min-h-0 flex flex-col rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden transition-colors">
+            <div className="shrink-0 px-4 py-2.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums">
               <span>
                 {isLoading && items.length === 0
                   ? 'Searching catalog...'
@@ -424,6 +424,8 @@ export function DeviceExplorerPage({
                 </span>
               )}
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar-slim">
 
             <AnimatePresence mode="popLayout" initial={false}>
               {items.length === 0 && !isLoading ? (
@@ -527,12 +529,13 @@ export function DeviceExplorerPage({
                 />
               </div>
             )}
+            </div>
           </div>
 
-          {/* RIGHT DEVICE DETAIL & DRIVER INSPECTOR */}
-          <div className="col-span-12 lg:col-span-5 lg:sticky lg:top-0 min-w-0">
+          {/* RIGHT DEVICE DETAIL & DRIVER INSPECTOR BOX */}
+          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-y-auto custom-scrollbar-slim p-5 flex flex-col gap-4 transition-colors">
             {activeDetails ? (
-              <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+              <div className="flex flex-col gap-4 min-w-0">
                 {(() => {
                   const visual = getVendorVisual(activeDetails.chipVendor);
                   const HeaderIcon = visual.Icon;

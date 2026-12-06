@@ -406,8 +406,8 @@ export function DriversPage({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-hidden no-drag-region select-none min-w-0">
-      <motion.div layoutScroll className="flex-1 overflow-y-auto p-6 pt-5 min-w-0">
-        <div className="max-w-4xl w-full mx-auto flex flex-col gap-5 min-w-0">
+      <div className="shrink-0 px-6 pt-5 pb-3 min-w-0">
+        <div className="max-w-4xl w-full mx-auto flex flex-col gap-4 min-w-0">
         
         {/* TOP HEADER & SEARCH */}
         <div className="flex items-start justify-between gap-4">
@@ -588,10 +588,16 @@ export function DriversPage({
             })}
           </div>
         </LayoutGroup>
+        </div>
+      </div>
 
-        {/* DRIVERS LIST GROUPED BY CATEGORY (FLUID FILTER & SEARCH REFLOW) */}
-        <LayoutGroup id="drivers-catalog">
-          <div className="flex flex-col gap-5 pb-4">
+      {/* SCROLLABLE DRIVER PACKAGES CONTAINER BOX */}
+      <div className="flex-1 min-h-0 px-6 pb-2 flex flex-col min-w-0">
+        <div className="max-w-4xl w-full mx-auto flex-1 min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden flex flex-col">
+          <motion.div layoutScroll className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar-slim min-w-0">
+            {/* DRIVERS LIST GROUPED BY CATEGORY (FLUID FILTER & SEARCH REFLOW) */}
+            <LayoutGroup id="drivers-catalog">
+              <div className="flex flex-col gap-5 pb-1">
             <AnimatePresence mode="popLayout" initial={false}>
               {groupedCategories.length === 0 ? (
                 <motion.div
@@ -808,9 +814,9 @@ export function DriversPage({
             </AnimatePresence>
           </div>
         </LayoutGroup>
-
+          </motion.div>
         </div>
-      </motion.div>
+      </div>
 
       {/* FLOATING BOTTOM ACTION DOCK (Matches floating glass sidebar islands) */}
       <div className="shrink-0 px-6 pb-3 pt-1 z-20">
