@@ -298,8 +298,8 @@ export function DeviceExplorerPage({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-y-auto no-drag-region select-none">
-      {/* STICKY FROSTED LIQUID GLASS SEARCH & FILTER BAR */}
-      <div className="sticky top-0 z-20 bg-[#fafafa]/82 dark:bg-[#141415]/82 backdrop-blur-xl backdrop-saturate-150 border-b border-black/[0.08] dark:border-white/[0.08] px-6 pt-5 pb-4 transition-colors">
+      {/* STICKY CONTROLLABLE LIQUID GLASS SEARCH & FILTER BAR */}
+      <div className="sticky top-0 z-20 dh-glass-bar border-b px-6 pt-5 pb-4 transition-colors">
         <div className="max-w-5xl mx-auto flex flex-col gap-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">

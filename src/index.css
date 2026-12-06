@@ -107,12 +107,13 @@
       padding-inline: 12px;
       border-radius: 10px;
       font-size: 12px;
-      background-color: light-dark(rgba(255, 255, 255, 0.78), rgba(25, 25, 27, 0.78)) !important;
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      background-color: var(--dh-glass-popover, light-dark(rgba(255, 255, 255, 0.78), rgba(25, 25, 27, 0.78))) !important;
+      backdrop-filter: blur(var(--dh-glass-blur, 20px)) saturate(var(--dh-glass-saturate, 150%));
+      -webkit-backdrop-filter: blur(var(--dh-glass-blur, 20px)) saturate(var(--dh-glass-saturate, 150%));
       color: light-dark(#171717, #ededed) !important;
       border: 1px solid light-dark(rgba(23, 23, 23, 0.09), rgba(237, 237, 237, 0.12));
-      box-shadow: light-dark(0 10px 28px rgba(0, 0, 0, 0.09), 0 12px 32px rgba(0, 0, 0, 0.48));
+      box-shadow: light-dark(0 10px 28px rgba(0, 0, 0, 0.09), 0 12px 32px rgba(0, 0, 0, 0.48)),
+                  inset 0 1px 0 var(--dh-glass-edge, rgba(255, 255, 255, 0.65));
     }
 
     /* Crisp elevated Modal & Command Palette sheet with subtle top specular rim */
@@ -532,6 +533,175 @@ html.dark ::-webkit-scrollbar-thumb:active {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* ==========================================================================
+   9. APPLE / GLISSE-INSPIRED LIQUID GLASS CONTROLS & SURFACE TOKENS
+   Dynamic user control: Clear (See-through) · Frosted (Matte) · Off (Solid)
+   ========================================================================== */
+
+:root,
+html[data-glass-mode="frosted"] {
+  --dh-glass-blur: 20px;
+  --dh-glass-saturate: 155%;
+  --dh-glass-surface: rgba(255, 255, 255, 0.76);
+  --dh-glass-chrome: rgba(244, 244, 245, 0.78);
+  --dh-glass-bar: rgba(250, 250, 250, 0.80);
+  --dh-glass-popover: rgba(255, 255, 255, 0.80);
+  --dh-glass-edge: rgba(255, 255, 255, 0.75);
+  --dh-glass-border: rgba(23, 23, 23, 0.08);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.12);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.26);
+}
+
+html.dark,
+html.dark[data-glass-mode="frosted"] {
+  --dh-glass-surface: rgba(15, 15, 16, 0.76);
+  --dh-glass-chrome: rgba(15, 15, 16, 0.78);
+  --dh-glass-bar: rgba(20, 20, 21, 0.80);
+  --dh-glass-popover: rgba(25, 25, 27, 0.80);
+  --dh-glass-edge: rgba(255, 255, 255, 0.08);
+  --dh-glass-border: rgba(255, 255, 255, 0.08);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.14);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.30);
+}
+
+html[data-glass-mode="clear"] {
+  --dh-glass-blur: 4px;
+  --dh-glass-saturate: 185%;
+  --dh-glass-surface: rgba(255, 255, 255, 0.44);
+  --dh-glass-chrome: rgba(255, 255, 255, 0.38);
+  --dh-glass-bar: rgba(255, 255, 255, 0.46);
+  --dh-glass-popover: rgba(255, 255, 255, 0.56);
+  --dh-glass-edge: rgba(255, 255, 255, 0.92);
+  --dh-glass-border: rgba(23, 23, 23, 0.10);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.09);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.32);
+}
+
+html.dark[data-glass-mode="clear"] {
+  --dh-glass-surface: rgba(22, 22, 25, 0.42);
+  --dh-glass-chrome: rgba(18, 18, 21, 0.40);
+  --dh-glass-bar: rgba(22, 22, 25, 0.46);
+  --dh-glass-popover: rgba(26, 26, 29, 0.54);
+  --dh-glass-edge: rgba(255, 255, 255, 0.18);
+  --dh-glass-border: rgba(255, 255, 255, 0.13);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.14);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.36);
+}
+
+html[data-glass-mode="off"] {
+  --dh-glass-blur: 0px;
+  --dh-glass-saturate: 100%;
+  --dh-glass-surface: #ffffff;
+  --dh-glass-chrome: #f4f4f5;
+  --dh-glass-bar: #fafafa;
+  --dh-glass-popover: #ffffff;
+  --dh-glass-edge: rgba(255, 255, 255, 0);
+  --dh-glass-border: rgba(23, 23, 23, 0.08);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.11);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.24);
+}
+
+html.dark[data-glass-mode="off"] {
+  --dh-glass-surface: #0f0f10;
+  --dh-glass-chrome: #0f0f10;
+  --dh-glass-bar: #141415;
+  --dh-glass-popover: #19191b;
+  --dh-glass-edge: rgba(255, 255, 255, 0);
+  --dh-glass-border: rgba(255, 255, 255, 0.08);
+  --dh-glass-pill-bg: rgba(16, 185, 129, 0.14);
+  --dh-glass-pill-border: rgba(16, 185, 129, 0.28);
+}
+
+.dh-glass-header {
+  background-color: var(--dh-glass-surface);
+  border-color: var(--dh-glass-border);
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  box-shadow: inset 0 -1px 0 var(--dh-glass-edge);
+}
+
+.dh-glass-chrome {
+  background-color: var(--dh-glass-chrome);
+  border-color: var(--dh-glass-border);
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  box-shadow: inset 0 1px 0 var(--dh-glass-edge);
+}
+
+.dh-glass-bar {
+  background-color: var(--dh-glass-bar);
+  border-color: var(--dh-glass-border);
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  box-shadow: inset 0 1px 0 var(--dh-glass-edge);
+}
+
+.dh-glass-popover {
+  background-color: var(--dh-glass-popover);
+  border-color: var(--dh-glass-border);
+  backdrop-filter: blur(calc(var(--dh-glass-blur) * 1.15)) saturate(var(--dh-glass-saturate));
+  -webkit-backdrop-filter: blur(calc(var(--dh-glass-blur) * 1.15)) saturate(var(--dh-glass-saturate));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.10), inset 0 1px 0 var(--dh-glass-edge);
+}
+
+.dh-glass-pill {
+  background-color: var(--dh-glass-pill-bg);
+  border-color: var(--dh-glass-pill-border);
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.08), inset 0 1px 0 var(--dh-glass-edge);
+}
+
+/* Custom Apple / Glisse-inspired Frost Range Slider */
+.dh-frost-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.dh-frost-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.dh-frost-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.06);
+}
+
+.dh-frost-slider:active::-webkit-slider-thumb {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  html[data-glass-mode] {
+    --dh-glass-blur: 0px !important;
+    --dh-glass-saturate: 100% !important;
+    --dh-glass-surface: #ffffff !important;
+    --dh-glass-chrome: #f4f4f5 !important;
+    --dh-glass-bar: #fafafa !important;
+    --dh-glass-popover: #ffffff !important;
+  }
+
+  html.dark,
+  html.dark[data-glass-mode] {
+    --dh-glass-surface: #0f0f10 !important;
+    --dh-glass-chrome: #0f0f10 !important;
+    --dh-glass-bar: #141415 !important;
+    --dh-glass-popover: #19191b !important;
+  }
 }
 
 

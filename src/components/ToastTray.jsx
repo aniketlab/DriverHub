@@ -80,7 +80,7 @@ function ToastCard({ toast, onDismiss }) {
       role="status"
       aria-live="polite"
       style={{ willChange: 'transform, opacity' }}
-      className="pointer-events-auto w-full rounded-xl bg-white/78 dark:bg-[#19191b]/78 backdrop-blur-2xl backdrop-saturate-150 border border-black/[0.09] dark:border-white/[0.12] shadow-[0_10px_28px_rgba(0,0,0,0.09),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.09)] px-3 py-2.5 select-none"
+      className="pointer-events-auto w-full rounded-xl dh-glass-popover border px-3 py-2.5 select-none"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2 min-w-0 flex-1">

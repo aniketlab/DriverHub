@@ -112,7 +112,7 @@ export function CleanTooltip({
               left: `${coords.left}px`,
               opacity: coords.ready ? 1 : 0
             }}
-            className="fixed z-[9999] pointer-events-none px-2.5 py-1 rounded-md text-[11px] font-normal leading-snug tracking-normal whitespace-nowrap bg-neutral-900/86 dark:bg-[#232325]/86 backdrop-blur-md backdrop-saturate-150 text-white dark:text-[#ededed] border border-black/15 dark:border-white/[0.14] shadow-[0_6px_16px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.12)] transition-opacity duration-150"
+            className="fixed z-[9999] pointer-events-none px-2.5 py-1 rounded-md text-[11px] font-normal leading-snug tracking-normal whitespace-nowrap bg-neutral-900/84 dark:bg-[#232325]/84 [backdrop-filter:blur(calc(var(--dh-glass-blur,12px)*0.6))_saturate(var(--dh-glass-saturate,150%))] text-white dark:text-[#ededed] border border-black/15 dark:border-white/[0.14] shadow-[0_6px_16px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.12)] transition-opacity duration-150"
           >
             {content}
           </div>,

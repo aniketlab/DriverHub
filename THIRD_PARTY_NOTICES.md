@@ -435,6 +435,41 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - **Tailwind CSS (`tailwindcss`):** Copyright (c) Tailwind Labs, Inc. (MIT License — https://github.com/tailwindlabs/tailwindcss)
 - **`clsx`:** Copyright (c) Luke Edwards. (MIT License — https://github.com/lukeed/clsx)
 - **`tailwind-merge`:** Copyright (c) Dany Castillo. (MIT License — https://github.com/dcastil/tailwind-merge)
+- **Vite (`vite`), `electron-builder`, & `oxlint` (`oxc`):** MIT-licensed build, packaging, and linting toolchain (`vitejs/vite`, `electron-userland/electron-builder`, `oxc-project/oxc`).
+
+---
+
+## 7B. Glisse Liquid Glass (`0kzh/glisse`) (MIT License)
+
+- **Repository:** https://github.com/0kzh/glisse
+- **Website:** https://glisse.kelvinzhang.com
+- **Author:** Kelvin Zhang
+- **License:** MIT License
+- **Usage in Driver Hub:** Inspired the Apple-style Liquid Glass `Clear` / `Frosted` appearance tokens, specular inner-rim borders, and interactive `Frost` intensity control bar in Settings (`src/index.css`, `src/utils/liquidGlass.js`, `src/components/SettingsPage.jsx`).
+
+```text
+MIT License
+
+Copyright (c) 2026 Kelvin Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ---
 
@@ -448,4 +483,4 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## 9. Hardware Vendor & OEM Trademarks
 
-Bundled OEM driver binaries and trademarks (including Google, Qualcomm, MediaTek, Motorola, and Unisoc / Spreadtrum) remain the intellectual property of their respective owners.
+Bundled WHCP-signed OEM driver binaries and trademarks (including Google LLC, Samsung Electronics Co., Ltd., Xiaomi Corporation, Qualcomm Incorporated, MediaTek Inc., Motorola Mobility, and Unisoc Communications Inc. / Spreadtrum) remain the intellectual property of their respective owners.

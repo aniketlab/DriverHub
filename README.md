@@ -287,7 +287,7 @@ DriverHub/
 │   └── screenshots/          # 4K crisp visual tour and interface previews
 ├── electron/
 │   ├── bin/
-│   │   ├── drivers/          # Certified OEM driver packages (Google, MTK, Motorola)
+│   │   ├── drivers/          # WHCP-signed OEM driver packages (Google, Samsung, Xiaomi, Qualcomm, MTK, Unisoc, Motorola, UsbDk)
 │   │   └── platform-tools/   # Official Google ADB & Fastboot binary distribution
 │   ├── data/
 │   │   ├── deviceDatabase.js # Hardware VID/PID parser and brand resolver
@@ -336,6 +336,7 @@ Driver Hub is made possible thanks to open-source libraries, design systems, and
 
 ### UI, Motion & Icon Craft
 - **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): Accessible UI primitives (`Button`, `Dialog`, `Switch`, `SegmentedControl`, `CommandPalette`), tactile `175ms` press-release interaction physics, and neutral theming (`@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex`).
+- **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired Driver Hub's Apple-style Liquid Glass `Clear` / `Frosted` appearance tokens, specular edge rims, and interactive `Frost` intensity controls.
 - **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Powers fluid spring physics, GPU FLIP `LayoutGroup` list displacement, `AnimatePresence`, and shared-element `layoutId` morphing.
 - **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icons (`pulsoicon-react`) powering interactive hover and telemetry choreography (drawing on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
 - **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs alongside Feather-derived icons.
@@ -345,10 +346,10 @@ Driver Hub is made possible thanks to open-source libraries, design systems, and
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special thanks to the MFDL team for the 17,000+ offline smartphone database resolving hardware VIDs/PIDs, commercial models, and chipsets.
 - **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)**: Official `adb`, `fastboot`, `sqlite3`, and `mke2fs` binaries and Windows WinUSB interfaces.
 - **[Daynix / Red Hat UsbDk](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
-- **OEM Hardware Vendors**: Qualcomm, MediaTek, Motorola, and Unisoc / Spreadtrum driver binaries remain trademarks of their respective owners.
+- **OEM Hardware Vendors**: Google LLC, Samsung Electronics (`ssudadb`/`ssudmdm`), Xiaomi Corporation (`android_winusb`), Qualcomm Incorporated, MediaTek Inc., Motorola Mobility, and Unisoc / Spreadtrum driver binaries remain trademarks of their respective owners.
 
 ### Core Desktop & Web Stack
-- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
+- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint`**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
 
 Full license texts and upstream notices are distributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

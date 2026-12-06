@@ -17,6 +17,9 @@ import {
   Sun,
   Moon,
   Monitor,
+  Droplets,
+  Sparkles,
+  Layers,
   BrandGithub,
   X
 } from 'pulsoicon-react';
@@ -33,6 +36,7 @@ import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
 import { useLanguage } from '../utils/i18n.jsx';
 import { haptic } from '../utils/soundEffects';
+import { applyLiquidGlass, GLASS_PRESET_FROST, normalizeGlassMode, clampFrost } from '../utils/liquidGlass';
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -68,6 +72,8 @@ const SETTINGS_CACHE_KEY = 'driverhub_settings_cache';
 
 const getDefaultSettings = (currentTheme) => ({
   theme: currentTheme || 'light',
+  glassMode: 'frosted',
+  glassFrost: 20,
   language: 'English',
   startWithWindows: false,
   minimizeToTray: true,
@@ -230,6 +236,10 @@ export function SettingsPage({
               try {
                 localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged));
               } catch {}
+              applyLiquidGlass({
+                glassMode: merged.glassMode || 'frosted',
+                glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : undefined
+              });
               return merged;
             });
           }
@@ -273,6 +283,44 @@ export function SettingsPage({
     }
   };
 
+  const glassSaveTimerRef = useRef(null);
+
+  const updateGlassPreference = (nextMode, nextFrost = null, immediatePersist = true) => {
+    const mode = normalizeGlassMode(nextMode);
+    const applied = applyLiquidGlass({
+      glassMode: mode,
+      glassFrost: nextFrost === null ? GLASS_PRESET_FROST[mode] : nextFrost
+    });
+
+    setSettings(prev => {
+      const updated = { ...prev, glassMode: applied.glassMode, glassFrost: applied.glassFrost };
+      try {
+        localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    const persistPayload = { glassMode: applied.glassMode, glassFrost: applied.glassFrost };
+    if (glassSaveTimerRef.current) {
+      clearTimeout(glassSaveTimerRef.current);
+      glassSaveTimerRef.current = null;
+    }
+
+    if (immediatePersist) {
+      window.electronAPI?.saveSettings?.(persistPayload)?.catch(() => {});
+    } else {
+      glassSaveTimerRef.current = setTimeout(() => {
+        window.electronAPI?.saveSettings?.(persistPayload)?.catch(() => {});
+      }, 180);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (glassSaveTimerRef.current) clearTimeout(glassSaveTimerRef.current);
+    };
+  }, []);
+
   // Reset all to defaults
   const handleResetToDefaults = async () => {
     try {
@@ -283,6 +331,10 @@ export function SettingsPage({
           try {
             localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged));
           } catch {}
+          applyLiquidGlass({
+            glassMode: merged.glassMode || 'frosted',
+            glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : 20
+          });
           return merged;
         });
         if (onThemeChange) onThemeChange(res.theme || 'light');
@@ -430,7 +482,136 @@ export function SettingsPage({
                       </SegmentedControl>
                     </div>
 
-                    {/* Row 2: Language */}
+                    {/* Row 2: Apple / Glisse-inspired Liquid Glass Control Bar */}
+                    {(() => {
+                      const activeGlassMode = normalizeGlassMode(settings.glassMode);
+                      const activeFrost = activeGlassMode === 'off'
+                        ? 0
+                        : clampFrost(
+                            typeof settings.glassFrost === 'number'
+                              ? settings.glassFrost
+                              : GLASS_PRESET_FROST[activeGlassMode],
+                            GLASS_PRESET_FROST[activeGlassMode]
+                          );
+                      const frostPct = Math.round((activeFrost / 28) * 100);
+
+                      return (
+                        <div className="rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.07] dark:border-white/[0.08] p-3.5 flex flex-col gap-3 transition-colors">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                                {t('settings.liquidGlass', 'Liquid Glass')}
+                              </span>
+                              <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                                {t('settings.liquidGlassDesc', 'Clear see-through or matte frosted surfaces')}
+                              </span>
+                            </div>
+
+                            <SegmentedControl
+                              label={t('settings.liquidGlass', 'Liquid Glass')}
+                              value={activeGlassMode}
+                              onChange={(nextMode) => {
+                                haptic.tick();
+                                updateGlassPreference(nextMode, GLASS_PRESET_FROST[nextMode], true);
+                              }}
+                              size="sm"
+                              className="shrink-0"
+                            >
+                              {[
+                                { id: 'clear', label: t('settings.glassClear', 'Clear'), icon: Droplets },
+                                { id: 'frosted', label: t('settings.glassFrosted', 'Frosted'), icon: Sparkles },
+                                { id: 'off', label: t('settings.glassOff', 'Off'), icon: Layers }
+                              ].map((g) => {
+                                const isCurrent = activeGlassMode === g.id;
+                                const Icon = g.icon;
+                                return (
+                                  <SegmentedControlItem
+                                    key={g.id}
+                                    value={g.id}
+                                    label={g.label}
+                                    data-glass-btn={g.id}
+                                    icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
+                                  />
+                                );
+                              })}
+                            </SegmentedControl>
+                          </div>
+
+                          {/* Compact Apple-style Live Glass Bar Preview over vibrant ambient pattern */}
+                          <div
+                            className="relative h-12 rounded-lg overflow-hidden border border-black/[0.07] dark:border-white/[0.08] flex items-center justify-center select-none"
+                            style={{
+                              backgroundImage:
+                                'radial-gradient(circle at 18% 35%, rgba(16, 185, 129, 0.72), transparent 52%), radial-gradient(circle at 55% 65%, rgba(14, 165, 233, 0.58), transparent 50%), radial-gradient(circle at 86% 30%, rgba(34, 197, 94, 0.65), transparent 48%), linear-gradient(125deg, #065f46 0%, #0f172a 55%, #064e3b 100%)'
+                            }}
+                          >
+                            <div
+                              data-glass-preview-pill
+                              className="h-8 px-3.5 rounded-full border flex items-center gap-2.5 text-xs font-medium text-neutral-900 dark:text-[#f4f4f5] transition-[background-color,box-shadow,border-color] duration-150"
+                              style={{
+                                backgroundColor: 'var(--dh-glass-surface)',
+                                borderColor: 'var(--dh-glass-border)',
+                                backdropFilter: 'blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate))',
+                                WebkitBackdropFilter: 'blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate))',
+                                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--dh-glass-edge)'
+                              }}
+                            >
+                              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]" />
+                              <span className="tracking-tight">
+                                {activeGlassMode === 'clear'
+                                  ? t('settings.glassClear', 'Clear')
+                                  : activeGlassMode === 'off'
+                                    ? t('settings.glassOff', 'Off')
+                                    : t('settings.glassFrosted', 'Frosted')}
+                              </span>
+                              <span className="text-[10.5px] font-mono tabular-nums opacity-75">
+                                {activeFrost}px
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Glisse-style Frost Intensity Slider (0 - 28 px) */}
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs font-medium text-neutral-700 dark:text-[#d4d4d8] w-10 shrink-0">
+                              {t('settings.glassFrost', 'Frost')}
+                            </span>
+                            <input
+                              type="range"
+                              aria-label="Liquid Glass Frost intensity"
+                              data-glass-frost-slider
+                              min={0}
+                              max={28}
+                              step={1}
+                              value={activeFrost}
+                              onChange={(e) => {
+                                const val = clampFrost(e.target.value, 20);
+                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
+                                updateGlassPreference(inferredMode, val, false);
+                              }}
+                              onMouseUp={(e) => {
+                                const val = clampFrost(e.currentTarget.value, 20);
+                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
+                                updateGlassPreference(inferredMode, val, true);
+                              }}
+                              onTouchEnd={(e) => {
+                                const val = clampFrost(e.currentTarget.value, 20);
+                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
+                                updateGlassPreference(inferredMode, val, true);
+                              }}
+                              style={{
+                                background: `linear-gradient(to right, #10b981 0%, #10b981 ${frostPct}%, rgba(120, 120, 128, 0.24) ${frostPct}%, rgba(120, 120, 128, 0.24) 100%)`
+                              }}
+                              className="dh-frost-slider flex-1"
+                            />
+                            <span className="text-[11px] font-mono tabular-nums text-neutral-600 dark:text-[#a1a1a6] w-10 text-right shrink-0">
+                              {activeFrost} px
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Row 3: Language */}
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
@@ -1087,7 +1268,7 @@ export function SettingsPage({
 
                   <div className="flex items-center justify-between py-2.5 text-xs">
                     <span className="text-neutral-500 dark:text-[#a1a1a6]">{t('about.driverPacks')}</span>
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Google USB, Qualcomm, MTK, Unisoc</span>
+                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Google, Samsung, Xiaomi, Qualcomm, MTK, Unisoc</span>
                   </div>
                 </div>
               </div>

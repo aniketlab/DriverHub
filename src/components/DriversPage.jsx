@@ -504,7 +504,7 @@ export function DriversPage({
 
         {/* OTA-STYLE DRIVER UPDATES BANNER */}
         {counts.updates > 0 ? (
-          <div className="bg-amber-500/[0.07] dark:bg-amber-500/[0.09] backdrop-blur-md border border-amber-500/25 rounded-xl px-4 py-3 flex items-center justify-between gap-4 transition-colors">
+          <div className="bg-amber-500/[0.07] dark:bg-amber-500/[0.09] [backdrop-filter:blur(var(--dh-glass-blur,16px))_saturate(var(--dh-glass-saturate,150%))] border border-amber-500/25 rounded-xl px-4 py-3 flex items-center justify-between gap-4 transition-colors">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0 mt-0.5">
                 <Download className="w-4 h-4 text-amber-700 dark:text-amber-300" />
@@ -812,8 +812,8 @@ export function DriversPage({
         </div>
       </motion.div>
 
-      {/* DOCKED BOTTOM ACTION FOOTER (Frosted glass bar over scrolling cards) */}
-      <div className="shrink-0 bg-white/78 dark:bg-[#0f0f10]/78 backdrop-blur-xl backdrop-saturate-150 border-t border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] px-6 py-3 transition-colors">
+      {/* DOCKED BOTTOM ACTION FOOTER (Controllable Liquid Glass bar) */}
+      <div className="shrink-0 dh-glass-header border-t px-6 py-3 transition-colors">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
           
           {/* Left: Restore Point Toggle */}
