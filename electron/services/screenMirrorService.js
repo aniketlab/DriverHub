@@ -164,6 +164,47 @@ function emitMirrorState(sender) {
   }
 }
 
+function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55, intervalMs = 80) {
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    const attempt = () => {
+      if (activeSession?.aborted) {
+        return reject(new Error('Mirror session cancelled.'));
+      }
+      tries++;
+      const sock = net.createConnection({ port, host });
+      let settled = false;
+
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        try { sock.destroy(); } catch {}
+        if (tries >= attempts || activeSession?.aborted) {
+          return reject(err || new Error('Timed out waiting for scrcpy-server video stream handshake.'));
+        }
+        setTimeout(attempt, intervalMs);
+      };
+
+      sock.once('connect', () => {
+        sock.setNoDelay(true);
+      });
+
+      // Genymobile tunnel_forward protocol: adb forward accepts TCP before server listens and sends EOF;
+      // only receiving the 1-byte dummy header confirms scrcpy-server actually accepted this video socket.
+      sock.once('data', (firstChunk) => {
+        if (settled) return;
+        settled = true;
+        sock.pause();
+        resolve({ sock, firstChunk });
+      });
+
+      sock.once('close', () => fail(new Error('Socket closed before scrcpy-server dummy byte arrived.')));
+      sock.once('error', fail);
+    };
+    attempt();
+  });
+}
+
 function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, intervalMs = 85) {
   return new Promise((resolve, reject) => {
     let tries = 0;
@@ -197,7 +238,7 @@ function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, interva
 function createVideoStreamParser(onMeta, onFrame) {
   const STAGE_DUMMY = 0;
   const STAGE_DEV_META = 1;
-  const STAGE_CODEC_META = 2;
+  const STAGE_CODEC_ID = 2;
   const STAGE_FRAME_HDR = 3;
   const STAGE_FRAME_BODY = 4;
 
@@ -206,6 +247,7 @@ function createVideoStreamParser(onMeta, onFrame) {
   let chunks = [];
   let totalBuffered = 0;
   let pendingPtsFlags = 0n;
+  let codecTag = 'h264';
   let screenWidth = 0;
   let screenHeight = 0;
 
@@ -240,18 +282,25 @@ function createVideoStreamParser(onMeta, onFrame) {
       } else if (stage === STAGE_DEV_META) {
         const nullIdx = buf.indexOf(0);
         const deviceName = (nullIdx >= 0 ? buf.subarray(0, nullIdx) : buf).toString('utf8').trim();
-        stage = STAGE_CODEC_META;
-        needBytes = 12;
+        stage = STAGE_CODEC_ID;
+        needBytes = 4;
         onMeta({ type: 'device', deviceName });
-      } else if (stage === STAGE_CODEC_META) {
-        const codecTag = buf.subarray(0, 4).toString('ascii');
-        screenWidth = buf.readUInt32BE(4);
-        screenHeight = buf.readUInt32BE(8);
+      } else if (stage === STAGE_CODEC_ID) {
+        codecTag = buf.subarray(0, 4).toString('ascii');
         stage = STAGE_FRAME_HDR;
         needBytes = 12;
-        onMeta({ type: 'codec', codecTag, width: screenWidth, height: screenHeight });
       } else if (stage === STAGE_FRAME_HDR) {
         pendingPtsFlags = buf.readBigUInt64BE(0);
+        const isSession = (pendingPtsFlags & (1n << 63n)) !== 0n;
+        if (isSession) {
+          // scrcpy v4+/v5 PACKET_FLAG_SESSION carries codec meta [flags(4), width(4), height(4)] with 0 payload bytes
+          screenWidth = buf.readUInt32BE(4);
+          screenHeight = buf.readUInt32BE(8);
+          stage = STAGE_FRAME_HDR;
+          needBytes = 12;
+          onMeta({ type: 'codec', codecTag, width: screenWidth, height: screenHeight });
+          continue;
+        }
         const packetSize = buf.readUInt32BE(8);
         if (packetSize === 0) {
           stage = STAGE_FRAME_HDR;
@@ -263,9 +312,9 @@ function createVideoStreamParser(onMeta, onFrame) {
           needBytes = packetSize;
         }
       } else if (stage === STAGE_FRAME_BODY) {
-        const isConfig = (pendingPtsFlags & (1n << 63n)) !== 0n;
-        const isKey = (pendingPtsFlags & (1n << 62n)) !== 0n;
-        const ptsMask = (1n << 62n) - 1n;
+        const isConfig = (pendingPtsFlags & (1n << 62n)) !== 0n;
+        const isKey = (pendingPtsFlags & (1n << 61n)) !== 0n;
+        const ptsMask = (1n << 61n) - 1n;
         const ptsUs = Number(pendingPtsFlags & ptsMask);
         onFrame({
           isConfig,
@@ -397,7 +446,6 @@ export async function startMirrorSession(options = {}, sender = null) {
       'tunnel_forward=true',
       'send_dummy_byte=true',
       'send_device_meta=true',
-      'send_codec_meta=true',
       'send_frame_meta=true',
       `stay_awake=${options.stayAwake !== false ? 'true' : 'false'}`,
       'clipboard_autosync=false',
@@ -434,14 +482,15 @@ export async function startMirrorSession(options = {}, sender = null) {
       }
     });
 
-    // Connect Video socket first, then Control socket strictly in Genymobile server accept order
-    const videoSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 45, 85);
+    // Connect Video socket first and probe dummy byte, then connect Control socket in server accept order
+    const { sock: videoSocket, firstChunk } = await connectVideoSocketWithDummyByte(localPort, '127.0.0.1', 55, 80);
     sessionObj.videoSocket = videoSocket;
 
     const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65);
+    controlSocket.on('error', () => {});
     sessionObj.controlSocket = controlSocket;
 
-    if (options.turnScreenOff) {
+    if (options.turnScreenOff === true) {
       sendDisplayPower(false);
     }
 
@@ -518,6 +567,12 @@ export async function startMirrorSession(options = {}, sender = null) {
         stopMirrorSession(sender).catch(() => {});
       }
     });
+
+    // Feed initial chunk (0x00 dummy byte + any concatenated headers) before resuming live socket stream
+    if (firstChunk && firstChunk.length > 0) {
+      parseStream(firstChunk);
+    }
+    videoSocket.resume();
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {

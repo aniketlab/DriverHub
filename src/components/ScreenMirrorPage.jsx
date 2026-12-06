@@ -80,7 +80,7 @@ export function ScreenMirrorPage({
     logs: []
   });
   const [preset, setPreset] = useState('hd');
-  const [turnScreenOff, setTurnScreenOff] = useState(true);
+  const [turnScreenOff, setTurnScreenOff] = useState(false);
   const [stayAwake, setStayAwake] = useState(true);
   const [audioForward, setAudioForward] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -91,7 +91,9 @@ export function ScreenMirrorPage({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [streamSize, setStreamSize] = useState({ width: 0, height: 0 });
   const [hasRenderedFrame, setHasRenderedFrame] = useState(false);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
+  const stageRef = useRef(null);
   const canvasRef = useRef(null);
   const decoderRef = useRef(null);
   const configChunkRef = useRef(null);
@@ -154,14 +156,14 @@ export function ScreenMirrorPage({
       }
     });
 
-    const codecsToTry = [codecString, 'avc1.42E01F', 'avc1.64002A', 'avc1.4D401F'];
+    const codecsToTry = [codecString, 'avc1.64002A', 'avc1.4D401F', 'avc1.42E01F'];
     for (const c of codecsToTry) {
       if (!c) continue;
       try {
         dec.configure({
           codec: c,
           optimizeForLatency: true,
-          hardwareAcceleration: 'prefer-hardware'
+          hardwareAcceleration: 'no-preference'
         });
         decoderRef.current = dec;
         return dec;
@@ -256,8 +258,20 @@ export function ScreenMirrorPage({
   }, [refreshStatus, resetDecoder, ensureConfiguredDecoder]);
 
   useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      setStageSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!mirrorStatus.running || !mirrorStatus.startedAt) {
-      setElapsedSeconds(0);
       return;
     }
     const timer = setInterval(() => {
@@ -472,13 +486,30 @@ export function ScreenMirrorPage({
   const activePresetMeta = QUALITY_PRESETS.find(p => p.id === preset) || QUALITY_PRESETS[0];
   const isLandscape = streamSize.width > 0 && streamSize.width > streamSize.height;
   const embeddedLive = mirrorStatus.running && mirrorStatus.mode === 'embedded';
+  const displayElapsed = mirrorStatus.running && mirrorStatus.startedAt ? elapsedSeconds : 0;
+
+  const targetRatio = streamSize.width > 0 && streamSize.height > 0
+    ? streamSize.width / streamSize.height
+    : 9 / 19.5;
+  let bezelStyle;
+  if (stageSize.width > 40 && stageSize.height > 40) {
+    const maxW = Math.max(160, stageSize.width - 12);
+    const maxH = Math.max(220, stageSize.height - 4);
+    let fitW = Math.round(maxH * targetRatio);
+    let fitH = Math.round(maxH);
+    if (fitW > maxW) {
+      fitW = Math.round(maxW);
+      fitH = Math.round(maxW / targetRatio);
+    }
+    bezelStyle = { width: `${fitW}px`, height: `${fitH}px` };
+  }
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
       {/* FLOATING TOP HEADER ISLAND */}
       <div className="shrink-0 pt-3 px-6 z-20">
-        <div className="max-w-5xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-4 transition-colors flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
+        <div className="max-w-5xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-3.5 transition-colors flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
                 {t('mirror.title', 'Screen Mirror')}
@@ -499,8 +530,8 @@ export function ScreenMirrorPage({
                 </button>
               )}
             </div>
-            <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-1">
-              {t('mirror.subtitle', 'Live in-app scrcpy display with PC click/swipe, keyboard typing, wheel scroll, and privacy screen-off')}
+            <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 truncate">
+              {t('mirror.subtitle', 'In-app H.264 mirror with mouse swipe, keyboard & wheel scroll')}
             </p>
           </div>
 
@@ -552,10 +583,10 @@ export function ScreenMirrorPage({
       </div>
 
       {/* MAIN TWIN FLOATING PANELS */}
-      <div className="flex-1 min-h-0 px-6 pt-3 pb-3 flex flex-col">
+      <div className="flex-1 min-h-0 px-6 pt-2.5 pb-2.5 flex flex-col">
         <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
           {/* LEFT STAGE: LIVE IN-APP CANVAS BEZEL + HARDWARE KEYS */}
-          <div className="col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-4 flex flex-col justify-between gap-2.5 overflow-hidden">
+          <div className="col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden">
             <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
               <span>
                 {streamSize.width > 0
@@ -570,23 +601,19 @@ export function ScreenMirrorPage({
               >
                 <span className={cn('w-1.5 h-1.5 rounded-full', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
                 {mirrorStatus.running
-                  ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(elapsedSeconds)}`
+                  ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(displayElapsed)}`
                   : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
               </span>
             </div>
 
-            {/* Interactive Phone Display Bezel */}
-            <div className="flex-1 min-h-0 flex items-center justify-center py-1 overflow-hidden">
+            {/* Interactive Phone Display Bezel — Dynamically Adapts to Window & Device Ratio */}
+            <div ref={stageRef} className="flex-1 min-h-0 flex items-center justify-center py-0.5 overflow-hidden">
               <div
                 className={cn(
-                  'rounded-[24px] border-[3px] border-neutral-800 dark:border-neutral-700 bg-black shadow-lg p-1.5 flex flex-col relative overflow-hidden transition-all duration-200',
-                  isLandscape ? 'w-full max-w-[440px] aspect-[20/9]' : 'h-full max-h-[372px] min-h-[260px] aspect-[9/20]'
+                  'rounded-[24px] border-[3px] border-neutral-800 dark:border-neutral-700 bg-black shadow-lg p-1.5 flex flex-col relative overflow-hidden transition-all duration-150',
+                  !bezelStyle && (isLandscape ? 'w-full max-w-[460px] aspect-[19.5/9]' : 'h-full aspect-[9/19.5]')
                 )}
-                style={
-                  streamSize.width > 0 && streamSize.height > 0
-                    ? { aspectRatio: `${streamSize.width} / ${streamSize.height}` }
-                    : undefined
-                }
+                style={bezelStyle}
               >
                 {/* Live Hardware-Decoded WebCodecs Canvas */}
                 <canvas
@@ -655,14 +682,14 @@ export function ScreenMirrorPage({
               </div>
             </div>
 
-            {/* Hardware Navigation Strip */}
+            {/* Hardware Navigation Strip — Single Compact Row */}
             <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
               {[
                 { id: 'back', label: 'Back', Icon: ArrowLeft },
                 { id: 'home', label: 'Home', Icon: Home },
                 { id: 'recents', label: 'Recents', Icon: Layers },
-                { id: 'volume_down', label: 'Vol -', Icon: Volume1 },
-                { id: 'volume_up', label: 'Vol +', Icon: Volume2 },
+                { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
+                { id: 'volume_up', label: 'Vol+', Icon: Volume2 },
                 { id: 'power', label: 'Power', Icon: Power }
               ].map((btn) => (
                 <button
@@ -670,7 +697,7 @@ export function ScreenMirrorPage({
                   type="button"
                   onClick={() => handleSendKey(btn.id, btn.label)}
                   disabled={!isAdbReady}
-                  className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                  className="h-7 px-1.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
                 >
                   <btn.Icon className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                   <span>{btn.label}</span>
@@ -681,7 +708,7 @@ export function ScreenMirrorPage({
                 <button
                   type="button"
                   onClick={handleRotate}
-                  className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
+                  className="h-7 px-1.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
                 >
                   <DeviceRotate className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                   <span>Rotate</span>
@@ -692,10 +719,10 @@ export function ScreenMirrorPage({
                 type="button"
                 onClick={handleCaptureScreenshot}
                 disabled={!isAdbReady || isCapturing}
-                className="h-7 px-2.5 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/25 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/15 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                className="h-7 px-2 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-600/25 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/15 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
               >
                 {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75]" />}
-                <span>Snapshot</span>
+                <span>Shot</span>
               </button>
             </div>
           </div>

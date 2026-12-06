@@ -2401,11 +2401,11 @@ function NavItem({ icon: Icon, label, active, badgeCount = 0, onClick }) {
             animate={{ scale: 1, opacity: 1, transition: DROPLET_SPRING }}
             exit={{ scale: 0.4, opacity: 0, transition: GLASS_EXIT }}
             className={cn(
-              "relative z-10 inline-flex items-center justify-center rounded-full bg-rose-500 text-white font-sans font-semibold leading-none tabular-nums shadow-[0_1px_3px_rgba(244,63,94,0.38)] shrink-0 select-none",
+              "relative z-10 grid place-items-center aspect-square rounded-full bg-rose-500 text-white font-sans font-semibold leading-none shadow-[0_1px_3px_rgba(244,63,94,0.38)] shrink-0 select-none",
               badgeCount > 9 ? "h-5 min-w-5 px-1.5 text-[10.5px]" : "w-5 h-5 text-[11px]"
             )}
           >
-            {badgeCount > 99 ? '99+' : badgeCount}
+            <span className="block -translate-y-[0.5px] leading-none">{badgeCount > 99 ? '99+' : badgeCount}</span>
           </motion.span>
         )}
       </AnimatePresence>

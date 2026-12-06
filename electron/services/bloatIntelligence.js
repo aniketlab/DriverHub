@@ -239,7 +239,7 @@ export function classifyDevicePackage(packageName, { isThirdParty = false, devic
   // Heuristic bloat detection for unrecognized OEM packages on new phones
   const lower = pkg.toLowerCase();
   if (!isThirdParty) {
-    if (/(\.analytics|\.telemetry|\.logkit|\.bugreport|\.crashbox|\.crashreport|\.feedback|\.msa\.|\.commercial|\.userexperience|partnerbookmarks|\.adservice|hotgames|appbox|lockscreenmagazine)/i.test(lower)) {
+    if (/(\.analytics|\.telemetry|\.logkit|\.bugreport|\.crashbox|\.crashreport|\.feedback|\.msa\.|\.commercial|\.userexperience|partnerbookmarks|\.adservice(?:\.|$)|hotgames|appbox|lockscreenmagazine)/i.test(lower)) {
       return {
         packageName: pkg,
         label: deriveHumanName(pkg),

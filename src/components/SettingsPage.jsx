@@ -760,8 +760,8 @@ export function SettingsPage({
                       onClick={navigateToAbout}
                       label={t('settings.aboutUpdates')}
                       endContent={hasPendingUpdate ? (
-                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shadow-sm shrink-0">
-                          1
+                        <span className="grid place-items-center w-5 h-5 aspect-square rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shadow-sm shrink-0">
+                          <span className="block -translate-y-[0.5px] leading-none">1</span>
                         </span>
                       ) : null}
                       className="px-3 rounded-lg text-xs shrink-0 ml-auto"
@@ -1010,8 +1010,8 @@ export function SettingsPage({
                             {t('about.updateAvailable')} ({updateInfo?.latestVersion})
                           </span>
                         </div>
-                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shrink-0">
-                          1
+                        <span className="grid place-items-center w-5 h-5 aspect-square rounded-full bg-rose-500 text-white text-[11px] font-sans font-semibold leading-none shrink-0">
+                          <span className="block -translate-y-[0.5px] leading-none">1</span>
                         </span>
                       </div>
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-1.5 block font-mono tabular-nums">
