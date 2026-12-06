@@ -8,6 +8,20 @@ import { installPackagesBatch } from './services/installerService.js';
 import { getEffectiveManifest } from './services/driverUpdateService.js';
 import { syncDeviceDatabase } from './services/deviceSyncService.js';
 import { rebootDevice, openAdbShell, openPhoneStorage } from './services/deviceActionService.js';
+import {
+  getScrcpyStatus,
+  startMirrorSession,
+  stopMirrorSession,
+  sendMirrorKey,
+  captureMirrorScreenshot,
+  syncScrcpyOnline
+} from './services/screenMirrorService.js';
+import {
+  getHardwareDiagnostics,
+  scanDebloatPackages,
+  uninstallBloatPackages,
+  restoreBloatPackages
+} from './services/powerToolboxService.js';
 import { 
   getPlatformToolsDetails, 
   toggleSystemPath, 
@@ -534,6 +548,48 @@ function setupIpc() {
       return { success: false, online: false, offlineReady: true, error: e.message };
     }
   });
+
+  // Phase 3: Screen Mirror (scrcpy) APIs
+  ipcMain.handle('mirror:status', async () => {
+    return await getScrcpyStatus();
+  });
+
+  ipcMain.handle('mirror:start', async (event, options) => {
+    return await startMirrorSession(options, event.sender);
+  });
+
+  ipcMain.handle('mirror:stop', async (event) => {
+    return await stopMirrorSession(event.sender);
+  });
+
+  ipcMain.handle('mirror:send-key', async (event, keyName) => {
+    return await sendMirrorKey(keyName);
+  });
+
+  ipcMain.handle('mirror:screenshot', async () => {
+    return await captureMirrorScreenshot();
+  });
+
+  ipcMain.handle('mirror:sync-engine', async (event) => {
+    return await syncScrcpyOnline(event.sender);
+  });
+
+  // Phase 3: Power Toolbox (Hardware Telemetry & ADB Debloater) APIs
+  ipcMain.handle('toolbox:get-diagnostics', async () => {
+    return await getHardwareDiagnostics();
+  });
+
+  ipcMain.handle('toolbox:scan-debloat', async () => {
+    return await scanDebloatPackages();
+  });
+
+  ipcMain.handle('toolbox:uninstall-debloat', async (event, packages) => {
+    return await uninstallBloatPackages(packages);
+  });
+
+  ipcMain.handle('toolbox:restore-debloat', async (event, packages) => {
+    return await restoreBloatPackages(packages);
+  });
 }
 
 app.whenReady().then(() => {
@@ -580,6 +636,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  stopMirrorSession().catch(() => {});
 });
 
 app.on('window-all-closed', () => {

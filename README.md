@@ -5,7 +5,7 @@
 ### The Modern, High-Performance Android Driver Suite & Hardware Diagnostic Hub for Windows
 
 <p align="center">
-  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
+  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.0-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
   <a href="https://github.com/aniketlab/DriverHub/actions/workflows/build.yml"><img src="https://img.shields.io/badge/Build-Passing-22c55e?style=for-the-badge&logo=github-actions&logoColor=white" alt="Build Status" /></a>
   <a href="https://github.com/aniketlab/DriverHub/releases"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge" alt="License" /></a>
@@ -345,6 +345,7 @@ Driver Hub is made possible thanks to open-source libraries, design systems, and
 ### Android Tools, Device Data & Drivers
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special thanks to the MFDL team for the 17,000+ offline smartphone database resolving hardware VIDs/PIDs, commercial models, and chipsets.
 - **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)**: Official `adb`, `fastboot`, `sqlite3`, and `mke2fs` binaries and Windows WinUSB interfaces.
+- **[Genymobile `scrcpy`](https://github.com/Genymobile/scrcpy)** (Apache-2.0): Zero-latency open-source Android screen mirroring and remote input engine.
 - **[Daynix / Red Hat UsbDk](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
 - **OEM Hardware Vendors**: Google LLC, Samsung Electronics (`ssudadb`/`ssudmdm`), Xiaomi Corporation (`android_winusb`), Qualcomm Incorporated, MediaTek Inc., Motorola Mobility, and Unisoc / Spreadtrum driver binaries remain trademarks of their respective owners.
 

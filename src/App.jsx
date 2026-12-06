@@ -22,7 +22,9 @@ import {
   ExternalLink,
   Radio,
   Search,
-  Smartphone
+  Smartphone,
+  TvMinimalPlay,
+  Toolbox
 } from 'pulsoicon-react';
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
@@ -49,6 +51,8 @@ import { DeviceExplorerPage } from './components/DeviceExplorerPage';
 import { DriversPage } from './components/DriversPage';
 import { PlatformToolsPage } from './components/PlatformToolsPage';
 import { SettingsPage } from './components/SettingsPage';
+import { ScreenMirrorPage } from './components/ScreenMirrorPage';
+import { PowerToolboxPage } from './components/PowerToolboxPage';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
 import { applyLiquidGlass } from './utils/liquidGlass';
@@ -1317,6 +1321,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       { id: 'nav:Dashboard', label: 'Go to Dashboard', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['home', 'overview', 'main'] } },
       { id: 'nav:Drivers', label: 'Go to Drivers', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['packages', 'adb', 'mtk', 'qualcomm', 'unisoc', 'restore'] } },
       { id: 'nav:Device Explorer', label: 'Go to Device Explorer', auxiliaryData: { group: 'Navigation', hint: '17k+ DB', aliases: ['explorer', 'phones', 'catalog', 'search', 'mfdl', 'chipset'] } },
+      { id: 'nav:Screen Mirror', label: 'Go to Screen Mirror', auxiliaryData: { group: 'Navigation', hint: 'scrcpy', aliases: ['mirror', 'scrcpy', 'display', 'cast', 'screen', 'screenshot'] } },
+      { id: 'nav:Power Toolbox', label: 'Go to Power Toolbox', auxiliaryData: { group: 'Navigation', hint: 'Health & Debloat', aliases: ['toolbox', 'battery', 'health', 'debloat', 'bloatware', 'cycles', 'ram'] } },
       { id: 'nav:Platform Tools', label: 'Go to Platform Tools', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['adb', 'fastboot', 'terminal', 'shell', 'path'] } },
       { id: 'nav:Device Monitor', label: 'Go to Device Monitor', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['usb', 'diagnostics', 'live', 'phone', 'reboot'] } },
       { id: 'nav:Settings', label: 'Go to Settings', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['theme', 'language', 'preferences', 'about'] } },
@@ -1529,6 +1535,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   {t('nav.zoneTools', 'Tools')}
                 </span>
                 <nav className="flex flex-col gap-0.5">
+                  <NavItem icon={TvMinimalPlay} label={t('nav.screenMirror', 'Screen Mirror')} active={activeTab === 'Screen Mirror'} onClick={() => setActiveTab('Screen Mirror')} />
+                  <NavItem icon={Toolbox} label={t('nav.powerToolbox', 'Power Toolbox')} active={activeTab === 'Power Toolbox'} onClick={() => setActiveTab('Power Toolbox')} />
                   <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
                   <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
                 </nav>
@@ -1649,6 +1657,26 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             packageStates={packageStates}
             isInstalling={isInstalling}
             onInstallDrivers={handleInstallDrivers}
+            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
+            onNotifyToast={notifyToast}
+            addLog={addLog}
+          />
+        </div>
+
+        {/* VIEW 2C: Screen Mirror (scrcpy Display & Input Engine) */}
+        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Screen Mirror' ? "animate-motion-tab-enter" : "hidden")}>
+          <ScreenMirrorPage
+            deviceStatus={deviceStatus}
+            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
+            onNotifyToast={notifyToast}
+            addLog={addLog}
+          />
+        </div>
+
+        {/* VIEW 2D: Power Toolbox (Hardware Diagnostics & 1-Click ADB Debloater) */}
+        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Power Toolbox' ? "animate-motion-tab-enter" : "hidden")}>
+          <PowerToolboxPage
+            deviceStatus={deviceStatus}
             onNavigateToMonitor={() => setActiveTab('Device Monitor')}
             onNotifyToast={notifyToast}
             addLog={addLog}

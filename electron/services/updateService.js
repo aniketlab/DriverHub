@@ -46,9 +46,9 @@ export function isNewerVersion(latest, current) {
 
 export function getCurrentVersion() {
   try {
-    return app?.isPackaged ? app.getVersion() : '1.0.0';
+    return app?.isPackaged ? app.getVersion() : '1.3.0';
   } catch {
-    return '1.0.0';
+    return '1.3.0';
   }
 }
 

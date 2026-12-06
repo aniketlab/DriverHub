@@ -19,6 +19,8 @@ export const translations = {
     'nav.dashboard': 'Dashboard',
     'nav.drivers': 'Drivers',
     'nav.deviceExplorer': 'Device Explorer',
+    'nav.screenMirror': 'Screen Mirror',
+    'nav.powerToolbox': 'Power Toolbox',
     'nav.platformTools': 'Platform Tools',
     'nav.deviceMonitor': 'Device Monitor',
     'nav.settings': 'Settings',
@@ -28,6 +30,13 @@ export const translations = {
 
     // Device Explorer
     'explorer.title': 'Device Explorer',
+
+    // Screen Mirror & Power Toolbox
+    'mirror.title': 'Screen Mirror',
+    'mirror.waitingAdb': 'Connect ADB phone',
+    'mirror.subtitle': 'Low-latency scrcpy display mirror with PC mouse & keyboard control, screen-off privacy, and clipboard sync',
+    'toolbox.title': 'Power Toolbox',
+    'toolbox.subtitle': 'Live battery & hardware telemetry, 1-click safe bloatware cleaner, and diagnostics',
     'explorer.subtitle': 'Instant offline chipset & model lookup with GitHub and MFDL online catalog sync',
     'explorer.models': 'models',
     'explorer.brands': 'brands',
@@ -215,7 +224,7 @@ export const translations = {
     'about.logs': 'View logs folder',
     'about.madeBy': 'Maintainer',
     'about.credits': 'Open source',
-    'about.creditsDesc': 'Built for Android enthusiasts, developers, and repair technicians — powered by Meta Astryx, Glisse Liquid Glass, PulsoIcon, Motion, MFDL, Google Platform-Tools, and UsbDk.',
+    'about.creditsDesc': 'Built for Android enthusiasts, developers, and repair technicians — powered by Meta Astryx, Glisse Liquid Glass, PulsoIcon, Motion, MFDL, Google Platform-Tools, Genymobile scrcpy, and UsbDk.',
     'changelog.title': 'Release notes',
     'changelog.close': 'Close',
     'changelog.launchTitle': 'Driver Hub v1.0',

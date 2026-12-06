@@ -55,6 +55,26 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onWindowMaximizedChanged: (callback) => ipcRenderer.on('window:maximized-changed', (_e, val) => callback(Boolean(val))),
   removeWindowMaximizedListener: () => ipcRenderer.removeAllListeners('window:maximized-changed'),
 
+  // Phase 3: Screen Mirror (scrcpy) APIs
+  getMirrorStatus: () => ipcRenderer.invoke('mirror:status'),
+  startScreenMirror: (options) => ipcRenderer.invoke('mirror:start', options),
+  stopScreenMirror: () => ipcRenderer.invoke('mirror:stop'),
+  sendMirrorKey: (keyName) => ipcRenderer.invoke('mirror:send-key', keyName),
+  captureMirrorScreenshot: () => ipcRenderer.invoke('mirror:screenshot'),
+  syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
+  onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
+  onMirrorDownloadProgress: (callback) => ipcRenderer.on('mirror:download-progress', (_e, val) => callback(val)),
+  removeMirrorListeners: () => {
+    ipcRenderer.removeAllListeners('mirror:state-changed');
+    ipcRenderer.removeAllListeners('mirror:download-progress');
+  },
+
+  // Phase 3: Power Toolbox APIs
+  getToolboxDiagnostics: () => ipcRenderer.invoke('toolbox:get-diagnostics'),
+  scanDebloatPackages: () => ipcRenderer.invoke('toolbox:scan-debloat'),
+  uninstallDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:uninstall-debloat', packages),
+  restoreDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:restore-debloat', packages),
+
   // Windows UAC Elevation APIs
   checkAdmin: () => ipcRenderer.invoke('app:check-admin'),
   relaunchAsAdmin: () => ipcRenderer.invoke('app:relaunch-admin'),

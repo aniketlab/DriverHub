@@ -476,6 +476,7 @@ SOFTWARE.
 ## 8. Android Tools, Device Database & Kernel Drivers
 
 - **Google Android Platform-Tools (`adb`, `fastboot`, `sqlite3`, `mke2fs`) & Google USB Driver:** Distributed by Google LLC under the Android SDK License; complete upstream notices are included in `electron/bin/platform-tools/NOTICE.txt`.
+- **Genymobile `scrcpy` (`v5.0.1`):** High-performance low-latency Android display & input mirroring engine (Apache License 2.0 — https://github.com/Genymobile/scrcpy; upstream license bundled in `electron/bin/scrcpy/LICENSE.txt`).
 - **MFDL Device Intelligence Database (`electron/data/mfdl_device_db.json`):** Open community smartphone hardware database maintained by the MFDL / AndroidUtility team (https://www.mfdl.io/).
 - **Daynix / Red Hat UsbDk (USB Development Kit):** Open-source kernel filter driver (Apache-2.0 — https://github.com/daynix/UsbDk).
 
