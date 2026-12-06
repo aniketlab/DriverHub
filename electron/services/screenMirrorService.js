@@ -1213,19 +1213,32 @@ export async function syncScrcpyOnline(sender = null) {
     }
 
     sendProgress(20, `Downloading scrcpy v${latestVersion}...`);
-    let dl = await fetch(downloadUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
-    if (!dl.ok && fallbackUrl && fallbackUrl !== downloadUrl) {
-      dl = await fetch(fallbackUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
-    }
-    if (!dl.ok) {
-      throw new Error(`HTTP ${dl.status} downloading scrcpy`);
-    }
-    const buf = Buffer.from(await dl.arrayBuffer());
-    if (expectedSha256) {
-      const actualHash = crypto.createHash('sha256').update(buf).digest('hex').toLowerCase();
-      if (actualHash !== expectedSha256) {
-        throw new Error('scrcpy archive SHA-256 verification mismatch.');
+    const scrcpyUrls = Array.from(new Set([downloadUrl, fallbackUrl].filter(Boolean)));
+    let buf = null;
+    let lastScrcpyErr = null;
+    for (let idx = 0; idx < scrcpyUrls.length; idx++) {
+      const candidateUrl = scrcpyUrls[idx];
+      try {
+        const dl = await fetch(candidateUrl, { headers: { 'User-Agent': 'DriverHub-Desktop' } });
+        if (!dl.ok) {
+          throw new Error(`HTTP ${dl.status} downloading scrcpy`);
+        }
+        const candidateBuf = Buffer.from(await dl.arrayBuffer());
+        if (expectedSha256) {
+          const actualHash = crypto.createHash('sha256').update(candidateBuf).digest('hex').toLowerCase();
+          if (actualHash !== expectedSha256) {
+            throw new Error('scrcpy archive SHA-256 verification mismatch.');
+          }
+        }
+        buf = candidateBuf;
+        if (idx > 0) manifestSource = `${manifestSource} (fallback)`;
+        break;
+      } catch (dlErr) {
+        lastScrcpyErr = dlErr;
       }
+    }
+    if (!buf) {
+      throw lastScrcpyErr || new Error('Failed to download scrcpy archive.');
     }
 
     const tmpZip = path.join(os.tmpdir(), `driverhub-scrcpy-${Date.now()}.zip`);

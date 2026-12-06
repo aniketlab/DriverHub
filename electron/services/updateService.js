@@ -131,7 +131,22 @@ export async function checkForAppUpdates() {
       throw new Error(`GitHub API responded with status ${res.status}`);
     }
 
-    const data = await res.json();
+    let data = await res.json();
+    if (!/^v?\d+\.\d+\.\d+/i.test(data.tag_name || '')) {
+      const listRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=15`, {
+        headers: {
+          'User-Agent': 'DriverHub-Desktop-App',
+          'Accept': 'application/vnd.github.v3+json'
+        }
+      });
+      if (listRes.ok) {
+        const list = await listRes.json();
+        const appRel = (Array.isArray(list) ? list : []).find(
+          (r) => !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+/i.test(r.tag_name || '')
+        );
+        if (appRel) data = appRel;
+      }
+    }
     const tagName = data.tag_name || '';
     const hasNewer = isNewerVersion(tagName, currentVersion);
     const { picked, assetKind } = selectReleaseAsset(data.assets, buildCtx.isPortable);

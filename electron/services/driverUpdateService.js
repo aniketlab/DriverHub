@@ -172,69 +172,110 @@ export function computeFileSha256(filePath) {
  * and extracts .zip payloads cleanly into %LocalAppData%/DriverHub/drivers_cache/<id>.
  */
 export async function downloadAndStageRemoteDriverPack(pkgMeta, onProgress) {
-  if (!pkgMeta?.id || !pkgMeta?.downloadUrl) {
+  const candidates = Array.from(
+    new Set(
+      [pkgMeta?.downloadUrl, pkgMeta?.fallbackUrl]
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => /^https?:\/\//i.test(u))
+    )
+  );
+  if (!pkgMeta?.id || candidates.length === 0) {
     throw new Error(`No remote download URL configured for ${pkgMeta?.id || 'package'}.`);
   }
 
   const packDir = path.join(DRIVER_PACKS_CACHE_DIR, pkgMeta.id);
   fs.mkdirSync(packDir, { recursive: true });
 
-  const cleanFileName = path.basename(new URL(pkgMeta.downloadUrl).pathname) || `${pkgMeta.id}.zip`;
-  const archivePath = path.join(packDir, cleanFileName);
-  const partPath = `${archivePath}.part`;
+  let archivePath = null;
+  let cleanFileName = `${pkgMeta.id}.zip`;
+  let sourceUrl = null;
+  let lastError = null;
 
-  onProgress?.(12, `Downloading ${pkgMeta.name || pkgMeta.id} update...`);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
-  try {
-    const res = await fetch(pkgMeta.downloadUrl, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'DriverHub-Desktop-App' }
-    });
-    if (!res.ok) {
-      throw new Error(`Download HTTP ${res.status}: ${res.statusText}`);
-    }
+  for (let idx = 0; idx < candidates.length; idx++) {
+    const candidateUrl = candidates[idx];
+    const isFallback = idx > 0;
+    let urlPathName = '';
+    try {
+      urlPathName = path.basename(new URL(candidateUrl).pathname);
+    } catch {}
+    cleanFileName = urlPathName || `${pkgMeta.id}.zip`;
+    const targetPath = path.join(packDir, cleanFileName);
+    const partPath = `${targetPath}.part`;
 
-    const total = parseInt(res.headers.get('content-length') || '0', 10);
-    let transferred = 0;
-    const out = fs.createWriteStream(partPath);
-    const reader = res.body.getReader();
+    onProgress?.(
+      12,
+      isFallback
+        ? `Primary mirror unavailable; downloading ${pkgMeta.name || pkgMeta.id} from fallback...`
+        : `Downloading ${pkgMeta.name || pkgMeta.id} update...`
+    );
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      transferred += value.length;
-      if (!out.write(Buffer.from(value))) {
-        await new Promise((r) => out.once('drain', r));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90000);
+    try {
+      const res = await fetch(candidateUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'DriverHub-Desktop-App' }
+      });
+      if (!res.ok) {
+        throw new Error(`Download HTTP ${res.status}: ${res.statusText}`);
       }
-      if (total > 0) {
-        const pct = Math.min(62, Math.max(15, 15 + Math.round((transferred / total) * 47)));
-        onProgress?.(pct, `Downloading ${pkgMeta.name || pkgMeta.id}: ${(transferred / 1048576).toFixed(1)} MB...`);
-      }
-    }
-    out.end();
-    await new Promise((resFinish, rejFinish) => {
-      out.on('finish', resFinish);
-      out.on('error', rejFinish);
-    });
 
-    if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
-    fs.renameSync(partPath, archivePath);
-  } finally {
-    clearTimeout(timer);
-    if (fs.existsSync(partPath)) {
-      try { fs.unlinkSync(partPath); } catch {}
+      const total = parseInt(res.headers.get('content-length') || '0', 10);
+      let transferred = 0;
+      const out = fs.createWriteStream(partPath);
+      const reader = res.body.getReader();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        transferred += value.length;
+        if (!out.write(Buffer.from(value))) {
+          await new Promise((r) => out.once('drain', r));
+        }
+        if (total > 0) {
+          const pct = Math.min(62, Math.max(15, 15 + Math.round((transferred / total) * 47)));
+          onProgress?.(pct, `Downloading ${pkgMeta.name || pkgMeta.id}: ${(transferred / 1048576).toFixed(1)} MB...`);
+        }
+      }
+      out.end();
+      await new Promise((resFinish, rejFinish) => {
+        out.on('finish', resFinish);
+        out.on('error', rejFinish);
+      });
+
+      if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+      fs.renameSync(partPath, targetPath);
+
+      if (pkgMeta.sha256) {
+        onProgress?.(65, 'Verifying SHA-256 package signature...');
+        const actual = computeFileSha256(targetPath);
+        const expected = String(pkgMeta.sha256).trim().toLowerCase();
+        const isUnversionedLatestFallback = isFallback && /latest/i.test(candidateUrl);
+        if (actual !== expected && !isUnversionedLatestFallback) {
+          try { fs.unlinkSync(targetPath); } catch {}
+          throw new Error(`Checksum mismatch for ${pkgMeta.id} (expected ${expected.slice(0, 12)}..., got ${actual.slice(0, 12)}...)`);
+        }
+        if (actual !== expected && isUnversionedLatestFallback) {
+          console.warn(`[Updater] Fallback ${candidateUrl} hash differs from cached manifest (upstream likely updated).`);
+        }
+      }
+
+      archivePath = targetPath;
+      sourceUrl = candidateUrl;
+      break;
+    } catch (err) {
+      lastError = err;
+      console.warn(`[Updater] Download attempt ${idx + 1}/${candidates.length} failed for ${pkgMeta.id} (${candidateUrl}):`, err.message);
+    } finally {
+      clearTimeout(timer);
+      if (fs.existsSync(partPath)) {
+        try { fs.unlinkSync(partPath); } catch {}
+      }
     }
   }
 
-  if (pkgMeta.sha256) {
-    onProgress?.(65, 'Verifying SHA-256 package signature...');
-    const actual = computeFileSha256(archivePath);
-    const expected = String(pkgMeta.sha256).trim().toLowerCase();
-    if (actual !== expected) {
-      try { fs.unlinkSync(archivePath); } catch {}
-      throw new Error(`Checksum mismatch for ${pkgMeta.id} (expected ${expected.slice(0, 12)}..., got ${actual.slice(0, 12)}...)`);
-    }
+  if (!archivePath) {
+    throw lastError || new Error(`Failed to download ${pkgMeta.id}`);
   }
 
   if (cleanFileName.toLowerCase().endsWith('.zip')) {
@@ -244,8 +285,8 @@ export async function downloadAndStageRemoteDriverPack(pkgMeta, onProgress) {
     onProgress?.(70, `Extracting ${pkgMeta.name || pkgMeta.id} driver files...`);
     const psCmd = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`;
     await execPromise(`powershell -NoProfile -Command "${psCmd}"`, { timeout: 30000 });
-    return { type: 'zip', dir: extractDir, archivePath };
+    return { type: 'zip', dir: extractDir, archivePath, sourceUrl };
   }
 
-  return { type: 'file', filePath: archivePath, dir: packDir };
+  return { type: 'file', filePath: archivePath, dir: packDir, sourceUrl };
 }

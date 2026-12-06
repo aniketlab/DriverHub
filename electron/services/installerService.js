@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import https from 'https';
 import { exec } from 'child_process';
 import util from 'util';
 import { fileURLToPath } from 'url';
@@ -9,8 +8,7 @@ import { isUserAdmin } from './settingsService.js';
 import {
   getEffectiveManifest,
   getBundledManifest,
-  downloadAndStageRemoteDriverPack,
-  isDriverNewer
+  downloadAndStageRemoteDriverPack
 } from './driverUpdateService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -187,66 +185,6 @@ function collectInfFilesRecursive(dir, infOrder = []) {
   return found;
 }
 
-function downloadFile(url, destPath, onProgress, label = 'ADB') {
-  return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(destPath);
-    let lastReportTime = 0;
-    let lastReportedPercent = 0;
-
-    const request = https.get(url, (response) => {
-      if ([301, 302, 307, 308].includes(response.statusCode) && response.headers.location) {
-        file.close();
-        if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
-        return downloadFile(response.headers.location, destPath, onProgress, label).then(resolve).catch(reject);
-      }
-
-      if (response.statusCode !== 200) {
-        file.close();
-        if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
-        return reject(new Error(`Server responded with HTTP ${response.statusCode}`));
-      }
-
-      const totalBytes = parseInt(response.headers['content-length'] || '0', 10);
-      let downloadedBytes = 0;
-
-      response.on('data', (chunk) => {
-        downloadedBytes += chunk.length;
-        const now = Date.now();
-        if (totalBytes > 0) {
-          const pct = Math.min(Math.round((downloadedBytes / totalBytes) * 60) + 10, 70);
-          if ((pct > lastReportedPercent && now - lastReportTime >= 50) || downloadedBytes === totalBytes) {
-            lastReportedPercent = pct;
-            lastReportTime = now;
-            const mbDownloaded = (downloadedBytes / (1024 * 1024)).toFixed(1);
-            const mbTotal = (totalBytes / (1024 * 1024)).toFixed(1);
-            onProgress?.(pct, `Downloading ${label}: ${mbDownloaded} MB / ${mbTotal} MB (${Math.round((downloadedBytes / totalBytes) * 100)}%)`);
-          }
-        } else if (now - lastReportTime >= 150) {
-          lastReportTime = now;
-          const mbDownloaded = (downloadedBytes / (1024 * 1024)).toFixed(1);
-          onProgress?.(35, `Downloading ${label}: ${mbDownloaded} MB...`);
-        }
-      });
-
-      response.pipe(file);
-      file.on('finish', () => file.close(resolve));
-    });
-
-    request.on('error', (err) => {
-      file.close();
-      if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
-      reject(err);
-    });
-
-    request.setTimeout(45000, () => {
-      request.destroy();
-      file.close();
-      if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
-      reject(new Error('Connection timed out'));
-    });
-  });
-}
-
 function isPnputilSuccess(code, combinedText = '') {
   if (PNPUTIL_SUCCESS_CODES.has(Number(code))) return true;
   const lower = String(combinedText).toLowerCase();
@@ -378,45 +316,59 @@ async function executeOpsWithAutoElevation(ops, { createRestorePoint = false } =
 }
 
 /**
- * Installs ADB Platform-Tools with online CDN fetch + bundled offline fallback + PATH setup.
+ * Installs ADB Platform-Tools prioritizing Driver Hub's single-source GitHub manifest (`aniketlab/DriverHub`),
+ * falling back to Google CDN and then bundled offline Platform-Tools, plus User PATH setup.
  */
-export async function installAdb(eventSender) {
-  emitStep(eventSender, ['adb'], 5, 'Connecting to official Google Android repository...');
-  await sleep(200);
+export async function installAdb(eventSender, manifestPkg = null) {
+  emitStep(eventSender, ['adb'], 5, 'Checking Driver Hub GitHub manifest for Platform-Tools...');
+  await sleep(150);
 
-  const parentDir = path.dirname(INSTALL_DIR);
-  fs.mkdirSync(parentDir, { recursive: true });
-
-  const zipPath = path.join(parentDir, 'platform-tools-latest.zip');
-  let downloadedSuccessfully = false;
-
-  try {
-    emitStep(eventSender, ['adb'], 10, 'Fetching latest platform-tools from Google CDN...');
-    await downloadFile(ADB_DOWNLOAD_URL, zipPath, (pct, msg) => {
-      emitStep(eventSender, ['adb'], pct, msg);
-    });
-    downloadedSuccessfully = true;
-    emitStep(eventSender, ['adb'], 72, 'Download completed. Verifying archive integrity...');
-    await sleep(250);
-  } catch (err) {
-    console.warn('Online download failed or offline mode. Falling back to bundled binaries:', err.message);
-    emitStep(eventSender, ['adb'], 40, 'Offline mode active. Deploying bundled Platform-Tools...');
-    await sleep(200);
-  }
-
-  if (downloadedSuccessfully && fs.existsSync(zipPath)) {
-    emitStep(eventSender, ['adb'], 78, 'Extracting ADB Platform-Tools to LocalAppData...');
+  let resolvedPkg = manifestPkg;
+  if (!resolvedPkg) {
     try {
-      const extractCmd = `powershell -NoProfile -Command "Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${parentDir.replace(/'/g, "''")}' -Force"`;
-      await execPromise(extractCmd, { timeout: 30000 });
-      try { fs.unlinkSync(zipPath); } catch {}
-    } catch (extractErr) {
-      console.warn('Extraction error, using fallback:', extractErr.message);
-      downloadedSuccessfully = false;
+      const manifest = await getEffectiveManifest({ forceRefresh: true, timeoutMs: 4500 });
+      resolvedPkg = manifest?.packages?.adb || null;
+    } catch {
+      resolvedPkg = getBundledManifest()?.packages?.adb || null;
     }
   }
 
-  if (!fs.existsSync(path.join(INSTALL_DIR, 'adb.exe'))) {
+  fs.mkdirSync(INSTALL_DIR, { recursive: true });
+  let installedFromRemote = false;
+
+  try {
+    const adbMeta = {
+      id: 'adb',
+      name: resolvedPkg?.name || 'ADB Platform-Tools',
+      downloadUrl: resolvedPkg?.downloadUrl || ADB_DOWNLOAD_URL,
+      fallbackUrl: resolvedPkg?.fallbackUrl || ADB_DOWNLOAD_URL,
+      sha256: resolvedPkg?.sha256 || null
+    };
+
+    const downloaded = await downloadAndStageRemoteDriverPack(adbMeta, (pct, msg) => {
+      emitStep(eventSender, ['adb'], pct, msg);
+    });
+
+    if (downloaded?.dir && fs.existsSync(downloaded.dir)) {
+      const nestedDir = path.join(downloaded.dir, 'platform-tools');
+      const sourceRoot = fs.existsSync(path.join(nestedDir, 'adb.exe')) ? nestedDir : downloaded.dir;
+      if (fs.existsSync(path.join(sourceRoot, 'adb.exe'))) {
+        emitStep(eventSender, ['adb'], 78, 'Installing verified ADB Platform-Tools to LocalAppData...');
+        const existingAdb = path.join(INSTALL_DIR, 'adb.exe');
+        if (fs.existsSync(existingAdb)) {
+          await execPromise(`"${existingAdb}" kill-server`, { timeout: 2500 }).catch(() => {});
+        }
+        copyFolderRecursive(sourceRoot, INSTALL_DIR);
+        installedFromRemote = true;
+      }
+    }
+  } catch (err) {
+    console.warn('Online ADB download failed or offline mode. Checking offline fallback:', err.message);
+    emitStep(eventSender, ['adb'], 55, 'Online mirror unavailable. Using bundled Platform-Tools...');
+    await sleep(150);
+  }
+
+  if (!installedFromRemote && !fs.existsSync(path.join(INSTALL_DIR, 'adb.exe'))) {
     emitStep(eventSender, ['adb'], 80, 'Deploying verified bundled Platform-Tools package...');
     const bundledDir = getBundledDir('platform-tools');
     if (fs.existsSync(bundledDir)) {
@@ -552,10 +504,17 @@ async function prepareUsbDkMsiOp(manifestPkg, useRemoteUpdates, eventSender) {
   const bundledMsi = path.join(getBundledDir('drivers', 'usbdk'), 'UsbDk_1.0.22_x64.msi');
   const msiPath = path.join(DRIVERS_STAGING_DIR, 'UsbDk_1.0.22_x64.msi');
   const msiUrl = manifestPkg?.downloadUrl || USBDK_DEFAULT_URL;
+  const usbdkMeta = {
+    ...manifestPkg,
+    id: 'usbdk',
+    name: manifestPkg?.name || 'UsbDk Kernel USB Filter',
+    downloadUrl: msiUrl,
+    fallbackUrl: manifestPkg?.fallbackUrl || USBDK_DEFAULT_URL
+  };
 
   if (useRemoteUpdates && msiUrl) {
     try {
-      const remoteRes = await downloadAndStageRemoteDriverPack({ ...manifestPkg, id: 'usbdk', downloadUrl: msiUrl }, (pct, msg) => {
+      const remoteRes = await downloadAndStageRemoteDriverPack(usbdkMeta, (pct, msg) => {
         emitStep(eventSender, ['usbdk'], pct, msg);
       });
       if (remoteRes?.filePath && fs.existsSync(remoteRes.filePath)) {
@@ -572,11 +531,14 @@ async function prepareUsbDkMsiOp(manifestPkg, useRemoteUpdates, eventSender) {
     return msiPath;
   }
 
-  await downloadFile(msiUrl, msiPath, (pct, msg) => {
+  const emergencyRes = await downloadAndStageRemoteDriverPack(usbdkMeta, (pct, msg) => {
     emitStep(eventSender, ['usbdk'], Math.min(60, pct), msg || 'Downloading UsbDk installer...');
-  }, 'UsbDk');
+  });
+  if (emergencyRes?.filePath && fs.existsSync(emergencyRes.filePath)) {
+    return emergencyRes.filePath;
+  }
 
-  return msiPath;
+  throw new Error('UsbDk installer package could not be staged.');
 }
 
 /**
@@ -619,17 +581,19 @@ export async function installPackagesBatch(rawTargets = ['adb'], options = {}, e
   const targets = expandTargets(Array.isArray(rawTargets) ? rawTargets : [rawTargets]);
   const results = {};
 
-  let manifest = options.manifest || getBundledManifest();
-  if (useRemoteUpdates) {
+  let manifest = options.manifest || null;
+  if (!manifest) {
     try {
-      manifest = await getEffectiveManifest({ forceRefresh: true });
-    } catch {}
+      manifest = await getEffectiveManifest({ forceRefresh: Boolean(useRemoteUpdates) });
+    } catch {
+      manifest = getBundledManifest();
+    }
   }
 
   // 1. Handle ADB Platform-Tools first (installs to User LocalAppData, no UAC needed)
   if (targets.includes('adb')) {
     try {
-      results.adb = await installAdb(eventSender);
+      results.adb = await installAdb(eventSender, manifest?.packages?.adb || null);
     } catch (err) {
       console.error('ADB install error:', err);
       emitStep(eventSender, ['adb'], 0, `ADB installation failed: ${err.message}`, { error: true });

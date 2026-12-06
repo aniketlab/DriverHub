@@ -1,0 +1,72 @@
+name: Sync Upstream Assets & Drivers
+
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force_upload:
+        description: 'Force re-upload all assets to engine-assets release'
+        required: false
+        type: boolean
+        default: false
+      allow_scrcpy_major:
+        description: 'Allow upgrading scrcpy across major protocol versions'
+        required: false
+        type: boolean
+        default: false
+      sync_mfdl:
+        description: 'Check MFDL upstream feed for new device models'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync Upstream Binaries & Driver Manifest
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Sync Upstream Assets & Update Manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.force_upload }}" = "true" ]; then
+            FLAGS="$FLAGS --force-upload"
+          fi
+          if [ "${{ inputs.allow_scrcpy_major }}" = "true" ]; then
+            FLAGS="$FLAGS --allow-scrcpy-major"
+          fi
+          if [ "${{ inputs.sync_mfdl }}" != "false" ]; then
+            FLAGS="$FLAGS --sync-mfdl"
+          fi
+          node scripts/syncUpstreamAssets.mjs $FLAGS
+
+      - name: Commit & Push Updated Manifest
+        run: |
+          if [ -z "$(git status --porcelain electron/data/drivers_manifest.json electron/data/mfdl_device_db.json)" ]; then
+            echo "Everything is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add electron/data/drivers_manifest.json electron/data/mfdl_device_db.json
+          git commit -m "chore(sync): auto-sync upstream binaries and driver manifest [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
