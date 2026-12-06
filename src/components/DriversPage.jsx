@@ -812,9 +812,9 @@ export function DriversPage({
         </div>
       </motion.div>
 
-      {/* DOCKED BOTTOM ACTION FOOTER (Controllable Liquid Glass bar) */}
-      <div className="shrink-0 dh-glass-header border-t px-6 py-3 transition-colors">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
+      {/* FLOATING BOTTOM ACTION DOCK (Matches floating glass sidebar islands) */}
+      <div className="shrink-0 px-6 pb-3 pt-1 z-20">
+        <div className="max-w-4xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-3 transition-colors flex items-center justify-between gap-4">
           
           {/* Left: Restore Point Toggle */}
           <div className="flex items-center gap-3 select-none">

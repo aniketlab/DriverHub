@@ -114,7 +114,10 @@ export function DeviceMonitorPage({
               </div>
             ) : (
               <div className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-normal bg-[#f4f4f5] dark:bg-[#19191b] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08]">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/70 animate-ping" />
+                <span className="relative flex h-2 w-2 items-center justify-center shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-65" />
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+                </span>
                 <span>{t('dashboard.status.scanning')}</span>
               </div>
             )}

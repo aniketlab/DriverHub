@@ -146,9 +146,9 @@ function ToastCard({ toast, onDismiss }) {
 export function ToastTray({ toasts, onDismiss, activeTab }) {
   const positionClass =
     activeTab === 'Dashboard'
-      ? 'bottom-5 right-5 w-[232px]'
+      ? 'bottom-5 right-5 w-[234px]'
       : activeTab === 'Drivers'
-        ? 'bottom-[76px] right-6 w-[272px]'
+        ? 'bottom-[84px] right-6 w-[272px]'
         : 'bottom-5 right-6 w-[272px]';
 
   return (

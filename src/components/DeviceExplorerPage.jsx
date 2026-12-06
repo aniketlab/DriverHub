@@ -297,10 +297,10 @@ export function DeviceExplorerPage({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent overflow-y-auto no-drag-region select-none">
-      {/* STICKY CONTROLLABLE LIQUID GLASS SEARCH & FILTER BAR */}
-      <div className="sticky top-0 z-20 dh-glass-bar border-b px-6 pt-5 pb-4 transition-colors">
-        <div className="max-w-5xl mx-auto flex flex-col gap-3.5">
+    <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
+      {/* FLOATING LIQUID GLASS SEARCH & FILTER ISLAND */}
+      <div className="shrink-0 pt-3 px-6 z-20">
+        <div className="max-w-5xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-4 transition-colors flex flex-col gap-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -407,8 +407,8 @@ export function DeviceExplorerPage({
         </div>
       </div>
 
-      {/* MAIN SPLIT CATALOG + DEVICE INSPECTOR */}
-      <div className="px-6 py-5 flex-1">
+      {/* MAIN SPLIT CATALOG + DEVICE INSPECTOR (Scrolls cleanly beneath floating bar) */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
         <div className="max-w-5xl mx-auto grid grid-cols-12 gap-5 items-start">
           {/* LEFT CATALOG RESULTS LIST */}
           <div className="col-span-12 lg:col-span-7 flex flex-col gap-2 min-w-0">
@@ -530,7 +530,7 @@ export function DeviceExplorerPage({
           </div>
 
           {/* RIGHT DEVICE DETAIL & DRIVER INSPECTOR */}
-          <div className="col-span-12 lg:col-span-5 lg:sticky lg:top-[190px] min-w-0">
+          <div className="col-span-12 lg:col-span-5 lg:sticky lg:top-0 min-w-0">
             {activeDetails ? (
               <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                 {(() => {
