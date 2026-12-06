@@ -428,14 +428,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## 7. Core UI & Styling Libraries (MIT License)
+## 7. Core UI, Styling & Build Toolchain (MIT License)
 
 - **React & React DOM (`react`, `react-dom`):** Copyright (c) Meta Platforms, Inc. and affiliates. (MIT License — https://github.com/facebook/react)
 - **Meta StyleX (`@stylexjs/stylex`):** Copyright (c) Meta Platforms, Inc. and affiliates. (MIT License — https://github.com/facebook/stylex)
-- **Tailwind CSS (`tailwindcss`):** Copyright (c) Tailwind Labs, Inc. (MIT License — https://github.com/tailwindlabs/tailwindcss)
+- **Tailwind CSS & Vite Plugin (`tailwindcss`, `@tailwindcss/vite`):** Copyright (c) Tailwind Labs, Inc. (MIT License — https://github.com/tailwindlabs/tailwindcss)
 - **`clsx`:** Copyright (c) Luke Edwards. (MIT License — https://github.com/lukeed/clsx)
 - **`tailwind-merge`:** Copyright (c) Dany Castillo. (MIT License — https://github.com/dcastil/tailwind-merge)
-- **Vite (`vite`), `electron-builder`, & `oxlint` (`oxc`):** MIT-licensed build, packaging, and linting toolchain (`vitejs/vite`, `electron-userland/electron-builder`, `oxc-project/oxc`).
+- **Vite (`vite`), `@vitejs/plugin-react`, `electron-builder`, & `oxlint` (`oxc`):** MIT-licensed build, packaging, and linting toolchain (`vitejs/vite`, `electron-userland/electron-builder`, `oxc-project/oxc`).
+- **Build & Dev CLI Utilities (`concurrently`, `cross-env`, `wait-on`, `postcss`, `autoprefixer`):** MIT-licensed development workflow helpers.
 
 ---
 
@@ -473,12 +474,16 @@ SOFTWARE.
 
 ---
 
-## 8. Android Tools, Device Database & Kernel Drivers
+## 8. Android Tools, Device Databases & Kernel Drivers
 
-- **Google Android Platform-Tools (`adb`, `fastboot`, `sqlite3`, `mke2fs`) & Google USB Driver:** Distributed by Google LLC under the Android SDK License; complete upstream notices are included in `electron/bin/platform-tools/NOTICE.txt`.
-- **Genymobile `scrcpy` (`v5.0.1`):** High-performance low-latency Android display & input mirroring engine (Apache License 2.0 — https://github.com/Genymobile/scrcpy; upstream license bundled in `electron/bin/scrcpy/LICENSE.txt`).
+- **Google Android Platform-Tools (`adb`, `fastboot`, `sqlite3`, `mke2fs`) & Google USB Driver:** Distributed by Google LLC under the Apache License 2.0 / Android SDK License; complete upstream notices are included in `electron/bin/platform-tools/NOTICE.txt`.
+- **Genymobile `scrcpy` (`v5.0.1`):** High-performance low-latency Android display, audio, and input mirroring engine (Apache License 2.0 — https://github.com/Genymobile/scrcpy; upstream license bundled in `electron/bin/scrcpy/LICENSE.txt`). Official `scrcpy` binary distributions include companion open-source media and USB runtimes:
+  - **FFmpeg** (`avcodec`, `avformat`, `avutil`, `swresample`) — GNU LGPL v2.1+ (https://ffmpeg.org)
+  - **SDL3 (Simple DirectMedia Layer)** (`SDL3.dll`) — zlib License (https://libsdl.org)
+  - **`libusb`** (`libusb-1.0.dll`) — GNU LGPL v2.1 (https://libusb.info)
 - **MFDL Device Intelligence Database (`electron/data/mfdl_device_db.json`):** Open community smartphone hardware database maintained by the MFDL / AndroidUtility team (https://www.mfdl.io/).
-- **Daynix / Red Hat UsbDk (USB Development Kit):** Open-source kernel filter driver (Apache-2.0 — https://github.com/daynix/UsbDk).
+- **Device Models Open Catalog (`bsthen/device-models`):** Fallback community JSON catalog synced cleanly alongside MFDL (`https://github.com/bsthen/device-models`, MIT License).
+- **Daynix / Red Hat `UsbDk` (USB Development Kit):** Open-source Windows kernel USB filter driver (`UsbDk_1.0.22_x64.msi`, Apache License 2.0 — https://github.com/daynix/UsbDk).
 
 ---
 

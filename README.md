@@ -2,11 +2,12 @@
 
 <img src="assets/logo/driverhub_logo_with_tagline.png" alt="Driver Hub Logo" width="540" />
 
-### The Modern, High-Performance Android Driver Suite & Hardware Diagnostic Hub for Windows
+### All-in-One Android Driver Suite, Live In-App Screen Mirror & Hardware Power Toolbox for Windows
 
 <p align="center">
-  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.4.4-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
+  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.4.5-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
   <a href="https://github.com/aniketlab/DriverHub/actions/workflows/build.yml"><img src="https://img.shields.io/badge/Build-Passing-22c55e?style=for-the-badge&logo=github-actions&logoColor=white" alt="Build Status" /></a>
+  <a href="https://github.com/aniketlab/DriverHub/actions/workflows/sync-upstream-assets.yml"><img src="https://img.shields.io/badge/Asset%20Sync-Automated-0ea5e9?style=for-the-badge&logo=github-actions&logoColor=white" alt="Asset Sync" /></a>
   <a href="https://github.com/aniketlab/DriverHub/releases"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge" alt="License" /></a>
 </p>
@@ -15,20 +16,19 @@
   <img src="https://img.shields.io/badge/Electron-30.0-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 30" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/TailwindCSS-v4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Motion-14-fff312?style=flat-square&logo=framer&logoColor=black" alt="Motion 14" />
-  <img src="https://img.shields.io/badge/Vite-8.x-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?style=flat-square&logo=powershell&logoColor=white" alt="PowerShell" />
-  <img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" />
+  <img src="https://img.shields.io/badge/scrcpy-v5.0.1%20WebCodecs-10b981?style=flat-square" alt="scrcpy WebCodecs" />
+  <img src="https://img.shields.io/badge/Platform--Tools-37.0.3-3ddc84?style=flat-square&logo=android&logoColor=black" alt="Platform-Tools 37.0.3" />
+  <img src="https://img.shields.io/badge/Device%20DB-16%2C580%2B%20Models-f59e0b?style=flat-square" alt="Device Database" />
 </p>
 
 <br />
 
 <p align="center">
-  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download Latest Installer</b></a> •
-  <a href="#-quick-start"><b>🚀 Quick Start</b></a> •
+  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download v1.4.5</b></a> •
   <a href="#-key-features"><b>✨ Key Features</b></a> •
-  <a href="#-interface-walkthrough"><b>📸 Interface Tour</b></a> •
-  <a href="#-why-driver-hub"><b>⚔️ Comparison</b></a> •
+  <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
+  <a href="#-single-source-github-asset-pipeline"><b>🔄 Automated Sync</b></a> •
+  <a href="#-roadmap"><b>🗺️ Roadmap</b></a> •
   <a href="#-building-from-source"><b>💻 Build Guide</b></a>
 </p>
 
@@ -40,15 +40,25 @@
 
 ## 🌟 Overview
 
-**Driver Hub** is an open-source, enterprise-grade desktop utility purpose-built for Android enthusiasts, mobile repair technicians, and developers. It completely eliminates the chaos of searching shady forums, ad-bloated file hosts, and broken executable installers to get your Android device recognized on Windows.
+**Driver Hub** is an open-source, all-in-one Android desktop suite for **Windows 10 & Windows 11 (x64)** — built for power users, custom ROM flashers, developers, and repair technicians.
 
-Driver Hub directly communicates with the **Windows DriverStore** via native `pnputil`, safeguards your operating system using **automatic Windows System Restore Points**, provides real-time **hardware telemetry** for connected phones (MTP, ADB, Fastboot, MediaTek BROM/Preloader), and integrates the official **Google Platform-Tools** environment with a single click.
+It replaces scattered sketchy driver links, manual Device Manager hacks, bare CLI windows, and outdated Windows utilities with a single **Liquid Glass** desktop workbench that handles:
+- **1-Click WHCP DriverStore Injection** (single UAC elevation + automatic Windows System Restore Points)
+- **Live In-App Screen Mirroring** via `scrcpy v5.0.1` WebCodecs hardware H.264 decoding + USB audio routing + APK/file drag & drop
+- **16,580+ Device & Chipset Intelligence** across 153+ brands (offline + online catalog sync)
+- **Power Toolbox** featuring live battery/SoC telemetry and a real multi-brand ADB Debloater with 1-click safety restore
+- **Automated Single-Source Asset Pipeline** syncing `scrcpy`, Google `Platform-Tools`, `UsbDk`, and WHCP packs into `aniketlab/DriverHub` with SHA-256 verification
 
 <br />
 
 <div align="center">
-  <img src="assets/screenshots/driverhub_dashboard_4k.png" alt="Driver Hub Flagship Dashboard" width="96%" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" />
-  <p><em>Driver Hub Live Telemetry Dashboard & Hardware Diagnostic Panel</em></p>
+  <img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub Embedded Screen Mirror (Dark Liquid Glass)" width="96%" />
+  <p><em>Live In-App 90 Hz Screen Mirroring (WebCodecs H.264) + USB Audio Routing + Drag & Drop APK Install</em></p>
+</div>
+
+<div align="center">
+  <img src="assets/screenshots/driverhub_dashboard_light_4k.png" alt="Driver Hub Flagship Dashboard (Light Liquid Glass)" width="96%" />
+  <p><em>Light & Dark Frosted Liquid Glass Theme — Live Hardware Detection & DriverStore Readiness</em></p>
 </div>
 
 <br />
@@ -57,14 +67,14 @@ Driver Hub directly communicates with the **Windows DriverStore** via native `pn
 
 ## ⚔️ Why Driver Hub?
 
-| Pain Point | The Old Traditional Way ❌ | The Driver Hub Way ⚡ |
+| Pain Point | Traditional Way ❌ | The Driver Hub Way ⚡ |
 | :--- | :--- | :--- |
-| **Driver Hunting** | Searching sketchy blogs, Mediafire links, and ad-filled sites | **Curated, digitally signed OEM driver packages included** |
-| **OS Safety** | Random `.exe` files risk system stability and malware | **Automatic Windows System Restore Points before installation** |
-| **Driver Installation** | Manual `.inf` right-clicks and broken Device Manager steps | **Direct native Windows DriverStore injection via `pnputil`** |
-| **Device Recognition** | Guessing port names or yellow exclamation marks in COM ports | **Live USB Bus monitoring with 4.7MB offline device database** |
-| **ADB & Fastboot** | Downloading 300MB ZIPs and manually editing System `PATH` | **Pre-bundled binaries + 1-Click System PATH synchronization** |
-| **User Experience** | Outdated Windows XP-era utility interfaces | **Modern Acrylic/Mica Glassmorphic UI with Fluent physics** |
+| **Driver Hunting** | Random blogs, dead MediaFire links, adware-packed installers | **Curated, WHCP-signed OEM driver packs bundled & SHA-256 synced** |
+| **System Safety** | Silent registry breaks with no rollback | **Automatic Windows System Restore Point (VSS) + single UAC batch** |
+| **Screen Mirroring** | Separate terminal windows, no audio or file drop UX | **Embedded 60/90/120 Hz WebCodecs stage inside app + Pop-Out mode** |
+| **Bloatware Removal** | Risky manual `pm uninstall` commands with static guesswork | **Real-time package scan classified into Safe / Caution / Protected tiers** |
+| **Phone Identification** | Unknown yellow exclamation devices in COM ports | **Live USB/ADB/Fastboot/MTP monitor + 16,580+ offline device DB** |
+| **Tool Freshness** | Stale bundled binaries shipped months ago | **Daily GitHub Actions mirror (`engine-assets`) + In-App OTA updates** |
 
 <br />
 
@@ -72,74 +82,108 @@ Driver Hub directly communicates with the **Windows DriverStore** via native `pn
 
 ## ✨ Key Features
 
-### ⚡ 1. One-Click DriverStore Injection
-- **Native `pnputil.exe` Engine**: Packages are injected directly into the Windows DriverStore with full system catalog verification. Zero messy third-party wrappers or adware.
-- **Comprehensive OEM & Chipset Coverage**:
-  - **Google USB Drivers**: Universal ADB & Bootloader/Fastboot support for Google Pixel, Nexus, and standard AOSP devices.
-  - **MediaTek (MTK) USB Drivers**: Full support for BROM mode, Preloader mode, and high-speed MTK USB VCOM flashing ports.
-  - **Unisoc / Spreadtrum (SPD) Drivers**: Complete flash & diag mode support for Unisoc SC9863, Tiger T606, T612, T616 budget devices.
-  - **UsbDk (USB Development Kit)**: Low-level kernel driver for MediaTek BROM auth bypass and high-speed packet filtering.
-  - **Motorola & Universal OEM Drivers**: Extended support for Motorola, Xiaomi, OnePlus, Samsung, and generic Android interfaces.
-- **Silent & Reliable**: Zero mandatory system reboots for modern Plug-and-Play USB devices.
+### 📱 1. Embedded In-App Screen Mirroring (`scrcpy v5.0.1`)
+- **Zero-Popup Canvas Stage**: Streams crisp hardware-decoded **H.264 video via WebCodecs** directly inside Driver Hub (with optional **Pop-Out** window and **Full** stage mode).
+- **High Refresh Support**: Queries active panel refresh rate (`60 Hz`, `90 Hz`, `120 Hz+`) alongside real-time decoded FPS telemetry.
+- **Full PC Input & Hardware Keys**: Mouse click/drag touch, scroll-wheel gestures, PC keyboard typing, clipboard sync, `Back`, `Home`, `Recents`, `Vol-/+`, **Power Hold Menu** (`550ms` long-press), `Rotate`, and quick screenshots saved to `Captures`.
+- **Live Stream Controls**: Switch between `1080p HD`, `720p Fast`, and `Original Native` quality presets on the fly, toggle **Turn phone screen off** (OLED privacy), **Keep device awake**, and **Route phone audio to PC** (Android 11+ USB audio).
+- **Drag & Drop APK + File Push**: Drop any `.apk` onto the mirror stage to install via `adb install -r`, or drop photos, `.zip`, `.mp4`, and documents directly into `/sdcard/Download/` with instant MediaScanner indexing.
 
-### 🛡️ 2. Fail-Safe Windows System Restore Protection
-- **Automatic Restore Point Creation**: Before any driver package or system variable is modified, Driver Hub triggers a native Windows Volume Shadow Copy (VSS) restore point.
-- **Zero Risk Guarantee**: Experiment with custom ROMs, flashing tools, and kernel debuggers with total peace of mind.
+### 🧰 2. Power Toolbox: Hardware Health & Real Multi-Brand ADB Debloater
+- **Battery & SoC Diagnostics**: Live `dumpsys battery` health, temperature (`°C`), charging wattage (`W`), voltage (`mV`), active `/data` storage, RAM utilization gauge, Android & Security Patch level, SoC/ABI, active A/B slot, bootloader lock state, and uptime.
+- **Multi-Brand Real-Time ADB Debloater**: Scans **actual packages installed on the connected device** (`pm list packages`) and separates them into **Safe Bloat**, **Optional OEM**, **User Apps**, **Disabled / Removed**, and **Protected Core** (boot-critical packages locked against removal), with **Disable**, **Uninstall (`--user 0`)**, and **1-Click Restore**.
 
-### 📱 3. Real-Time Hardware Telemetry & Intelligence
-- **High-Speed Hardware Polling**: Sub-second, non-blocking polling engine monitors physical USB bus attachment events without UI freezing.
-- **Instant Mode Detection**:
-  - `File Transfer (MTP)`: Windows Portable Device enumeration with storage capacity analysis.
-  - `ADB Debugging`: Android Debug Bridge status with authorization check and dynamic property caching.
-  - `Fastboot Mode`: Bootloader lock status inspection (`Locked 🔒` / `Unlocked 🟢`), userspace (`FastbootD`) detection, and product tag.
-  - `MediaTek BROM / Preloader`: Flashing handshake port recognition with instant yellow-mark driver diagnostics.
-- **17,000+ Device Intelligence Database**: Offline database powered by MFDL intelligence resolves raw hardware strings, model numbers, and USB VIDs into friendly commercial names (e.g. `Samsung Galaxy A27`, `Xiaomi Poco M8s`, `OnePlus 7T`) alongside their exact **Processor/SoC** (`Snapdragon`, `Dimensity`, `Helio`, `Unisoc`, `Tensor`, `Exynos`) and dynamic driver recommendations.
+### ⚡ 3. One-Click WHCP DriverStore Installer (`pnputil.exe`)
+- **Single-UAC Batch Elevation**: Stages selected `.inf` driver packs and `.msi` packages first, then runs **one single Administrator UAC prompt** for everything.
+- **Comprehensive Chipset & OEM Coverage**:
+  - **ADB Platform-Tools** (`adb.exe`, `fastboot.exe`, `mke2fs.exe`, `sqlite3.exe`)
+  - **Google & Multi-OEM USB ADB** (`Google`, `Xiaomi`, `OnePlus`, `OPPO`, `Realme`)
+  - **Google & Motorola Bootloader / Fastboot Interfaces**
+  - **Samsung Mobile USB Suite** (`Composite Bus`, `ADB`, `Odin Download Mode Modem`, `RNDIS`)
+  - **MediaTek (MTK) VCOM Preloader & BootROM (`BROM`) Drivers**
+  - **Qualcomm HS-USB QDLoader `9008` EDL & Diagnostics**
+  - **Unisoc / Spreadtrum (`SPD`) Drivers** (`ADB`, `VCOM Diag`, `Modem`)
+  - **UsbDk Kernel USB Filter (`x64`)** for low-level MTK/BROM tools
 
-### 🛠️ 4. Google Platform-Tools (SDK) Environment
-- **Pre-Bundled Google Binaries**: Official `adb.exe`, `fastboot.exe`, and companion dependencies ready out-of-the-box.
-- **1-Click System PATH Sync**: Permanently adds platform-tools to the Windows environment `PATH` with instant registry broadcast.
-- **Daemon Process Controller**: Start, terminate, or restart the background `adbd` server on port `5037` with one click.
-- **Embedded Interactive Terminal**: Execute adb and fastboot shell commands directly within Driver Hub with live syntax-colored logs.
+### 🧠 4. 16,580+ Device Explorer & Live USB Monitor
+- **Device Explorer**: Instant offline search across **16,580+ smartphones and 153+ brands** powered by the MFDL community database (`mfdl_device_db.json`) with SoC family chips (`Snapdragon`, `MediaTek`, `Unisoc`, `Exynos`, `Tensor`), hardware codes, release years, and required Windows driver readiness badges.
+- **Live Device Monitor**: Real-time Windows PnP + WPD + ADB + Fastboot pipeline monitor showing USB speed (`USB 2.0` / `USB 3.0`), mode states (`MTP`, `ADB`, `Fastboot`, `MTK BROM`, `Qualcomm 9008`), storage meter, bootloader status, and quick mode reboots (`Bootloader`, `Recovery`, `ADB Shell`, `System`).
 
-### 🎨 5. Next-Generation Design & Fluid Spring Physics
-- **Fluid Liquid Glass Motion**: Coupled spring physics (`motion`) and GPU FLIP layout transitions allow dynamic device cards, filter lists, navigation pills, and notifications to displace organically like water droplets at 60/120 FPS.
-- **Circular Ripple Theme Engine**: View Transition API wave animation expanding outward from the theme toggle.
-- **Ultra-Slim Custom Scrollbars**: 6px floating rounded pills with 100% transparent tracks and zero legacy arrow buttons.
-- **Persistent Memory Engine**: Dual-layer state persistence ensures all user toggles, preferences, and window positions are remembered across app restarts.
-- **Universal Scroll Reset**: Navigating across tabs automatically restores each section clean from the top.
+### 💻 5. Embedded Android Platform-Tools Terminal
+- One-click Windows User `PATH` registration, `adbd` (`tcp:5037`) start/restart/kill controls, binary integrity verification, and an embedded terminal with quick `adb` / `fastboot` command chips.
+
+### 🪟 6. Liquid Glass UI, Dual Themes & Seamless OTA Updates
+- **Apple / Glisse-Inspired Liquid Glass**: Switch live between **Clear**, **Frosted**, and **Off** surface modes with an interactive **Frost Blur Slider** (`0px–28px`), **Light / Dark / System** themes, **Custom Frameless Titlebar**, **Quick Search (`Ctrl+K`)**, **10 Interface Languages**, and **Audio Micro-Haptics**.
+- **In-App OTA Updater**: Automatically detects new stable GitHub releases (`Driver.Hub.Setup.exe` and Portable `Driver.Hub.exe`), verifies download integrity, and restarts seamlessly after update.
 
 <br />
 
 ---
 
-## 📸 Interface Tour & Module Previews
+## 🔄 Single-Source GitHub Asset Pipeline
+
+Driver Hub distributes every external runtime (`scrcpy`, Google `Platform-Tools`, `UsbDk`) and all packaged WHCP INF archives through this repository's unified pipeline:
+
+1. **Daily Upstream Sync ([sync-upstream-assets.yml](.github/workflows/sync-upstream-assets.yml))**: Checks `Genymobile/scrcpy`, `dl.google.com` Platform-Tools (`source.properties`), `daynix/UsbDk`, local INF driver packs, and the MFDL catalog on a daily cron schedule (`03:15 UTC`) or manual workflow dispatch.
+2. **Managed Asset Mirror (`engine-assets`)**: Publishes deterministic, Windows CRLF-normalized archives with exact `SHA-256` digests to the `engine-assets` GitHub prerelease (so stable `v*` app OTA checks remain cleanly separated).
+3. **Manifest & Fallback Safety ([drivers_manifest.json](electron/data/drivers_manifest.json))**: The desktop client always prefers `aniketlab/DriverHub/releases/download/engine-assets/...` with strict SHA-256 verification, automatically falling back to upstream URLs or the offline bundled binaries if offline.
+
+<br />
+
+---
+
+## 📸 Interface Walkthrough (4K)
+
+> All screenshots below were captured live at `4020×2280` (4K) on **Driver Hub v1.4.5** connected to a physical **OnePlus 7T (`HD1901` · `Android 16`)**.
 
 <details open>
-<summary><b>🖼️ Click to expand / collapse the full visual tour</b></summary>
+<summary><b>🖼️ Expand / Collapse All 4K Screen Previews</b></summary>
 
 <br />
 
 <div align="center">
 
-### 1. Driver Packages & Automated Store Management
-*Categorized OEM driver packages with automatic System Restore Point protection.*
-<img src="assets/screenshots/driverhub_drivers_4k.png" alt="Driver Packages Management" width="94%" style="border-radius: 8px; margin-bottom: 24px;" />
+### 1. Dashboard — Hardware Readiness & Live Driver Summary (Dark Frosted)
+*Connected device card, Top 5 essential driver packs, live terminal logs, and Device Monitor rail.*
+<img src="assets/screenshots/driverhub_dashboard_4k.png" alt="Driver Hub Dark Dashboard" width="94%" />
 
-### 2. Android Platform-Tools (SDK) & ADB Console
-*Built-in ADB and Fastboot binaries, 1-click Windows System PATH integration, and live terminal.*
-<img src="assets/screenshots/driverhub_platform_tools_4k.png" alt="Platform Tools & ADB Terminal" width="94%" style="border-radius: 8px; margin-bottom: 24px;" />
+### 2. In-App Screen Mirror — 90 Hz WebCodecs H.264 Stream (Dark & Light)
+*Live Android display inside the app with quality presets, USB audio routing, power hold menu, and APK drag & drop.*
+<img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Screen Mirror Dark" width="94%" />
+<br /><br />
+<img src="assets/screenshots/driverhub_screen_mirror_light_4k.png" alt="Screen Mirror Light" width="94%" />
 
-### 3. Real-Time Hardware Diagnostic Hub
-*Deep USB connection pipeline analysis, battery telemetry, and internal storage inspection.*
-<img src="assets/screenshots/driverhub_device_monitor_4k.png" alt="Live Device Monitor" width="94%" style="border-radius: 8px; margin-bottom: 24px;" />
+### 3. Driver Packages — Categorized WHCP & Platform-Tools Manager
+*9 driver suites with GitHub manifest version tracking, Restore Point guard, and 1-Click UAC batch installation.*
+<img src="assets/screenshots/driverhub_drivers_4k.png" alt="Drivers Page" width="94%" />
 
-### 4. Settings, Theming & Preferences
-*Light/Dark theme toggles, background device polling controls, and system administrator elevation.*
-<img src="assets/screenshots/driverhub_settings_4k.png" alt="Settings & Preferences" width="94%" style="border-radius: 8px; margin-bottom: 24px;" />
+### 4. Device Explorer — 16,580+ Models Across 153 Brands
+*Search any phone, model number, or chipset to inspect required Windows drivers offline or via catalog sync.*
+<img src="assets/screenshots/driverhub_device_explorer_4k.png" alt="Device Explorer" width="94%" />
 
-### 5. About, Release Info & Updates
-*App versioning, build info, GitHub OTA updates, and open-source project details.*
-<img src="assets/screenshots/driverhub_about_4k.png" alt="About Driver Hub" width="94%" style="border-radius: 8px;" />
+### 5. Power Toolbox — Hardware & Battery Telemetry
+*Live `dumpsys battery` diagnostics, wattage, temperature (°C), storage, RAM usage, SoC, active A/B slot, and uptime.*
+<img src="assets/screenshots/driverhub_toolbox_health_4k.png" alt="Power Toolbox Battery & Hardware Health" width="94%" />
+
+### 6. Power Toolbox — Multi-Brand ADB Debloater
+*Real-time scan of 373 installed packages categorized into Safe Bloat, Optional OEM, User Apps, Disabled, and Protected.*
+<img src="assets/screenshots/driverhub_toolbox_debloater_4k.png" alt="Power Toolbox ADB Debloater" width="94%" />
+
+### 7. Live Device Monitor — USB Pipeline & Mode Switcher
+*Live USB 3.0 ADB tunnel, driver status, storage gauge, mode indicators, and 1-click Bootloader / Recovery / Shell controls.*
+<img src="assets/screenshots/driverhub_device_monitor_4k.png" alt="Live Device Monitor" width="94%" />
+
+### 8. Android Platform Tools & Embedded Console
+*Managed ADB/Fastboot binaries, User `PATH` toggle, `tcp:5037` server state, and interactive quick command terminal.*
+<img src="assets/screenshots/driverhub_platform_tools_4k.png" alt="Platform Tools Console" width="94%" />
+
+### 9. Settings — Liquid Glass Clear / Frosted Controls & Preferences
+*Interactive Frost slider, Dark/Light/System switcher, Administrator elevation, Restore Point, and language selector.*
+<img src="assets/screenshots/driverhub_settings_4k.png" alt="Settings Liquid Glass" width="94%" />
+
+### 10. About & In-App OTA Updater
+*Version `1.4.5` release status, bundled tools summary, logs folder access, and open-source attributions.*
+<img src="assets/screenshots/driverhub_about_4k.png" alt="About & Updates" width="94%" />
 
 </div>
 
@@ -153,119 +197,104 @@ Driver Hub directly communicates with the **Windows DriverStore** via native `pn
 
 ```mermaid
 flowchart TD
-    subgraph HW["🔌 Physical Hardware Layer"]
-        USB["Android Device (MTP / ADB / Fastboot / MTK BROM)"]
+    subgraph HW["🔌 Hardware & USB Layer"]
+        USB["Android Device (MTP / ADB / Fastboot / MTK BROM / Qualcomm 9008)"]
     end
 
-    subgraph OS["🪟 Windows OS Subsystem"]
-        PnP["Windows PnP Subsystem (Win32_PnPEntity / CIM)"]
-        WPD["Windows Portable Device Stack (Shell COM)"]
+    subgraph WIN["🪟 Windows OS Subsystem"]
+        PnP["Windows PnP & WPD Stack (detectDevices.ps1)"]
         VSS["Volume Shadow Copy (System Restore Point)"]
-        DStore["Windows DriverStore (pnputil.exe)"]
+        DStore["Windows DriverStore (pnputil.exe + msiexec)"]
     end
 
-    subgraph Core["⚡ Driver Hub Core (Electron Main Process)"]
-        Mon["Monitor Service (Cached Telemetry Loop)"]
-        DB["deviceDatabase.js (4.7MB Offline Hardware Signatures)"]
-        Inst["Installer Service (Silent INF Injection)"]
-        PT["Platform-Tools Manager (ADB Daemon & System PATH)"]
+    subgraph CORE["⚡ Electron 30 Main Process"]
+        Mon["monitorService.js (USB Bus + ADB Telemetry)"]
+        Intel["deviceIntelligenceService.js (16,580+ MFDL DB)"]
+        Inst["installerService.js (Single-UAC Batch Engine)"]
+        Mirror["screenMirrorService.js (scrcpy 5.0.1 H.264 / Audio / Drop)"]
+        Box["powerToolboxService.js + bloatIntelligence.js"]
+        Sync["driverUpdateService.js + updateService.js"]
     end
 
-    subgraph UI["🎨 Driver Hub UI (React 19 + Tailwind v4)"]
-        Dash["Live Dashboard & Telemetry Panel"]
-        Term["Interactive Live Terminal Console"]
-        DrvUI["Driver Store Package Manager"]
-        SetUI["Settings, Ripple Theming & Memory System"]
+    subgraph GH["☁️ aniketlab/DriverHub Single Source"]
+        Action["GitHub Action (Daily Asset & Manifest Sync)"]
+        Assets["engine-assets Release + drivers_manifest.json + v* Releases"]
     end
 
-    USB -->|USB Cable Connection| PnP
-    USB -->|File System Mounting| WPD
-    PnP -->|Hardware Device IDs / VID / PID| Mon
-    WPD -->|Storage Capacity / Model Name| Mon
-    Mon -->|Hardware Signature Query| DB
-    Mon -->|IPC Status Stream| UI
-    Inst -->|Create Restore Point| VSS
-    Inst -->|Inject Signed INF Packages| DStore
-    PT -->|Sync System PATH / Manage Daemon| OS
-    UI -->|Trigger Actions & Scans| Core
+    subgraph UI["🎨 React 19 + Liquid Glass UI"]
+        Views["Dashboard · Drivers · Explorer · Screen Mirror · Toolbox · Monitor · Platform Tools · Settings"]
+    end
+
+    USB --> PnP
+    USB --> Mirror
+    USB --> Box
+    PnP --> Mon
+    Mon --> Intel
+    Action --> Assets
+    Assets --> Sync
+    Sync --> Inst
+    Sync --> Mirror
+    Inst --> VSS
+    Inst --> DStore
+    CORE <-->|IPC Bridge| Views
 ```
 
 <br />
 
 ---
 
-## 📱 Hardware & Chipset Compatibility Matrix
+## 🗺️ Roadmap
 
-Driver Hub has been tested and certified across a comprehensive range of mobile chipsets:
-
-| Chipset Family | Manufacturer | Modes Supported | Primary Use Case |
-| :--- | :--- | :--- | :--- |
-| **MediaTek Dimensity / Helio** | MediaTek | BROM, Preloader, VCOM, Fastboot, ADB | SP Flash Tool, MTK Client, Firmware Unbrick |
-| **Snapdragon (All Generations)** | Qualcomm | Fastboot, FastbootD, ADB, MTP | Bootloader Unlocking, Custom ROMs, Kernel Debug |
-| **Google Tensor / Exynos** | Google / Samsung | Fastboot, FastbootD, ADB, MTP | Android Platform Development, OTA Updates |
-| **Unisoc / Spreadtrum** | Unisoc | SPD Diag, Fastboot, ADB, MTP | Research Download Tool, Recovery Flashing |
-| **Kirin / HiSilicon** | Huawei | Fastboot, ADB, MTP | Multi-Tool, Fastboot Commands |
-
-<br />
-
----
-
-## 🚀 Quick Start (For End Users)
-
-### Method 1: Windows Installer (Recommended)
-1. Download the latest installer from the **[Releases](https://github.com/aniketlab/DriverHub/releases/latest)** page:
-   ```text
-   Driver-Hub-Setup-1.0.0.exe
-   ```
-2. Run the setup and grant Windows Administrator permissions when prompted.
-3. Launch **Driver Hub** from your Desktop or Start Menu.
-4. Plug in your Android device via USB and click **Scan PC**!
-
-### Method 2: Portable Executable
-1. Download `Driver-Hub-1.0.0-portable.exe` from [Releases](https://github.com/aniketlab/DriverHub/releases/latest).
-2. Run anywhere—no installation or system footprint required.
+- ✅ **Phase 1 (`v1.1.0`) — Complete:** 16,580+ Device Intelligence DB, chipset resolution, Unisoc SPD, Qualcomm 9008, and UsbDk integration.
+- ✅ **Phase 2 (`v1.2.x`) — Complete:** 3-zone navigation, Device Explorer, Smart Fix dashboard cards, Liquid Glass design system, and Portable/Setup OTA updates.
+- ✅ **Phase 3 (`v1.3.0` – `v1.4.5`) — Complete:** In-app `scrcpy v5.0.1` WebCodecs screen mirroring, live presets & USB audio routing, APK/file drag & drop, Battery & SoC Hardware Inspector, multi-brand ADB Debloater, and Automated Single-Source GitHub Asset Sync.
+- 🔜 **Upcoming `v1.5.0` — Next-Level Screen Mirror Suite:**
+  1. In-App 60 FPS PC Screen Recorder (`.mp4`) + Phone Audio
+  2. 1-Click Wireless Wi-Fi Mirror (`adb tcpip 5555` + auto IP)
+  3. 1-Click Screenshot-to-Clipboard (`Ctrl+V` ready)
+  4. Live Gaming & Thermal Telemetry HUD (foreground app, `°C`, `W`, `mA`, RAM, `Hz`)
+  5. Quick URL / Deep-Link Launcher & Mini App Drawer
+  6. Phone Camera → PC Webcam Preview & Gaming Macro Keymapper
+- 🧭 **Upcoming `v2.0.0` (Phase 4) — Advanced Recovery & Flashing:**
+  - Saved Wireless ADB Manager, Drag & Drop Fastboot Flasher (`boot.img` / `recovery.img` + `getvar all`), and Broken-Display Emergency Data Rescue (`DCIM` / `Download` / WhatsApp pull).
 
 <br />
 
 ---
 
-## 💻 Building From Source (For Developers)
+## 🚀 Quick Start (For Users & Testers)
 
-### 1. Prerequisites
-- **Node.js**: `v18.x`, `v20.x`, or `v22.x+` ([Download Node.js](https://nodejs.org/))
-- **npm**: Comes bundled with Node.js
-- **Git**: Installed and configured on your machine
-- **Windows PowerShell**: PowerShell 5.1 or PowerShell 7+
+1. Head to **[GitHub Releases](https://github.com/aniketlab/DriverHub/releases/latest)** and download either:
+   - **`Driver.Hub.Setup.1.4.5.exe`** — Standard Windows Installer (recommended, supports automatic Setup updates)
+   - **`Driver.Hub.1.4.5.exe`** — Portable single-file executable (runs directly without installation)
+2. Launch **Driver Hub** (grant Administrator UAC when prompted so PnPUtil can write to DriverStore).
+3. Connect your Android device via USB, run **Scan PC**, or explore **Device Explorer**, **Screen Mirror**, and **Power Toolbox**.
+4. Found a bug, driver quirk, or device idea? **[Open an Issue](https://github.com/aniketlab/DriverHub/issues/new/choose)**!
 
-### 2. Clone Repository
+<br />
+
+---
+
+## 💻 Building From Source
+
+### Prerequisites
+- **Node.js** `v20.x` or newer
+- **Windows 10 / 11 (x64)** with PowerShell 5.1+
+- **Git**
+
+### Setup & Commands
 ```bash
 git clone https://github.com/aniketlab/DriverHub.git
 cd DriverHub
-```
-
-### 3. Install Dependencies
-```bash
 npm install
-```
 
-### 4. Development Mode (with Hot Module Replacement)
-```bash
+# Run Vite + Electron in hot-reload dev mode
 npm run dev
-```
 
-### 5. Production Compilation
-Compile the React 19 frontend:
-```bash
-npm run build:vite
-```
+# Lint with oxlint
+npm run lint
 
-Generate the Windows NSIS installer and portable executable in `dist-electron/`:
-```bash
-npm run build:electron
-```
-
-Or run the complete automated build pipeline:
-```bash
+# Build production UI bundle & Windows installer/portable binaries (dist-electron/)
 npm run build
 ```
 
@@ -273,86 +302,74 @@ npm run build
 
 ---
 
-## 📁 Repository Directory Structure
+## 📁 Repository Structure
 
 ```text
 DriverHub/
-├── .github/
-│   ├── ISSUE_TEMPLATE/       # Interactive bug report & feature request forms
-│   ├── workflows/            # GitHub Actions CI/CD release & build pipeline
-│   ├── CONTRIBUTING.md       # Developer contribution guidelines
-│   └── PULL_REQUEST_TEMPLATE # Contributor PR checklist
+├── .github/workflows/
+│   ├── build.yml                   # Automated Windows NSIS + Portable build & v* GitHub Release
+│   └── sync-upstream-assets.yml    # Daily single-source sync for scrcpy, ADB, UsbDk & driver packs
 ├── assets/
-│   ├── logo/                 # Brand SVG vectors, high-res PNG icons, and logos
-│   └── screenshots/          # 4K crisp visual tour and interface previews
+│   ├── logo/                       # Vector SVG, squircle icon, ICO, and wordmarks
+│   └── screenshots/                # Live 4K (4020×2280) UI showcase captures
 ├── electron/
-│   ├── bin/
-│   │   ├── drivers/          # WHCP-signed OEM driver packages (Google, Samsung, Xiaomi, Qualcomm, MTK, Unisoc, Motorola, UsbDk)
-│   │   └── platform-tools/   # Official Google ADB & Fastboot binary distribution
+│   ├── bin/                        # Bundled offline WHCP drivers, Platform-Tools & scrcpy baseline
 │   ├── data/
-│   │   ├── deviceDatabase.js # Hardware VID/PID parser and brand resolver
-│   │   └── devices_db.json   # 4.7MB database of known Android hardware signatures
+│   │   ├── deviceDatabase.js       # Hardware VID/PID parser
+│   │   ├── drivers_manifest.json   # Single-source GitHub asset manifest + SHA-256 digests
+│   │   └── mfdl_device_db.json     # 16,580+ smartphone catalog across 153+ brands
 │   ├── services/
-│   │   ├── detectDevices.ps1 # Sub-second Windows PnP & WPD hardware query script
-│   │   ├── installerService  # Native pnputil.exe driver injection engine
-│   │   ├── monitorService.js # Resilient background device polling loop
-│   │   ├── pathService.js    # Windows System PATH environment sync manager
-│   │   └── restoreService.js # Native Windows System Restore Point creator
-│   ├── main.js               # Electron lifecycle, IPC handlers, and window management
-│   └── preload.js            # Secure contextBridge API exposing native functions
+│   │   ├── bloatIntelligence.js    # Multi-brand safe/caution/protected package classifier
+│   │   ├── deviceIntelligenceService.js
+│   │   ├── deviceSyncService.js    # GitHub + MFDL + bsthen catalog sync
+│   │   ├── driverUpdateService.js  # Remote pack fetch, fallback & SHA-256 verifier
+│   │   ├── installerService.js     # Single-UAC batch PnPUtil/MSI & Restore Point engine
+│   │   ├── monitorService.js       # Live USB/ADB/Fastboot/MTP telemetry polling
+│   │   ├── platformToolsService.js # ADB/Fastboot PATH & daemon controller
+│   │   ├── powerToolboxService.js  # Hardware diagnostics & non-root ADB debloater
+│   │   ├── scannerService.js       # Windows DriverStore inspector
+│   │   ├── screenMirrorService.js  # In-app scrcpy 5.0.1 H.264/audio & drop bridge
+│   │   └── updateService.js        # Portable & Setup GitHub Releases OTA updater
+│   ├── main.js                     # Electron lifecycle, frameless window & IPC handlers
+│   └── preload.js                  # Context-isolated renderer bridge
+├── scripts/
+│   └── syncUpstreamAssets.mjs      # Cross-platform deterministic ZIP & upstream mirror script
 ├── src/
-│   ├── components/           # Modular UI views, FluidMotion primitives, ToastTray & tooltips
-│   ├── data/                 # Driver metadata and release definitions
-│   ├── utils/                # Fluid spring physics, i18n localization & audio haptics
-│   ├── App.jsx               # Primary application state, navigation, and theme orchestrator
-│   └── index.css             # Tailwind CSS v4 styling, Astryx tokens & custom scrollbars
-├── LICENSE                   # Open-source MIT License
-├── THIRD_PARTY_NOTICES.md    # Third-party attributions & upstream licenses (Meta Astryx, PulsoIcon, Unslop, etc.)
-├── package.json              # Project dependencies, scripts, and build metadata
-└── README.md                 # Primary documentation and repository showcase
+│   ├── components/                 # Page views, FluidMotion, CleanTooltip & ToastTray
+│   ├── utils/                      # Spring physics, Liquid Glass, i18n, release notes & haptics
+│   └── App.jsx                     # App shell, Quick Search (Ctrl+K) & theme/OTA orchestrator
+├── THIRD_PARTY_NOTICES.md          # Complete open-source & upstream license attributions
+└── LICENSE                         # MIT License
 ```
 
 <br />
 
 ---
 
-## 🤝 Contributing
+## 💖 Acknowledgements & Open-Source Credits
 
-Contributions make the open-source community an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**!
+Driver Hub is built on top of incredible open-source projects, design systems, and Android community tools:
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feat/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'feat: Add AmazingFeature'`)
-4. Push to the Branch (`git push origin feat/AmazingFeature`)
-5. Open a Pull Request
+### UI Systems, Motion & Icons
+- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): `@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex` UI primitives, focus behavior, and `175ms` press-release interaction physics.
+- **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired the `Clear` / `Frosted` Liquid Glass tokens, specular inner rims, and interactive Frost slider.
+- **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Fluid spring physics, `LayoutGroup` FLIP transitions, and `AnimatePresence` animations.
+- **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated SVG icons (`pulsoicon-react`), incorporating Lucide, Feather, Tabler Icons, Iconoir, Phosphor Icons, Hugeicons, and Simple Icons attributions.
+- **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs.
+- **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): 4px spacing grid, neutral graphite surface hierarchy, and UI polish discipline.
 
-<br />
+### Android Runtimes, Device Catalogs & Kernel Drivers
+- **[Genymobile `scrcpy`](https://github.com/Genymobile/scrcpy)** (Apache-2.0): Low-latency Android display, audio, and input mirroring server — together with its companion open-source media and USB libraries (**[FFmpeg](https://ffmpeg.org)** LGPL v2.1+, **[SDL3](https://libsdl.org)** zlib License, and **[libusb](https://libusb.info)** LGPL v2.1).
+- **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)** (Apache-2.0): Official `adb`, `fastboot`, `mke2fs`, `sqlite3`, and Windows WinUSB drivers.
+- **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Community smartphone hardware intelligence dataset powering Driver Hub's 16,580+ offline device catalog.
+- **[Device Models (`bsthen/device-models`)](https://github.com/bsthen/device-models)** (MIT): Secondary fallback catalog feed.
+- **[Daynix / Red Hat `UsbDk`](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
+- **Hardware Vendor Trademarks**: Bundled WHCP-signed driver binaries from Google LLC, Samsung Electronics, Xiaomi, Qualcomm, MediaTek, Motorola Mobility, and Unisoc / Spreadtrum remain trademarks of their respective owners.
 
----
+### Core Desktop & Build Stack
+- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint` (`oxc`)**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
 
-## 💖 Acknowledgements & Community Credits
-
-Driver Hub is made possible thanks to open-source libraries, design systems, and the Android hardware community:
-
-### UI, Motion & Icon Craft
-- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): Accessible UI primitives (`Button`, `Dialog`, `Switch`, `SegmentedControl`, `CommandPalette`), tactile `175ms` press-release interaction physics, and neutral theming (`@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex`).
-- **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired Driver Hub's Apple-style Liquid Glass `Clear` / `Frosted` appearance tokens, specular edge rims, and interactive `Frost` intensity controls.
-- **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Powers fluid spring physics, GPU FLIP `LayoutGroup` list displacement, `AnimatePresence`, and shared-element `layoutId` morphing.
-- **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated React SVG icons (`pulsoicon-react`) powering interactive hover and telemetry choreography (drawing on Lucide, Tabler Icons, Iconoir, Phosphor, Hugeicons, and Simple Icons).
-- **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs alongside Feather-derived icons.
-- **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): Disciplined 4px spacing grid, neutral graphite hierarchy, typography polish, and visual restraint.
-
-### Android Tools, Device Data & Drivers
-- **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Special thanks to the MFDL team for the 17,000+ offline smartphone database resolving hardware VIDs/PIDs, commercial models, and chipsets.
-- **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)**: Official `adb`, `fastboot`, `sqlite3`, and `mke2fs` binaries and Windows WinUSB interfaces.
-- **[Genymobile `scrcpy`](https://github.com/Genymobile/scrcpy)** (Apache-2.0): Zero-latency open-source Android screen mirroring and remote input engine.
-- **[Daynix / Red Hat UsbDk](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
-- **OEM Hardware Vendors**: Google LLC, Samsung Electronics (`ssudadb`/`ssudmdm`), Xiaomi Corporation (`android_winusb`), Qualcomm Incorporated, MediaTek Inc., Motorola Mobility, and Unisoc / Spreadtrum driver binaries remain trademarks of their respective owners.
-
-### Core Desktop & Web Stack
-- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint`**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
-
-Full license texts and upstream notices are distributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Full license texts and component notices are available in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 <br />
 
@@ -360,7 +377,7 @@ Full license texts and upstream notices are distributed in [`THIRD_PARTY_NOTICES
 
 ## 📄 License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
 
 <br />
 
@@ -369,7 +386,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
 ## 👨‍💻 Author & Maintainer
 
 <p align="center">
-  Crafted with ❤️ by <strong>Aniket Sharma</strong><br />
+  Crafted by <strong>Aniket Sharma</strong><br />
   <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a>
 </p>
 
@@ -377,8 +394,4 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
   <a href="https://github.com/aniketlab/DriverHub/stargazers"><img src="https://img.shields.io/github/stars/aniketlab/DriverHub?style=social" alt="GitHub Stars" /></a>
   <a href="https://github.com/aniketlab/DriverHub/network/members"><img src="https://img.shields.io/github/forks/aniketlab/DriverHub?style=social" alt="GitHub Forks" /></a>
   <a href="https://github.com/aniketlab/DriverHub/watchers"><img src="https://img.shields.io/github/watchers/aniketlab/DriverHub?style=social" alt="GitHub Watchers" /></a>
-</p>
-
-<p align="center">
-  <em>If Driver Hub saved you time or solved your driver headaches, consider giving this repository a ⭐ star!</em>
 </p>
