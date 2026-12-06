@@ -108,8 +108,8 @@
       border-radius: 10px;
       font-size: 12px;
       background-color: var(--dh-glass-popover, light-dark(rgba(255, 255, 255, 0.78), rgba(25, 25, 27, 0.78))) !important;
-      backdrop-filter: blur(var(--dh-glass-blur, 20px)) saturate(var(--dh-glass-saturate, 150%));
       -webkit-backdrop-filter: blur(var(--dh-glass-blur, 20px)) saturate(var(--dh-glass-saturate, 150%));
+      backdrop-filter: blur(var(--dh-glass-blur, 20px)) saturate(var(--dh-glass-saturate, 150%));
       color: light-dark(#171717, #ededed) !important;
       border: 1px solid light-dark(rgba(23, 23, 23, 0.09), rgba(237, 237, 237, 0.12));
       box-shadow: light-dark(0 10px 28px rgba(0, 0, 0, 0.09), 0 12px 32px rgba(0, 0, 0, 0.48)),
@@ -617,40 +617,40 @@ html.dark[data-glass-mode="off"] {
 .dh-glass-header {
   background-color: var(--dh-glass-surface);
   border-color: var(--dh-glass-border);
-  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 -1px 0 var(--dh-glass-edge);
 }
 
 .dh-glass-chrome {
   background-color: var(--dh-glass-chrome);
   border-color: var(--dh-glass-border);
-  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 1px 0 var(--dh-glass-edge);
 }
 
 .dh-glass-bar {
   background-color: var(--dh-glass-bar);
   border-color: var(--dh-glass-border);
-  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 1px 0 var(--dh-glass-edge);
 }
 
 .dh-glass-popover {
   background-color: var(--dh-glass-popover);
   border-color: var(--dh-glass-border);
-  backdrop-filter: blur(calc(var(--dh-glass-blur) * 1.15)) saturate(var(--dh-glass-saturate));
   -webkit-backdrop-filter: blur(calc(var(--dh-glass-blur) * 1.15)) saturate(var(--dh-glass-saturate));
+  backdrop-filter: blur(calc(var(--dh-glass-blur) * 1.15)) saturate(var(--dh-glass-saturate));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.10), inset 0 1px 0 var(--dh-glass-edge);
 }
 
 .dh-glass-pill {
   background-color: var(--dh-glass-pill-bg);
   border-color: var(--dh-glass-pill-border);
-  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
+  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: 0 1px 3px rgba(16, 185, 129, 0.08), inset 0 1px 0 var(--dh-glass-edge);
 }
 
