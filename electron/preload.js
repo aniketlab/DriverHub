@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sendMirrorText: (text) => ipcRenderer.invoke('mirror:text', text),
   setMirrorDisplayPower: (on) => ipcRenderer.invoke('mirror:display-power', Boolean(on)),
   rotateMirrorDevice: () => ipcRenderer.invoke('mirror:rotate'),
+  setMirrorAudio: (enabled) => ipcRenderer.invoke('mirror:set-audio', Boolean(enabled)),
   captureMirrorScreenshot: () => ipcRenderer.invoke('mirror:screenshot'),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),

@@ -1564,15 +1564,15 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             {isAdmin ? (
               <div 
                 data-icon-trigger
-                className="w-full bg-emerald-500/[0.08] dark:bg-emerald-950/30 border border-emerald-500/25 dark:border-emerald-500/30 rounded-xl p-3 text-xs relative overflow-hidden transition-colors"
+                className="w-full overflow-hidden bg-emerald-500/[0.08] dark:bg-emerald-950/30 border border-emerald-500/25 dark:border-emerald-500/30 rounded-xl p-3 text-xs relative transition-colors"
                 title="Driver Hub is running with Administrator privileges"
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-1.5 font-medium text-emerald-950 dark:text-emerald-200 whitespace-nowrap">
+                <div className="flex items-center justify-between gap-2 mb-1 min-w-0">
+                  <div className="flex items-center gap-1.5 font-medium text-emerald-950 dark:text-emerald-200 min-w-0 flex-1">
                     <ShieldCheck className="w-4 h-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{t('sidebar.windows')}</span>
+                    <span className="truncate">{t('sidebar.windows')}</span>
                   </div>
-                  <span className="flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
+                  <span className="flex items-center gap-1 text-[10.5px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     {t('sidebar.admin')}
                   </span>
@@ -1586,19 +1586,19 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                 type="button"
                 onClick={handleElevateAdmin}
                 disabled={isElevating}
-                className="w-full text-left group bg-white hover:bg-neutral-50 dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 text-xs transition-colors duration-150 cursor-pointer active:scale-[0.98] disabled:opacity-70"
+                className="w-full overflow-hidden text-left group bg-white hover:bg-neutral-50 dark:bg-[#19191b] dark:hover:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 text-xs transition-colors duration-150 cursor-pointer active:scale-[0.98] disabled:opacity-70"
                 title="Click to relaunch Driver Hub as Administrator"
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-1.5 font-medium text-neutral-800 dark:text-[#ededed] whitespace-nowrap">
+                <div className="flex items-center justify-between gap-2 mb-1 min-w-0">
+                  <div className="flex items-center gap-1.5 font-medium text-neutral-800 dark:text-[#ededed] min-w-0 flex-1">
                     <ShieldAlert className="w-4 h-4 stroke-[1.75] text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>{t('sidebar.windows')}</span>
+                    <span className="truncate">{t('sidebar.windows')}</span>
                   </div>
-                  <span className="flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 shrink-0">
+                  <span className="flex items-center gap-1 text-[10.5px] font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 shrink-0">
                     {isElevating ? (
                       <>
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>{t('sidebar.relaunching')}</span>
+                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                        <span>UAC...</span>
                       </>
                     ) : (
                       <span>{t('sidebar.elevate')}</span>

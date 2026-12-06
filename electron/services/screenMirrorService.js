@@ -55,6 +55,7 @@ let mirrorSessionInfo = {
   width: 0,
   height: 0,
   refreshRateHz: null,
+  audioActive: false,
   deviceName: null,
   lastError: null,
   logs: []
@@ -393,17 +394,17 @@ export async function getScrcpyStatus() {
   const assets = resolveScrcpyAssets();
   const version = assets ? readLocalScrcpyVersion(assets.dir) : null;
   let refreshRateHz = mirrorSessionInfo.refreshRateHz;
-  try {
-    const adbCheck = await queryAuthorizedAdbDevice();
-    if (adbCheck.ok) {
-      refreshRateHz = (await queryDeviceRefreshRateHz(adbCheck.serial)) || refreshRateHz;
-      if (mirrorSessionInfo.running) {
-        mirrorSessionInfo.refreshRateHz = refreshRateHz;
+  // Skip heavy dumpsys display polling while active video stream is running so USB bandwidth stays free
+  if (!mirrorSessionInfo.running) {
+    try {
+      const adbCheck = await queryAuthorizedAdbDevice();
+      if (adbCheck.ok) {
+        refreshRateHz = (await queryDeviceRefreshRateHz(adbCheck.serial)) || refreshRateHz;
+      } else {
+        refreshRateHz = null;
       }
-    } else if (!mirrorSessionInfo.running) {
-      refreshRateHz = null;
-    }
-  } catch {}
+    } catch {}
+  }
 
   return {
     ready: Boolean(assets?.serverPath || assets?.exePath),
@@ -416,6 +417,98 @@ export async function getScrcpyStatus() {
     ...mirrorSessionInfo,
     refreshRateHz
   };
+}
+
+function stopAudioForwardProc(sessionObj, sender = null) {
+  if (sessionObj?.audioTimer) {
+    clearTimeout(sessionObj.audioTimer);
+    sessionObj.audioTimer = null;
+  }
+  if (sessionObj?.audioProc) {
+    const proc = sessionObj.audioProc;
+    sessionObj.audioProc = null;
+    try { proc.kill(); } catch {}
+    if (process.platform === 'win32' && proc.pid) {
+      execFile('taskkill', ['/F', '/T', '/PID', String(proc.pid)], { timeout: 2500 }, () => {});
+    }
+  }
+  if (mirrorSessionInfo.audioActive) {
+    mirrorSessionInfo.audioActive = false;
+    emitMirrorState(sender);
+  }
+}
+
+function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
+  if (!sessionObj || sessionObj.aborted || !assets?.exePath || !sessionObj.serial) {
+    return false;
+  }
+  stopAudioForwardProc(sessionObj, null);
+  try {
+    const audioProc = spawn(assets.exePath, [
+      '--no-video',
+      '--no-control',
+      '--no-window',
+      '--audio-source=output',
+      '--audio-bit-rate=128K',
+      '--audio-buffer=35',
+      '--serial',
+      sessionObj.serial
+    ], {
+      cwd: assets.dir,
+      windowsHide: true,
+      env: { ...process.env, ADB: adb }
+    });
+    sessionObj.audioProc = audioProc;
+    mirrorSessionInfo.audioActive = true;
+    appendLog('Audio forwarding active -> routing phone sound to PC speakers.');
+    emitMirrorState(sender);
+
+    audioProc.stderr?.on('data', (chunk) => {
+      const txt = chunk.toString().trim();
+      if (txt && !txt.includes('1 file pushed')) {
+        appendLog(`[audio] ${txt}`);
+      }
+    });
+
+    audioProc.on('exit', (code) => {
+      if (sessionObj.audioProc === audioProc) {
+        sessionObj.audioProc = null;
+        if (!sessionObj.aborted && activeSession === sessionObj) {
+          mirrorSessionInfo.audioActive = false;
+          if (code && code !== 0) {
+            appendLog(`Audio stream ended (code ${code}).`);
+          }
+          emitMirrorState(sender);
+        }
+      }
+    });
+    return true;
+  } catch (err) {
+    mirrorSessionInfo.audioActive = false;
+    appendLog(`Audio routing unavailable: ${err.message}`);
+    emitMirrorState(sender);
+    return false;
+  }
+}
+
+export function setMirrorAudio(enabled, sender = null) {
+  const want = Boolean(enabled);
+  if (mirrorSessionInfo.options) {
+    mirrorSessionInfo.options.audioForward = want;
+  }
+  if (!activeSession || activeSession.aborted) {
+    return { success: true, audioActive: false };
+  }
+  const assets = resolveScrcpyAssets();
+  if (!assets?.exePath) {
+    return { success: false, error: 'scrcpy.exe is required for PC audio routing.' };
+  }
+  if (want) {
+    const started = startAudioForwardProc(activeSession, assets, getAdbPath(), sender || activeSession.sender);
+    return { success: started, audioActive: started };
+  }
+  stopAudioForwardProc(activeSession, sender || activeSession.sender);
+  return { success: true, audioActive: false };
 }
 
 /**
@@ -443,7 +536,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   const refreshRateHz = await queryDeviceRefreshRateHz(adbCheck.serial);
   const preset = options.preset || 'hd';
   const maxSize = preset === 'fast' ? 1024 : preset === 'original' ? 0 : 1440;
-  const bitRate = preset === 'fast' ? 4_000_000 : preset === 'original' ? 16_000_000 : 8_000_000;
+  const bitRate = preset === 'fast' ? 4_000_000 : preset === 'original' ? 20_000_000 : 8_000_000;
   const maxFps = Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60);
   const scid = crypto.randomInt(1, 0x7fffffff).toString(16).padStart(8, '0');
   const localPort = await getFreeTcpPort();
@@ -459,6 +552,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     width: 0,
     height: 0,
     refreshRateHz,
+    audioActive: false,
     deviceName: adbCheck.serial,
     lastError: null,
     logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
@@ -504,6 +598,7 @@ export async function startMirrorSession(options = {}, sender = null) {
       'video_codec=h264',
       `max_fps=${maxFps}`,
       `video_bit_rate=${bitRate}`,
+      'video_codec_options=priority=0',
       'tunnel_forward=true',
       'send_dummy_byte=true',
       'send_device_meta=true',
@@ -555,23 +650,14 @@ export async function startMirrorSession(options = {}, sender = null) {
       sendDisplayPower(false);
     }
 
-    // Optional USB audio forwarding runs silently headless without opening any SDL window
+    // Stagger USB audio forwarding after video server cleanup finishes (~850ms) so /data/local/tmp/scrcpy-server.jar never collides
     if (options.audioForward && assets.exePath) {
-      try {
-        const audioProc = spawn(assets.exePath, [
-          '--no-video',
-          '--no-control',
-          '--no-window',
-          '--audio-bit-rate=128K',
-          '--serial',
-          adbCheck.serial
-        ], {
-          cwd: assets.dir,
-          windowsHide: true,
-          env: { ...process.env, ADB: adb }
-        });
-        sessionObj.audioProc = audioProc;
-      } catch {}
+      sessionObj.audioTimer = setTimeout(() => {
+        sessionObj.audioTimer = null;
+        if (activeSession === sessionObj && !sessionObj.aborted) {
+          startAudioForwardProc(sessionObj, assets, adb, sender);
+        }
+      }, 850);
     }
 
     const parseStream = createVideoStreamParser(
@@ -668,16 +754,17 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
   ];
 
   if (preset === 'fast') {
-    args.push('--max-size=1280', '--video-bit-rate=6M', '--max-fps=60');
+    args.push('--max-size=1024', '--video-bit-rate=4M', '--max-fps=90');
   } else if (preset === 'original') {
-    args.push('--video-bit-rate=20M', '--max-fps=60');
+    args.push('--video-bit-rate=20M', '--max-fps=120');
   } else {
-    args.push('--max-size=1920', '--video-bit-rate=12M', '--max-fps=60');
+    args.push('--max-size=1440', '--video-bit-rate=8M', '--max-fps=90');
   }
 
   if (options.turnScreenOff) args.push('--turn-screen-off');
   if (options.stayAwake !== false) args.push('--stay-awake');
   if (!options.audioForward) args.push('--no-audio');
+  else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=35');
   if (options.alwaysOnTop) args.push('--always-on-top');
   if (adbCheck.serial) args.push('--serial', adbCheck.serial);
 
@@ -742,6 +829,10 @@ export async function stopMirrorSession(sender = null) {
   activeSession = null;
 
   if (session) {
+    if (session.audioTimer) {
+      clearTimeout(session.audioTimer);
+      session.audioTimer = null;
+    }
     if (session.controlSocket && !session.controlSocket.destroyed && mirrorSessionInfo.options?.turnScreenOff) {
       try {
         session.controlSocket.write(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, 1]));
@@ -766,6 +857,7 @@ export async function stopMirrorSession(sender = null) {
   }
 
   mirrorSessionInfo.running = false;
+  mirrorSessionInfo.audioActive = false;
   mirrorSessionInfo.pid = null;
   mirrorSessionInfo.startedAt = null;
   emitMirrorState(targetSender);

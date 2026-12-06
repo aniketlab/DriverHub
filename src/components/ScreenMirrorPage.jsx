@@ -37,7 +37,7 @@ function cn(...inputs) {
 const QUALITY_PRESETS = [
   { id: 'hd', label: '1080p HD', detail: '1440px · 8 Mbps' },
   { id: 'fast', label: '720p Fast', detail: '1024px · 4 Mbps' },
-  { id: 'original', label: 'Original', detail: 'Native · 16 Mbps' }
+  { id: 'original', label: 'Original', detail: 'Native · 20 Mbps' }
 ];
 
 function extractAvcCodecFromAnnexB(data) {
@@ -85,7 +85,7 @@ export function ScreenMirrorPage({
   const [preset, setPreset] = useState('hd');
   const [turnScreenOff, setTurnScreenOff] = useState(false);
   const [stayAwake, setStayAwake] = useState(true);
-  const [audioForward, setAudioForward] = useState(false);
+  const [audioForward, setAudioForward] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isSyncingEngine, setIsSyncingEngine] = useState(false);
@@ -102,6 +102,8 @@ export function ScreenMirrorPage({
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
+  const canvasCtxRef = useRef(null);
+  const hasRenderedRef = useRef(false);
   const decoderRef = useRef(null);
   const configChunkRef = useRef(null);
   const sentInitialKeyRef = useRef(false);
@@ -122,6 +124,8 @@ export function ScreenMirrorPage({
       }
     } catch {}
     decoderRef.current = null;
+    canvasCtxRef.current = null;
+    hasRenderedRef.current = false;
     configChunkRef.current = null;
     sentInitialKeyRef.current = false;
     fpsTimestampsRef.current = [];
@@ -153,6 +157,11 @@ export function ScreenMirrorPage({
           if (canvas.width !== fw || canvas.height !== fh) {
             canvas.width = fw;
             canvas.height = fh;
+            canvasCtxRef.current = canvas.getContext('2d', { alpha: false, desynchronized: true });
+            if (canvasCtxRef.current) {
+              canvasCtxRef.current.imageSmoothingEnabled = true;
+              canvasCtxRef.current.imageSmoothingQuality = 'high';
+            }
           }
           if (streamSizeRef.current.width !== fw || streamSizeRef.current.height !== fh) {
             streamSizeRef.current = { width: fw, height: fh };
@@ -163,10 +172,18 @@ export function ScreenMirrorPage({
               setRotateToggled(nextLandscape);
             }
           }
-          const ctx = canvas.getContext('2d', { alpha: false });
+          const ctx = canvasCtxRef.current || canvas.getContext('2d', { alpha: false, desynchronized: true });
           if (ctx) {
+            if (!canvasCtxRef.current) {
+              canvasCtxRef.current = ctx;
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+            }
             ctx.drawImage(frame, 0, 0, fw, fh);
-            setHasRenderedFrame(true);
+            if (!hasRenderedRef.current) {
+              hasRenderedRef.current = true;
+              setHasRenderedFrame(true);
+            }
           }
           const now = performance.now();
           const list = fpsTimestampsRef.current;
@@ -174,7 +191,7 @@ export function ScreenMirrorPage({
           while (list.length > 0 && list[0] < now - 1000) {
             list.shift();
           }
-          if (now - lastFpsUpdateRef.current >= 400) {
+          if (now - lastFpsUpdateRef.current >= 500) {
             lastFpsUpdateRef.current = now;
             setLiveFps(list.length);
           }
@@ -191,15 +208,17 @@ export function ScreenMirrorPage({
     const codecsToTry = [codecString, 'avc1.64002A', 'avc1.4D401F', 'avc1.42E01F'];
     for (const c of codecsToTry) {
       if (!c) continue;
-      try {
-        dec.configure({
-          codec: c,
-          optimizeForLatency: true,
-          hardwareAcceleration: 'no-preference'
-        });
-        decoderRef.current = dec;
-        return dec;
-      } catch {}
+      for (const accel of ['prefer-hardware', 'no-preference']) {
+        try {
+          dec.configure({
+            codec: c,
+            optimizeForLatency: true,
+            hardwareAcceleration: accel
+          });
+          decoderRef.current = dec;
+          return dec;
+        } catch {}
+      }
     }
     return null;
   }, []);
@@ -263,8 +282,8 @@ export function ScreenMirrorPage({
           return;
         }
 
-        // Prevent frame backlog buildup on high-refresh screens
-        if (!isKey && dec.decodeQueueSize > 6) {
+        // Only discard frames on catastrophic backlog to avoid breaking H.264 P-frame prediction
+        if (!isKey && dec.decodeQueueSize > 45) {
           return;
         }
 
@@ -308,13 +327,13 @@ export function ScreenMirrorPage({
   }, []);
 
   useEffect(() => {
-    if (!isAdbReady) return;
+    if (!isAdbReady || mirrorStatus.running) return;
     refreshStatus();
     const hzPoll = setInterval(() => {
       refreshStatus();
-    }, 4500);
+    }, 6000);
     return () => clearInterval(hzPoll);
-  }, [isAdbReady, refreshStatus]);
+  }, [isAdbReady, mirrorStatus.running, refreshStatus]);
 
   useEffect(() => {
     if (!isExpandedStage) return;
@@ -512,11 +531,79 @@ export function ScreenMirrorPage({
     handleSendKey('power', 'Power');
   };
 
-  const handleToggleScreenOff = (val) => {
+  const restartMirrorWithOptions = async (overrides = {}) => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      setCapturedPreview(null);
+      resetDecoder();
+      const nextOpts = {
+        preset,
+        turnScreenOff,
+        stayAwake,
+        audioForward,
+        popout: mirrorStatus.mode === 'popout',
+        ...overrides
+      };
+      const res = await window.electronAPI?.startScreenMirror?.(nextOpts);
+      if (res?.success) {
+        setMirrorStatus((prev) => ({ ...prev, ...res }));
+      } else if (res?.error) {
+        onNotifyToast?.({ uniqueID: 'mirror-error', type: 'warning', body: res.error });
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSelectPreset = async (nextId) => {
+    haptic.tick();
+    setPreset(nextId);
+    if (mirrorStatus.running) {
+      await restartMirrorWithOptions({ preset: nextId });
+      const label = QUALITY_PRESETS.find(p => p.id === nextId)?.label || nextId;
+      onNotifyToast?.({ uniqueID: 'mirror-preset', type: 'info', body: `Switched quality to ${label}` });
+    }
+  };
+
+  const handleToggleScreenOff = async (val) => {
     const next = Boolean(val);
     setTurnScreenOff(next);
-    if (mirrorStatus.running && mirrorStatus.mode === 'embedded') {
-      window.electronAPI?.setMirrorDisplayPower?.(!next);
+    if (mirrorStatus.running) {
+      if (mirrorStatus.mode === 'popout') {
+        await restartMirrorWithOptions({ turnScreenOff: next });
+      } else {
+        window.electronAPI?.setMirrorDisplayPower?.(!next);
+      }
+    }
+  };
+
+  const handleToggleStayAwake = async (val) => {
+    const next = Boolean(val);
+    setStayAwake(next);
+    if (mirrorStatus.running) {
+      await restartMirrorWithOptions({ stayAwake: next });
+    }
+  };
+
+  const handleToggleAudio = async (val) => {
+    const next = Boolean(val);
+    setAudioForward(next);
+    if (mirrorStatus.running) {
+      if (mirrorStatus.mode === 'popout') {
+        await restartMirrorWithOptions({ audioForward: next });
+      } else {
+        const res = await window.electronAPI?.setMirrorAudio?.(next);
+        if (res?.success) {
+          onNotifyToast?.({
+            uniqueID: 'mirror-audio',
+            type: 'info',
+            body: next ? 'Audio routed to PC speakers' : 'Audio restored to phone'
+          });
+        } else if (res?.error) {
+          onNotifyToast?.({ uniqueID: 'mirror-audio-err', type: 'warning', body: res.error });
+        }
+      }
     }
   };
 
@@ -901,12 +988,10 @@ export function ScreenMirrorPage({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        haptic.tick();
-                        setPreset(item.id);
-                      }}
+                      disabled={isBusy}
+                      onClick={() => handleSelectPreset(item.id)}
                       className={cn(
-                        'text-left p-2.5 rounded-xl border transition-colors cursor-pointer',
+                        'text-left p-2.5 rounded-xl border transition-colors cursor-pointer disabled:opacity-60',
                         active
                           ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                           : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#a1a1a6] hover:border-black/[0.16] dark:hover:border-white/[0.16]'
@@ -932,13 +1017,13 @@ export function ScreenMirrorPage({
                   label: 'Keep device awake',
                   desc: 'Prevent auto-sleep during USB sessions',
                   checked: stayAwake,
-                  onChange: setStayAwake
+                  onChange: handleToggleStayAwake
                 },
                 {
                   label: 'Route phone audio to PC',
                   desc: 'Android 11+ low-latency USB audio stream',
                   checked: audioForward,
-                  onChange: setAudioForward
+                  onChange: handleToggleAudio
                 }
               ].map((opt) => (
                 <div key={opt.label} className="py-3 flex items-center justify-between gap-3">

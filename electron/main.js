@@ -18,6 +18,7 @@ import {
   sendTextInput,
   sendDisplayPower,
   sendRotateDevice,
+  setMirrorAudio,
   captureMirrorScreenshot,
   syncScrcpyOnline
 } from './services/screenMirrorService.js';
@@ -590,6 +591,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:rotate', async () => {
     return sendRotateDevice();
+  });
+
+  ipcMain.handle('mirror:set-audio', async (event, enabled) => {
+    return setMirrorAudio(Boolean(enabled), event.sender);
   });
 
   ipcMain.handle('mirror:screenshot', async () => {
