@@ -16,12 +16,13 @@ import {
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidScrollCard } from './FluidMotion';
-import { DROPLET_SPRING, GLASS_EXIT } from '../utils/fluidMotion';
+import { DROPLET_SPRING } from '../utils/fluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -159,6 +160,7 @@ export function DeviceExplorerPage({
   });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const searchTimerRef = useRef(null);
+  const listScrollRef = useRef(null);
   const filterRef = useRef({ query: '', brandFilter: 'all', vendorFilter: 'all', limit: 60 });
   filterRef.current = { query, brandFilter, vendorFilter, limit };
 
@@ -232,6 +234,11 @@ export function DeviceExplorerPage({
       window.electronAPI?.removeDeviceCatalogListener?.();
     };
   }, []);
+
+  // Reset list scroll cleanly when search or filter criteria change
+  useEffect(() => {
+    resetScrollContainerImmediate(listScrollRef.current);
+  }, [query, brandFilter, vendorFilter]);
 
   // Debounced reactive browse when search/brand/vendor/limit changes
   useEffect(() => {
@@ -426,16 +433,14 @@ export function DeviceExplorerPage({
               )}
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
+            <div ref={listScrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-2">
 
-            <AnimatePresence mode="popLayout" initial={false}>
               {items.length === 0 && !isLoading ? (
                 <motion.div
                   key="explorer-empty"
                   initial={{ opacity: 0, y: 8, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1, transition: DROPLET_SPRING }}
-                  exit={{ opacity: 0, scale: 0.97, transition: GLASS_EXIT }}
                   className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center gap-2"
                 >
                   <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
@@ -519,7 +524,6 @@ export function DeviceExplorerPage({
                   );
                 })
               )}
-            </AnimatePresence>
 
             {hasMore && (
               <div className="pt-2 flex justify-center">
@@ -606,7 +610,7 @@ export function DeviceExplorerPage({
                     {(activeDetails.recommendedDrivers || []).map(drv => {
                       const installed = isPackageInstalled(drv.id, drv.dashboardKey);
                       return (
-                        <div
+                        <FluidScrollCard
                           key={drv.id}
                           className="p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2.5"
                         >
@@ -635,7 +639,7 @@ export function DeviceExplorerPage({
                               className="px-2.5 rounded-md text-[11px] shrink-0"
                             />
                           )}
-                        </div>
+                        </FluidScrollCard>
                       );
                     })}
                   </div>

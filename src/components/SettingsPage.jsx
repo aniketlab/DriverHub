@@ -31,12 +31,20 @@ import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { FluidSwitchContent } from './FluidMotion';
+import { FluidScrollCard, FluidSwitchContent } from './FluidMotion';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
 import { useLanguage } from '../utils/i18n.jsx';
 import { haptic } from '../utils/soundEffects';
-import { applyLiquidGlass, GLASS_PRESET_FROST, normalizeGlassMode, clampFrost } from '../utils/liquidGlass';
+import {
+  applyLiquidGlass,
+  GLASS_PRESET_FROST,
+  GLASS_SCENES,
+  getGlassSceneMeta,
+  normalizeGlassMode,
+  normalizeGlassScene,
+  clampFrost
+} from '../utils/liquidGlass';
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -74,6 +82,7 @@ const getDefaultSettings = (currentTheme) => ({
   theme: currentTheme || 'light',
   glassMode: 'frosted',
   glassFrost: 20,
+  glassScene: 'emerald',
   language: 'English',
   startWithWindows: false,
   minimizeToTray: true,
@@ -238,7 +247,8 @@ export function SettingsPage({
               } catch {}
               applyLiquidGlass({
                 glassMode: merged.glassMode || 'frosted',
-                glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : undefined
+                glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : undefined,
+                glassScene: merged.glassScene || 'emerald'
               });
               return merged;
             });
@@ -285,22 +295,33 @@ export function SettingsPage({
 
   const glassSaveTimerRef = useRef(null);
 
-  const updateGlassPreference = (nextMode, nextFrost = null, immediatePersist = true) => {
+  const updateGlassPreference = (nextMode, nextFrost = null, immediatePersist = true, nextScene = null) => {
     const mode = normalizeGlassMode(nextMode);
+    const scene = normalizeGlassScene(nextScene ?? settings.glassScene);
     const applied = applyLiquidGlass({
       glassMode: mode,
-      glassFrost: nextFrost === null ? GLASS_PRESET_FROST[mode] : nextFrost
+      glassFrost: nextFrost === null ? GLASS_PRESET_FROST[mode] : nextFrost,
+      glassScene: scene
     });
 
     setSettings(prev => {
-      const updated = { ...prev, glassMode: applied.glassMode, glassFrost: applied.glassFrost };
+      const updated = {
+        ...prev,
+        glassMode: applied.glassMode,
+        glassFrost: applied.glassFrost,
+        glassScene: applied.glassScene
+      };
       try {
         localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(updated));
       } catch {}
       return updated;
     });
 
-    const persistPayload = { glassMode: applied.glassMode, glassFrost: applied.glassFrost };
+    const persistPayload = {
+      glassMode: applied.glassMode,
+      glassFrost: applied.glassFrost,
+      glassScene: applied.glassScene
+    };
     if (glassSaveTimerRef.current) {
       clearTimeout(glassSaveTimerRef.current);
       glassSaveTimerRef.current = null;
@@ -333,7 +354,8 @@ export function SettingsPage({
           } catch {}
           applyLiquidGlass({
             glassMode: merged.glassMode || 'frosted',
-            glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : 20
+            glassFrost: typeof merged.glassFrost === 'number' ? merged.glassFrost : 20,
+            glassScene: merged.glassScene || 'emerald'
           });
           return merged;
         });
@@ -435,7 +457,7 @@ export function SettingsPage({
               <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
 
                 {/* 1. GENERAL CARD */}
-                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.general')}
                   </span>
@@ -485,6 +507,8 @@ export function SettingsPage({
                     {/* Row 2: Apple / Glisse-inspired Liquid Glass Control Bar */}
                     {(() => {
                       const activeGlassMode = normalizeGlassMode(settings.glassMode);
+                      const activeGlassScene = normalizeGlassScene(settings.glassScene);
+                      const sceneMeta = getGlassSceneMeta(activeGlassScene);
                       const activeFrost = activeGlassMode === 'off'
                         ? 0
                         : clampFrost(
@@ -537,17 +561,36 @@ export function SettingsPage({
                             </SegmentedControl>
                           </div>
 
-                          {/* Compact Apple-style Live Glass Bar Preview over vibrant ambient pattern */}
+                          {/* Compact Apple-style Live Glass Bar Preview over selectable refractive scenes */}
                           <div
-                            className="relative h-12 rounded-lg overflow-hidden border border-black/[0.07] dark:border-white/[0.08] flex items-center justify-center select-none"
+                            role="button"
+                            tabIndex={0}
+                            data-glass-preview-stage
+                            aria-label={`Liquid Glass backdrop preview (${sceneMeta.label}). Click to switch scene.`}
+                            title="Click to cycle Liquid Glass backdrop scene"
+                            onClick={() => {
+                              haptic.tick();
+                              const idx = GLASS_SCENES.findIndex((s) => s.id === activeGlassScene);
+                              const nextScene = GLASS_SCENES[(idx + 1) % GLASS_SCENES.length].id;
+                              updateGlassPreference(activeGlassMode, activeFrost, true, nextScene);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                haptic.tick();
+                                const idx = GLASS_SCENES.findIndex((s) => s.id === activeGlassScene);
+                                const nextScene = GLASS_SCENES[(idx + 1) % GLASS_SCENES.length].id;
+                                updateGlassPreference(activeGlassMode, activeFrost, true, nextScene);
+                              }
+                            }}
+                            className="relative h-14 rounded-lg overflow-hidden border border-black/[0.07] dark:border-white/[0.08] flex items-center justify-center select-none cursor-pointer transition-[background-image] duration-300 group"
                             style={{
-                              backgroundImage:
-                                'radial-gradient(circle at 18% 35%, rgba(16, 185, 129, 0.72), transparent 52%), radial-gradient(circle at 55% 65%, rgba(14, 165, 233, 0.58), transparent 50%), radial-gradient(circle at 86% 30%, rgba(34, 197, 94, 0.65), transparent 48%), linear-gradient(125deg, #065f46 0%, #0f172a 55%, #064e3b 100%)'
+                              backgroundImage: sceneMeta.previewBg
                             }}
                           >
                             <div
                               data-glass-preview-pill
-                              className="h-8 px-3.5 rounded-full border flex items-center gap-2.5 text-xs font-medium text-neutral-900 dark:text-[#f4f4f5] transition-[background-color,box-shadow,border-color] duration-150"
+                              className="h-8 px-3.5 rounded-full border flex items-center gap-2.5 text-xs font-medium text-neutral-900 dark:text-[#f4f4f5] transition-[background-color,box-shadow,border-color,transform] duration-150 group-hover:scale-[1.02]"
                               style={{
                                 backgroundColor: 'var(--dh-glass-surface)',
                                 borderColor: 'var(--dh-glass-border)',
@@ -556,7 +599,7 @@ export function SettingsPage({
                                 boxShadow: '0 4px 14px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--dh-glass-edge)'
                               }}
                             >
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]" />
+                              <span className={cn('w-2 h-2 rounded-full transition-colors duration-200', sceneMeta.dotClass)} />
                               <span className="tracking-tight">
                                 {activeGlassMode === 'clear'
                                   ? t('settings.glassClear', 'Clear')
@@ -566,6 +609,45 @@ export function SettingsPage({
                               </span>
                               <span className="text-[10.5px] font-mono tabular-nums opacity-75">
                                 {activeFrost}px
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Scene Backdrop Variety Selector */}
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-xs font-medium text-neutral-700 dark:text-[#d4d4d8] shrink-0">
+                              {t('settings.glassBackdrop', 'Backdrop')}
+                            </span>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Liquid Glass Backdrop">
+                                {GLASS_SCENES.map((scene) => {
+                                  const isSceneActive = activeGlassScene === scene.id;
+                                  return (
+                                    <button
+                                      key={scene.id}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={isSceneActive}
+                                      aria-label={scene.label}
+                                      title={scene.label}
+                                      data-glass-scene-btn={scene.id}
+                                      onClick={() => {
+                                        haptic.tick();
+                                        updateGlassPreference(activeGlassMode, activeFrost, true, scene.id);
+                                      }}
+                                      className={cn(
+                                        'w-5 h-5 rounded-full transition-all duration-150 cursor-pointer border',
+                                        isSceneActive
+                                          ? 'scale-110 ring-2 ring-offset-1 ring-offset-[#fafafa] dark:ring-offset-[#0f0f10] ring-neutral-900/60 dark:ring-white/80 border-white/60'
+                                          : 'opacity-80 hover:opacity-100 hover:scale-105 border-black/15 dark:border-white/15'
+                                      )}
+                                      style={{ background: scene.previewBg }}
+                                    />
+                                  );
+                                })}
+                              </div>
+                              <span className="text-[11px] font-medium text-neutral-500 dark:text-[#a1a1a6] w-12 text-right truncate">
+                                {sceneMeta.label}
                               </span>
                             </div>
                           </div>
@@ -599,7 +681,7 @@ export function SettingsPage({
                                 updateGlassPreference(inferredMode, val, true);
                               }}
                               style={{
-                                background: `linear-gradient(to right, #10b981 0%, #10b981 ${frostPct}%, rgba(120, 120, 128, 0.24) ${frostPct}%, rgba(120, 120, 128, 0.24) 100%)`
+                                background: `linear-gradient(to right, ${sceneMeta.swatch} 0%, ${sceneMeta.swatch} ${frostPct}%, rgba(120, 120, 128, 0.24) ${frostPct}%, rgba(120, 120, 128, 0.24) 100%)`
                               }}
                               className="dh-frost-slider flex-1"
                             />
@@ -674,10 +756,10 @@ export function SettingsPage({
                       />
                     </div>
                   </div>
-                </div>
+                </FluidScrollCard>
 
                 {/* 2. DRIVER HUB APP & OTA UPDATES CARD */}
-                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3.5 min-w-0 transition-colors">
+                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3.5 min-w-0 transition-colors">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
                       <img 
@@ -767,7 +849,7 @@ export function SettingsPage({
                       className="px-3 rounded-lg text-xs shrink-0 ml-auto"
                     />
                   </div>
-                </div>
+                </FluidScrollCard>
 
               </div>
 
@@ -775,7 +857,7 @@ export function SettingsPage({
               <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
 
                 {/* 3. INSTALLATION CARD */}
-                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.installation')}
                   </span>
@@ -878,10 +960,10 @@ export function SettingsPage({
                       )}
                     </div>
                   </div>
-                </div>
+                </FluidScrollCard>
 
                 {/* 4. DEVICE DETECTION CARD */}
-                <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.deviceDetection')}
                   </span>
@@ -917,7 +999,7 @@ export function SettingsPage({
                       />
                     </div>
                   </div>
-                </div>
+                </FluidScrollCard>
 
               </div>
 
@@ -963,7 +1045,7 @@ export function SettingsPage({
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* Left Hero Card (Cols 1-8) */}
-              <div className="col-span-12 lg:col-span-8 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-5 transition-colors">
+              <FluidScrollCard className="col-span-12 lg:col-span-8 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-5 transition-colors">
                 <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1.5">
                   <img 
                     src="./logo/driverhub_app_icon_squircle.png" 
@@ -996,10 +1078,10 @@ export function SettingsPage({
                     </span>
                   </div>
                 </div>
-              </div>
+              </FluidScrollCard>
 
               {/* Right Update Card (Cols 9-12) */}
-              <div className="col-span-12 lg:col-span-4 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 transition-colors">
+              <FluidScrollCard className="col-span-12 lg:col-span-4 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 transition-colors">
                 <div>
                   {updateStatus === 'update_available' ? (
                     <div>
@@ -1155,13 +1237,13 @@ export function SettingsPage({
                     className="rounded-lg text-xs"
                   />
                 )}
-              </div>
+              </FluidScrollCard>
 
             </div>
 
             {/* IN-APP STRUCTURED RELEASE NOTES CARD (When update or notes available) */}
             {(hasPendingUpdate || hasStructuredNotes) && updateInfo?.latestVersion && (
-              <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
@@ -1238,14 +1320,14 @@ export function SettingsPage({
                     {updateInfo.message || 'Inspect complete release details inside the Release notes modal.'}
                   </p>
                 )}
-              </div>
+              </FluidScrollCard>
             )}
 
             {/* Middle 2 Cards: App Details & Links */}
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* APP DETAILS */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.appDetails')}
                 </span>
@@ -1271,10 +1353,10 @@ export function SettingsPage({
                     <span className="font-medium text-neutral-900 dark:text-[#ededed]">Google, Samsung, Xiaomi, Qualcomm, MTK, Unisoc</span>
                   </div>
                 </div>
-              </div>
+              </FluidScrollCard>
 
               {/* LINKS */}
-              <div className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.links')}
                 </span>
@@ -1332,12 +1414,12 @@ export function SettingsPage({
                     <ChevronRight className="w-4 h-4 text-neutral-400 dark:text-[#85858b] group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
-              </div>
+              </FluidScrollCard>
 
             </div>
 
             {/* Bottom Card: Maintainer & Project Ownership */}
-            <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-6 transition-colors">
+            <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-6 transition-colors">
               <div className="flex flex-col min-w-[160px]">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.madeBy')}
@@ -1378,7 +1460,7 @@ export function SettingsPage({
                   <span>© 2026 Aniket Sharma</span>
                 </div>
               </div>
-            </div>
+            </FluidScrollCard>
           </div>
         )}
         </FluidSwitchContent>

@@ -17,7 +17,7 @@ import { LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
-import { FluidAccordion, FluidMorphPill, FluidSwitchContent } from './FluidMotion';
+import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSwitchContent } from './FluidMotion';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -318,7 +318,7 @@ export function PlatformToolsPage({
         <div className="grid grid-cols-12 gap-4 items-stretch w-full min-w-0">
           
           {/* LEFT CARD: Platform-Tools Info (Cols 1-7) */}
-          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
+          <FluidScrollCard className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
             
             {/* Header */}
             <div className="flex items-center gap-3 min-w-0" data-icon-trigger>
@@ -436,10 +436,10 @@ export function PlatformToolsPage({
               </CleanTooltip>
             </div>
 
-          </div>
+          </FluidScrollCard>
 
           {/* RIGHT CARD: ADB SERVER (Cols 8-12) */}
-          <div className="col-span-12 lg:col-span-5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
+          <FluidScrollCard className="col-span-12 lg:col-span-5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
             
             {/* Top Label & Server State */}
             <div>
@@ -536,7 +536,7 @@ export function PlatformToolsPage({
               </CleanTooltip>
             </div>
 
-          </div>
+          </FluidScrollCard>
 
         </div>
 
@@ -548,7 +548,7 @@ export function PlatformToolsPage({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {status.tools.map((tool) => (
-              <div 
+              <FluidScrollCard 
                 key={tool.name}
                 data-icon-trigger
                 className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[88px] hover:border-emerald-500/35 dark:hover:border-emerald-500/35 transition-colors"
@@ -567,13 +567,13 @@ export function PlatformToolsPage({
                 <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-2">
                   {tool.desc}
                 </p>
-              </div>
+              </FluidScrollCard>
             ))}
           </div>
         </div>
 
         {/* ROW 3: QUICK TERMINAL */}
-        <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+        <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
           
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -695,7 +695,7 @@ export function PlatformToolsPage({
             )}
           </div>
 
-        </div>
+        </FluidScrollCard>
 
       </div>
     </div>

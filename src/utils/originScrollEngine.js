@@ -62,6 +62,8 @@ function getOrCreateState(el) {
       target: el.scrollTop,
       isPrecision: false,
       lastWheelMs: 0,
+      lastUserScrollMs: 0,
+      lastResetMs: 0,
       overscrollImpulse: 0,
       overscrollY: 0,
       overscrollVel: 0,
@@ -71,11 +73,15 @@ function getOrCreateState(el) {
       onScrollSync: null
     };
     state.onScrollSync = () => {
+      const now = performance.now();
       const top = el.scrollTop;
       const fromEngine =
-        performance.now() - state.lastWriteMs < 90 &&
+        now - state.lastWriteMs < 90 &&
         Math.abs(top - state.lastWrittenTop) <= 1.5;
       if (fromEngine) return;
+      if (now - state.lastResetMs >= 140) {
+        state.lastUserScrollMs = now;
+      }
       // Keep physics synchronized if user drags native scrollbar thumb or triggers key jump
       state.current = top;
       state.target = top;
@@ -115,13 +121,14 @@ function tick(now) {
 
     // 1. Exponential inertial glide toward target scroll offset
     const diff = state.target - state.current;
-    const rate = state.isPrecision ? 24 : 13.5;
+    const rate = state.isPrecision ? 21 : 10.6;
     let scrollSettled = false;
 
     if (Math.abs(diff) > 0.35) {
       const alpha = 1 - Math.exp(-rate * dt);
       state.current += diff * alpha;
       state.direction = diff > 0 ? 1 : -1;
+      state.lastUserScrollMs = now;
     } else {
       state.current = state.target;
       scrollSettled = true;
@@ -131,33 +138,36 @@ function tick(now) {
     el.scrollTop = state.current;
     state.lastWrittenTop = el.scrollTop;
 
-    // 2. OriginOS edge rubber-band stretch & critically-damped return
+    // 2. OriginOS edge rubber-band + mid-scroll inertial spring lag
     const springEl = getSpringContentEl(el);
     let bounceSettled = true;
 
     if (springEl) {
       const idleMs = now - state.lastWheelMs;
       if (idleMs > 75) {
-        state.overscrollImpulse *= Math.exp(-20 * dt);
+        state.overscrollImpulse *= Math.exp(-19 * dt);
         if (Math.abs(state.overscrollImpulse) < 0.5) state.overscrollImpulse = 0;
       } else {
-        state.overscrollImpulse *= Math.exp(-5.5 * dt);
+        state.overscrollImpulse *= Math.exp(-5 * dt);
       }
 
-      const maxBounce = 22;
-      const bounceTarget =
+      const maxBounce = 24;
+      const edgeBounce =
         state.overscrollImpulse === 0
           ? 0
-          : Math.sign(state.overscrollImpulse) * maxBounce * Math.tanh(Math.abs(state.overscrollImpulse) / 140);
+          : Math.sign(state.overscrollImpulse) * maxBounce * Math.tanh(Math.abs(state.overscrollImpulse) / 135);
+      // Subtle velocity-coupled atomic inertia lag mid-list (capped smoothly at ±7px)
+      const midScrollLag = Math.max(-7, Math.min(7, -diff * 0.026));
+      const bounceTarget = edgeBounce !== 0 ? edgeBounce : midScrollLag;
 
-      // Spring-damper toward bounceTarget (returns to 0 cleanly)
-      const stiffness = 260;
-      const damping = 28;
+      // Spring-damper toward bounceTarget (snappy settle back to 0 within ~450ms)
+      const stiffness = 285;
+      const damping = 32;
       const force = (bounceTarget - state.overscrollY) * stiffness - state.overscrollVel * damping;
       state.overscrollVel += force * dt;
       state.overscrollY += state.overscrollVel * dt;
 
-      if (Math.abs(state.overscrollY) > 0.32 || Math.abs(state.overscrollVel) > 1.0 || Math.abs(bounceTarget) > 0.25) {
+      if (Math.abs(state.overscrollY) > 0.35 || Math.abs(state.overscrollVel) > 6.0 || Math.abs(bounceTarget) > 0.35) {
         bounceSettled = false;
         springEl.style.transform = `translate3d(0, ${state.overscrollY.toFixed(2)}px, 0)`;
         springEl.style.willChange = 'transform';
@@ -221,9 +231,10 @@ function handleGlobalWheel(event) {
   const isPrecision = !isNotchedWheel && absDelta < 75;
   state.isPrecision = isPrecision;
   state.lastWheelMs = performance.now();
+  state.lastUserScrollMs = state.lastWheelMs;
 
-  // Gentle travel multiplier for crisp discrete desktop mouse wheels
-  const step = isPrecision ? rawDelta * 1.02 : rawDelta * 1.08;
+  // Gentle travel multiplier for lush OriginOS discrete mouse wheel glide
+  const step = isPrecision ? rawDelta * 1.04 : rawDelta * 1.24;
   const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
   const nextTarget = state.target + step;
 
@@ -254,7 +265,10 @@ export function resetScrollContainerImmediate(el) {
   if (!el) return;
   const state = containerStates.get(el);
   if (state) {
-    state.lastWriteMs = performance.now();
+    const now = performance.now();
+    state.lastWriteMs = now;
+    state.lastResetMs = now;
+    state.lastUserScrollMs = 0;
     el.scrollTop = 0;
     state.lastWrittenTop = 0;
     state.current = 0;
@@ -271,6 +285,17 @@ export function resetScrollContainerImmediate(el) {
     springEl.style.transform = '';
     springEl.style.willChange = '';
   }
+}
+
+/**
+ * Returns true while user/engine scroll activity is live or just finished on this container.
+ */
+export function isContainerActivelyScrolling(scrollRoot, withinMs = 900) {
+  if (!scrollRoot) return false;
+  const state = containerStates.get(scrollRoot);
+  if (!state) return false;
+  if (activeContainers.has(scrollRoot)) return true;
+  return performance.now() - state.lastUserScrollMs < withinMs;
 }
 
 /**
@@ -297,6 +322,18 @@ export function consumeScrollRevealDelay(scrollRoot) {
   return Math.min(bucket.count * 20, 100);
 }
 
+function handleGlobalScrollCapture(event) {
+  const target = event.target;
+  if (!target || target.nodeType !== 1) return;
+  if (target === document || target === document.documentElement || target === document.body) return;
+  const now = performance.now();
+  const state = getOrCreateState(target);
+  if (now - state.lastResetMs < 140 && target.scrollTop <= 1) return;
+  if (now - state.lastWriteMs >= 90 || Math.abs(target.scrollTop - state.lastWrittenTop) > 1.5) {
+    state.lastUserScrollMs = now;
+  }
+}
+
 /**
  * Installs the global OriginOS scroll engine listener once. Returns cleanup function.
  */
@@ -304,8 +341,10 @@ export function installOriginScrollEngine() {
   if (typeof window === 'undefined' || installed) return () => {};
   installed = true;
   window.addEventListener('wheel', handleGlobalWheel, { passive: false, capture: true });
+  window.addEventListener('scroll', handleGlobalScrollCapture, { passive: true, capture: true });
   return () => {
     window.removeEventListener('wheel', handleGlobalWheel, { capture: true });
+    window.removeEventListener('scroll', handleGlobalScrollCapture, { capture: true });
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;

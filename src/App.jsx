@@ -333,7 +333,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             } catch {}
             applyLiquidGlass({
               glassMode: s.glassMode || 'frosted',
-              glassFrost: typeof s.glassFrost === 'number' ? s.glassFrost : undefined
+              glassFrost: typeof s.glassFrost === 'number' ? s.glassFrost : undefined,
+              glassScene: s.glassScene || 'emerald'
             });
             if (s.theme) {
               applyTheme(s.theme, null, true);
@@ -1419,13 +1420,13 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#fafafa] dark:bg-[#141415] text-neutral-900 dark:text-[#ededed] overflow-hidden font-sans relative transition-colors duration-200 select-none">
-      {/* Subtle Emerald Brand Atmosphere (Crisp gradient tint feeding Liquid Glass chrome) */}
+      {/* Subtle Brand Atmosphere (Dynamic tint feeding Liquid Glass chrome across scenes) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-95"
+        className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-95 transition-[background-image] duration-300"
         style={{
           backgroundImage:
-            'radial-gradient(64% 48% at 14% 6%, rgba(16, 185, 129, 0.13), transparent 72%), radial-gradient(52% 45% at 88% 92%, rgba(16, 185, 129, 0.095), transparent 74%)'
+            'radial-gradient(64% 48% at 14% 6%, var(--dh-ambient-a, rgba(16, 185, 129, 0.14)), transparent 72%), radial-gradient(52% 45% at 88% 92%, var(--dh-ambient-b, rgba(14, 165, 233, 0.095)), transparent 74%)'
         }}
       />
 

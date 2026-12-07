@@ -14,7 +14,8 @@ import {
   consumeScrollRevealDelay,
   findNearestOverflowYBox,
   getContainerScrollDirection,
-  installOriginScrollEngine
+  installOriginScrollEngine,
+  isContainerActivelyScrolling
 } from '../utils/originScrollEngine';
 
 /**
@@ -280,22 +281,30 @@ export function FluidScrollCard({
           }
           if (!hasSeenVisibleRoot) {
             hasSeenVisibleRoot = true;
-            wasOutOfView = !entry.isIntersecting;
-            continue;
+            if (!entry.isIntersecting) {
+              wasOutOfView = true;
+              continue;
+            }
+            if (!isContainerActivelyScrolling(scrollRoot)) {
+              wasOutOfView = false;
+              continue;
+            }
+            wasOutOfView = false;
+          } else {
+            if (!entry.isIntersecting) {
+              wasOutOfView = true;
+              continue;
+            }
+            if (!wasOutOfView) {
+              continue;
+            }
+            wasOutOfView = false;
           }
-          if (!entry.isIntersecting) {
-            wasOutOfView = true;
-            continue;
-          }
-          if (!wasOutOfView) {
-            continue;
-          }
-          wasOutOfView = false;
 
           const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0;
           const dir = getContainerScrollDirection(scrollRoot);
-          const fromTopEdge = entry.boundingClientRect.top < rootTop + 36 || dir < 0;
-          const startY = fromTopEdge ? -14 : 18;
+          const fromTopEdge = entry.boundingClientRect.top < rootTop + 56 || dir < 0;
+          const startY = fromTopEdge ? -18 : 22;
           const delay = consumeScrollRevealDelay(scrollRoot);
 
           try {
@@ -303,18 +312,20 @@ export function FluidScrollCard({
             activeAnim = el.animate(
               [
                 {
-                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.978, 0.978, 1)`,
-                  opacity: 0.36
+                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.96, 0.96, 1)`,
+                  opacity: 0.28,
+                  filter: 'blur(2.5px)'
                 },
                 {
                   transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
-                  opacity: 1
+                  opacity: 1,
+                  filter: 'blur(0px)'
                 }
               ],
               {
-                duration: 310,
+                duration: 360,
                 delay,
-                easing: 'cubic-bezier(0.22, 1.04, 0.36, 1)'
+                easing: 'cubic-bezier(0.18, 1.15, 0.32, 1)'
               }
             );
           } catch {}
@@ -322,7 +333,8 @@ export function FluidScrollCard({
       },
       {
         root: scrollRoot || null,
-        threshold: 0.04
+        rootMargin: '0px 0px -22px 0px',
+        threshold: 0.12
       }
     );
 

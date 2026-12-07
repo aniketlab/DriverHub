@@ -18,7 +18,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
-import { FluidDropletItem, FluidSiblingItem } from './FluidMotion';
+import { FluidDropletItem, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -141,7 +141,7 @@ export function DeviceMonitorPage({
         <div className="grid grid-cols-12 gap-5 items-start w-full min-w-0">
           
           {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7) */}
-          <div className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors overflow-hidden">
+          <FluidScrollCard className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={isConnected ? 'connected' : 'disconnected'}
@@ -872,7 +872,7 @@ export function DeviceMonitorPage({
               </motion.div>
             </AnimatePresence>
 
-          </div>
+          </FluidScrollCard>
 
           {/* RIGHT COLUMN: DETECTED MODES & LIVE ACTIVITY (Cols 8-12) */}
           <LayoutGroup id="monitor-right-column">

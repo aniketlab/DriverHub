@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
   theme: 'light', // 'light' | 'dark' | 'system'
   glassMode: 'frosted', // 'clear' | 'frosted' | 'off'
   glassFrost: 20, // 0 - 28 px backdrop blur
+  glassScene: 'emerald', // 'emerald' | 'ocean' | 'sunset' | 'prism' | 'graphite'
   language: 'English',
   startWithWindows: false,
   minimizeToTray: true,

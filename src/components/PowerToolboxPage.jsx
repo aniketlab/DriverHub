@@ -334,30 +334,30 @@ export function PowerToolboxPage({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Temperature</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.temperatureC !== null && batt.temperatureC !== undefined ? `${batt.temperatureC} °C` : 'N/A'}
                       </span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    </FluidScrollCard>
+                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Charge Cycles</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.cycleCount !== null && batt.cycleCount !== undefined ? `${batt.cycleCount} cycles` : 'Not exposed'}
                       </span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    </FluidScrollCard>
+                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Voltage</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.voltageMv ? `${batt.voltageMv.toLocaleString()} mV` : 'N/A'}
                       </span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    </FluidScrollCard>
+                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Design Capacity</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.designCapacityMah ? `${batt.designCapacityMah.toLocaleString()} mAh` : (batt.technology || 'Not exposed')}
                       </span>
-                    </div>
+                    </FluidScrollCard>
                   </div>
                   </div>
                 </div>
@@ -728,7 +728,7 @@ export function PowerToolboxPage({
 
           {/* TAB 3: PHASE 4 ROADMAP */}
           {subTab === 'roadmap' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div data-scroll-spring className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {[
                 {
                   phase: 'Phase 4 · Wireless',
@@ -746,11 +746,11 @@ export function PowerToolboxPage({
                   desc: 'Pull DCIM Photos, Downloads & WhatsApp backups over authorized ADB onto PC'
                 }
               ].map((card) => (
-                <div key={card.title} className="rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-2">
+                <FluidScrollCard key={card.title} className="rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-2">
                   <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">{card.phase}</span>
                   <h3 className="text-sm font-semibold text-neutral-900 dark:text-[#ededed]">{card.title}</h3>
                   <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">{card.desc}</p>
-                </div>
+                </FluidScrollCard>
               ))}
             </div>
           )}
