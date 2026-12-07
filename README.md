@@ -12,6 +12,7 @@
   <a href="https://github.com/aniketlab/DriverHub/actions/workflows/sync-upstream-assets.yml"><img src="https://img.shields.io/badge/Asset%20Sync-Automated-0ea5e9?style=for-the-badge&logo=github-actions&logoColor=white" alt="Asset Sync" /></a>
   <a href="https://github.com/aniketlab/DriverHub/releases"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge" alt="License" /></a>
+  <a href="https://buymeacoffee.com/aniketlab"><img src="https://img.shields.io/badge/Sponsor-Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
@@ -31,6 +32,8 @@
   <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
   <a href="#-single-source-github-asset-pipeline"><b>🔄 Automated Sync</b></a> •
   <a href="#-roadmap"><b>🗺️ Roadmap</b></a> •
+  <a href="https://github.com/aniketlab/DriverHub/discussions"><b>💬 Discussions</b></a> •
+  <a href="https://buymeacoffee.com/aniketlab"><b>☕ Sponsor</b></a> •
   <a href="#-building-from-source"><b>💻 Build Guide</b></a>
 </p>
 
@@ -408,7 +411,9 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
 
 <p align="center">
   Crafted by <strong>Aniket Sharma</strong><br />
-  <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a>
+  <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a> •
+  <a href="https://github.com/aniketlab/DriverHub/discussions"><strong>💬 Community Discussions</strong></a> •
+  <a href="https://buymeacoffee.com/aniketlab"><strong>☕ Buy Me a Coffee</strong></a>
 </p>
 
 <p align="center">
