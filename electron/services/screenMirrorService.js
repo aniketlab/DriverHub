@@ -931,20 +931,93 @@ export function sendTextInput(text) {
   return writeControlPacket(buf);
 }
 
+function buildKeycodeMessage(action, keycode, repeat = 0, metaState = 0) {
+  const buf = Buffer.alloc(14);
+  buf.writeUInt8(MSG_TYPE_INJECT_KEYCODE, 0);
+  buf.writeUInt8(action, 1);
+  buf.writeInt32BE(keycode, 2);
+  buf.writeInt32BE(repeat, 6);
+  buf.writeInt32BE(metaState, 10);
+  return buf;
+}
+
 /**
  * Inject single Android keycode press + release directly into control socket.
  */
 export function sendKeycodePacket(keycode, metaState = 0) {
-  const sendAction = (act) => {
-    const buf = Buffer.alloc(14);
-    buf.writeUInt8(MSG_TYPE_INJECT_KEYCODE, 0);
-    buf.writeUInt8(act, 1);
-    buf.writeInt32BE(keycode, 2);
-    buf.writeInt32BE(0, 6);
-    buf.writeInt32BE(metaState, 10);
-    return writeControlPacket(buf);
-  };
-  return sendAction(0) && sendAction(1);
+  return writeControlPacket(
+    Buffer.concat([
+      buildKeycodeMessage(0, keycode, 0, metaState),
+      buildKeycodeMessage(1, keycode, 0, metaState)
+    ])
+  );
+}
+
+/**
+ * Send two simultaneous hardware keys via scrcpy control socket (single TCP frame so downTimes match).
+ */
+async function sendScrcpyKeyChord(keyA, keyB, holdMs = 480) {
+  if (!activeSession?.controlSocket || activeSession.controlSocket.destroyed) return false;
+  const downOk = writeControlPacket(
+    Buffer.concat([buildKeycodeMessage(0, keyA), buildKeycodeMessage(0, keyB)])
+  );
+  if (!downOk) return false;
+  await new Promise((r) => setTimeout(r, holdMs));
+  return writeControlPacket(
+    Buffer.concat([buildKeycodeMessage(1, keyB), buildKeycodeMessage(1, keyA)])
+  );
+}
+
+/**
+ * Resolve the right hardware key strategy to open Android's Power Menu without triggering
+ * Gemini / Google Assistant / Bixby across both legacy (<= Android 11) and modern (Android 12-16) devices.
+ */
+export function resolvePowerMenuStrategy(probeOutput) {
+  const out = String(probeOutput || '');
+  const sdk = parseInt((out.match(/sdk=(\d+)/) || [])[1] || '0', 10);
+  const mfg = ((out.match(/mfg=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const pbl = ((out.match(/pbl=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const sam = ((out.match(/sam=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+
+  // Legacy Android (<= 11): Power Menu is bound to long-pressing Power (no Gemini override)
+  if (sdk > 0 && sdk < 31) {
+    return { mode: 'longpress_power', sdk, mfg };
+  }
+
+  // Samsung One UI (Android 12+): Side key setting '1' maps hold-Power to Power off menu;
+  // otherwise Power + Volume Down held (~700ms) bypasses Bixby/Gemini for the Power Menu.
+  if (mfg.includes('samsung')) {
+    if (sam === '1') {
+      return { mode: 'longpress_power', sdk, mfg };
+    }
+    return { mode: 'samsung_combo_voldown', sdk, mfg };
+  }
+
+  // Android 12+ (Pixel, Motorola, Xiaomi, OnePlus, Vivo, Nothing, AOSP):
+  // power_button_long_press === '1' maps hold-Power to Power Menu;
+  // '5', '2', '3', or unset 'null' (default on Gemini-enabled phones) maps Power + Volume Up to Power Menu.
+  if (pbl === '1') {
+    return { mode: 'longpress_power', sdk, mfg };
+  }
+  return { mode: 'combo_volup', sdk, mfg };
+}
+
+async function probeDevicePowerMenuStrategy(adb, serialArgs) {
+  try {
+    const { stdout } = await execFilePromise(
+      adb,
+      [
+        ...serialArgs,
+        'shell',
+        'echo sdk=$(getprop ro.build.version.sdk); echo mfg=$(getprop ro.product.manufacturer); echo pbl=$(settings get global power_button_long_press 2>/dev/null); echo sam=$(settings get global function_key_config_longpress_type 2>/dev/null)'
+      ],
+      { timeout: 3000 }
+    );
+    return resolvePowerMenuStrategy(stdout);
+  } catch {
+    // Safe modern default: Power + Volume Up opens Power Menu without invoking Gemini
+    return { mode: 'combo_volup', sdk: 34, mfg: '' };
+  }
 }
 
 /**
@@ -973,8 +1046,40 @@ export async function sendMirrorKey(keyName) {
     try {
       const adb = getAdbPath();
       const serialArgs = activeSession?.serial ? ['-s', activeSession.serial] : [];
-      await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
-      return { success: true, key: cleanKey, via: 'adb-longpress' };
+      const strategy = await probeDevicePowerMenuStrategy(adb, serialArgs);
+
+      if (strategy.mode === 'longpress_power') {
+        await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
+        return { success: true, key: cleanKey, via: 'adb-longpress-power' };
+      }
+
+      const isSamsung = strategy.mode === 'samsung_combo_voldown';
+      const secondaryKey = isSamsung ? 25 : 24;
+      const holdMs = isSamsung ? 700 : 480;
+
+      try {
+        await execFilePromise(
+          adb,
+          [...serialArgs, 'shell', 'input', 'keycombination', '-t', String(holdMs), '26', String(secondaryKey)],
+          { timeout: 5000 }
+        );
+        return {
+          success: true,
+          key: cleanKey,
+          via: isSamsung ? 'adb-combo-samsung-voldown' : 'adb-combo-volup'
+        };
+      } catch {
+        const chordOk = await sendScrcpyKeyChord(26, secondaryKey, holdMs);
+        if (chordOk) {
+          return {
+            success: true,
+            key: cleanKey,
+            via: isSamsung ? 'scrcpy-combo-samsung-voldown' : 'scrcpy-combo-volup'
+          };
+        }
+        await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
+        return { success: true, key: cleanKey, via: 'adb-longpress-power-fallback' };
+      }
     } catch (err) {
       return { success: false, error: err.message };
     }

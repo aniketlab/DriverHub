@@ -535,7 +535,12 @@ export function ScreenMirrorPage({
       haptic.tick();
       const res = await window.electronAPI?.sendMirrorKey?.('power_long');
       if (res?.success) {
-        onNotifyToast?.({ uniqueID: 'mirror-pwr-menu', type: 'info', body: 'Triggered Power Menu' });
+        const msg = res.via?.includes('samsung')
+          ? 'Power Menu (Side + Vol Down)'
+          : res.via?.includes('volup')
+            ? 'Power Menu (Power + Vol Up)'
+            : 'Triggered Power Menu';
+        onNotifyToast?.({ uniqueID: 'mirror-pwr-menu', type: 'info', body: msg });
       } else {
         onNotifyToast?.({ uniqueID: 'mirror-key-err', type: 'warning', body: res?.error || 'Could not trigger Power Menu' });
       }
