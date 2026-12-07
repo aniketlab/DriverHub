@@ -200,6 +200,58 @@ function normalizeWheelDelta(event, container) {
   return dy;
 }
 
+function findTopActiveModal() {
+  const candidates = document.querySelectorAll(
+    '[data-fluid-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+  );
+  let top = null;
+  for (const node of candidates) {
+    if (node.nodeType !== 1) continue;
+    if (node.tagName === 'DIALOG' && !node.hasAttribute('open')) continue;
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const r = node.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      top = node;
+    }
+  }
+  return top;
+}
+
+function findScrollContainerBounded(target, boundaryEl) {
+  let node = target;
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (node.dataset?.nativeWheel === 'true') return null;
+    if (isScrollableElement(node)) return node;
+    if (boundaryEl && node === boundaryEl) return null;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/**
+ * Stops any in-flight background page inertia without altering scrollTop when a modal opens.
+ */
+export function haltBackgroundScrolls() {
+  for (const el of Array.from(activeContainers)) {
+    if (el.closest('[data-fluid-modal="true"], dialog[open], [aria-modal="true"]')) continue;
+    const state = containerStates.get(el);
+    if (state) {
+      state.target = el.scrollTop;
+      state.current = el.scrollTop;
+      state.overscrollImpulse = 0;
+      state.overscrollY = 0;
+      state.overscrollVel = 0;
+    }
+    const springEl = getSpringContentEl(el);
+    if (springEl?.style.transform) {
+      springEl.style.transform = '';
+      springEl.style.willChange = '';
+    }
+    activeContainers.delete(el);
+  }
+}
+
 function handleGlobalWheel(event) {
   if (event.defaultPrevented || event.ctrlKey || prefersReducedMotion()) return;
 
@@ -212,8 +264,21 @@ function handleGlobalWheel(event) {
   if (!targetEl) return;
   if (targetEl.closest('[data-native-wheel="true"], textarea, select')) return;
 
-  const container = findNearestScrollContainer(targetEl);
-  if (!container) return;
+  const activeModal = findTopActiveModal();
+  let container = null;
+  if (activeModal) {
+    container = activeModal.contains(targetEl)
+      ? findScrollContainerBounded(targetEl, activeModal)
+      : null;
+    if (!container) {
+      // Lock background completely whenever any modal dialog / palette is active
+      event.preventDefault();
+      return;
+    }
+  } else {
+    container = findNearestScrollContainer(targetEl);
+    if (!container) return;
+  }
 
   const rawDelta = normalizeWheelDelta(event, container);
   if (Math.abs(rawDelta) < 0.1) return;

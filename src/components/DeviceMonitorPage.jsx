@@ -8,17 +8,14 @@ import {
   ShieldCheck, 
   Smartphone,
   Laptop,
-  FolderOpen,
-  X
+  FolderOpen
 } from 'pulsoicon-react';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
-import { FluidDropletItem, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
+import { FluidDialog, FluidDropletItem, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -996,87 +993,65 @@ export function DeviceMonitorPage({
       </div>
 
       {/* HOW TO ENABLE USB DEBUGGING MODAL DIALOG */}
-      <Dialog
+      <FluidDialog
         isOpen={showUsbGuide}
         onOpenChange={setShowUsbGuide}
         width={440}
-        purpose="info"
+        title="Enable USB debugging"
+        subtitle="Unlocks Fastboot, Recovery, and shell access"
+        startContent={
+          <div className="w-8 h-8 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+            <Terminal className="w-4 h-4" />
+          </div>
+        }
+        footer={
+          <Button
+            variant="primary"
+            size="lg"
+            width="100%"
+            onClick={() => {
+              setShowUsbGuide(false);
+              onRefresh?.();
+            }}
+            label="Done"
+            className="rounded-lg text-xs"
+          />
+        }
       >
-        <Layout
-          header={
-            <DialogHeader
-              title="Enable USB debugging"
-              subtitle="Unlocks Fastboot, Recovery, and shell access"
-              startContent={
-                <div className="w-8 h-8 rounded-lg bg-[#f4f4f5] dark:bg-[#232325] border border-black/[0.06] dark:border-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                  <Terminal className="w-4 h-4" />
-                </div>
-              }
-              endContent={
-                <button
-                  type="button"
-                  onClick={() => setShowUsbGuide(false)}
-                  aria-label="Close"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-[#85858b] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer active:scale-95 shrink-0"
-                >
-                  <X className="w-4 h-4 stroke-[1.75]" />
-                </button>
-              }
-            />
-          }
-          content={
-            <LayoutContent>
-              <div className="flex flex-col gap-2 text-xs text-neutral-600 dark:text-[#a1a1a6]">
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">1</span>
-                  <div>
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Settings</span>
-                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Go to Settings &gt; About phone</p>
-                  </div>
-                </div>
+        <div className="flex flex-col gap-2 text-xs text-neutral-600 dark:text-[#a1a1a6]">
+          <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+            <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">1</span>
+            <div>
+              <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Settings</span>
+              <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Go to Settings &gt; About phone</p>
+            </div>
+          </div>
 
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">2</span>
-                  <div>
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Tap Build Number 7 times</span>
-                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Tap Build Number until Developer Options unlocks</p>
-                  </div>
-                </div>
+          <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+            <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">2</span>
+            <div>
+              <span className="font-medium text-neutral-900 dark:text-[#ededed]">Tap Build Number 7 times</span>
+              <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Tap Build Number until Developer Options unlocks</p>
+            </div>
+          </div>
 
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">3</span>
-                  <div>
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Developer Options</span>
-                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Navigate to System &gt; Developer options</p>
-                  </div>
-                </div>
+          <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+            <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">3</span>
+            <div>
+              <span className="font-medium text-neutral-900 dark:text-[#ededed]">Open Developer Options</span>
+              <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Navigate to System &gt; Developer options</p>
+            </div>
+          </div>
 
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
-                  <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">4</span>
-                  <div>
-                    <span className="font-medium text-neutral-900 dark:text-[#ededed]">Enable USB debugging</span>
-                    <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Toggle USB debugging ON and tap Allow on your phone</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  width="100%"
-                  onClick={() => {
-                    setShowUsbGuide(false);
-                    onRefresh?.();
-                  }}
-                  label="Done"
-                  className="rounded-lg text-xs"
-                />
-              </div>
-            </LayoutContent>
-          }
-        />
-      </Dialog>
+          <div className="flex items-start gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06]">
+            <span className="w-5 h-5 rounded-md bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium flex items-center justify-center shrink-0 text-[11px] tabular-nums">4</span>
+            <div>
+              <span className="font-medium text-neutral-900 dark:text-[#ededed]">Enable USB debugging</span>
+              <p className="text-neutral-500 dark:text-[#85858b] text-[11px] mt-0.5">Toggle USB debugging ON and tap Allow on your phone</p>
+            </div>
+          </div>
+        </div>
+      </FluidDialog>
     </div>
   );
 }

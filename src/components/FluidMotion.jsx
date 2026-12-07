@@ -1,7 +1,10 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
+import { X } from 'pulsoicon-react';
 import {
   DROPLET_SPRING,
+  GLASS_EXIT,
   LIQUID_SPRING,
   MORPHER_SPRING,
   dropletItemVariants,
@@ -14,6 +17,7 @@ import {
   consumeScrollRevealDelay,
   findNearestOverflowYBox,
   getContainerScrollDirection,
+  haltBackgroundScrolls,
   installOriginScrollEngine,
   isContainerActivelyScrolling
 } from '../utils/originScrollEngine';
@@ -377,5 +381,121 @@ export function FluidScrollCard({
     <Component ref={elRef} className={className} style={style} {...rest}>
       {children}
     </Component>
+  );
+}
+
+/**
+ * OriginOS Liquid Glass modal dialog with true spring open/close transitions and
+ * strict background scroll containment while open.
+ */
+export function FluidDialog({
+  isOpen,
+  onOpenChange,
+  title,
+  subtitle,
+  startContent = null,
+  closeLabel = 'Close',
+  width = 480,
+  footer = null,
+  children
+}) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    haltBackgroundScrolls();
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onOpenChange?.(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onOpenChange]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="fluid-dialog-backdrop"
+          data-fluid-backdrop="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
+          exit={{ opacity: 0, transition: { duration: 0.17, ease: [0.32, 0, 0.24, 1] } }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onOpenChange?.(false);
+          }}
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/35 dark:bg-black/55 backdrop-blur-[7px] no-drag-region select-none"
+        >
+          <motion.div
+            key="fluid-dialog-panel"
+            role="dialog"
+            aria-modal="true"
+            data-fluid-modal="true"
+            aria-label={typeof title === 'string' ? title : 'Dialog'}
+            initial={{ opacity: 0, scale: 0.91, y: 20, filter: 'blur(6px)' }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0,
+              filter: 'blur(0px)',
+              transition: {
+                ...DROPLET_SPRING,
+                opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                filter: { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+              }
+            }}
+            exit={{
+              opacity: 0,
+              scale: 0.94,
+              y: 12,
+              filter: 'blur(5px)',
+              transition: GLASS_EXIT
+            }}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: width, willChange: 'transform, opacity' }}
+            className="w-full max-h-[82vh] rounded-2xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.10] shadow-[0_24px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-neutral-900 dark:text-[#ededed]"
+          >
+            <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                {startContent}
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-snug">
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange?.(false)}
+                aria-label={closeLabel}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-[#85858b] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer active:scale-95 shrink-0"
+              >
+                <X className="w-4 h-4 stroke-[1.75]" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar-slim px-5 py-4">
+              <div data-scroll-spring className="min-w-0">
+                {children}
+              </div>
+            </div>
+
+            {footer && (
+              <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.06] bg-[#fafafa]/70 dark:bg-[#141416]/70 shrink-0">
+                {footer}
+              </div>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }

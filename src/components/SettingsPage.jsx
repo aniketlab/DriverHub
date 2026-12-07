@@ -20,18 +20,15 @@ import {
   Droplets,
   Sparkles,
   Layers,
-  BrandGithub,
-  X
+  BrandGithub
 } from 'pulsoicon-react';
 import { Switch as AstryxSwitch } from '@astryxdesign/core/Switch';
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { FluidScrollCard, FluidSwitchContent } from './FluidMotion';
+import { FluidDialog, FluidScrollCard, FluidSwitchContent } from './FluidMotion';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
@@ -1471,32 +1468,50 @@ export function SettingsPage({
       </div>
 
       {/* CHANGELOG MODAL */}
-      <Dialog
+      <FluidDialog
         isOpen={showChangelogModal}
         onOpenChange={setShowChangelogModal}
         width={520}
-        purpose="info"
-      >
-        <Layout
-          header={
-            <DialogHeader
-              title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
-              subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : `Installed v${appBuildInfo.version || '1.0.0'}`}
-              endContent={
-                <button
-                  type="button"
-                  onClick={() => setShowChangelogModal(false)}
-                  aria-label={t('changelog.close')}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-[#85858b] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer active:scale-95 shrink-0"
-                >
-                  <X className="w-4 h-4 stroke-[1.75]" />
-                </button>
-              }
+        title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
+        subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : `Installed v${appBuildInfo.version || '1.0.0'}`}
+        closeLabel={t('changelog.close')}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            {updateStatus === 'update_available' && (
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  setShowChangelogModal(false);
+                  handleDownloadUpdate();
+                }}
+                label={t('about.downloadOTA')}
+                className="px-4 rounded-lg text-xs"
+              />
+            )}
+            {updateStatus === 'downloaded' && (
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  setShowChangelogModal(false);
+                  handleInstallUpdate();
+                }}
+                label={t('about.restartInstall')}
+                className="px-4 rounded-lg text-xs"
+              />
+            )}
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => setShowChangelogModal(false)}
+              label={t('changelog.close')}
+              className="px-4 rounded-lg text-xs"
             />
-          }
-          content={
-            <LayoutContent>
-              <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3 max-h-[42vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
+          </div>
+        }
+      >
+        <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3 leading-relaxed">
                 {hasStructuredNotes ? (
                   <div className="space-y-2.5">
                     {parsedReleaseNotes.summary && (
@@ -1591,45 +1606,8 @@ export function SettingsPage({
                     </div>
                   </div>
                 )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0">
-                {updateStatus === 'update_available' && (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={() => {
-                      setShowChangelogModal(false);
-                      handleDownloadUpdate();
-                    }}
-                    label={t('about.downloadOTA')}
-                    className="px-4 rounded-lg text-xs"
-                  />
-                )}
-                {updateStatus === 'downloaded' && (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={() => {
-                      setShowChangelogModal(false);
-                      handleInstallUpdate();
-                    }}
-                    label={t('about.restartInstall')}
-                    className="px-4 rounded-lg text-xs"
-                  />
-                )}
-                <Button
-                  variant="primary"
-                  size="lg"
-                  onClick={() => setShowChangelogModal(false)}
-                  label={t('changelog.close')}
-                  className="px-4 rounded-lg text-xs"
-                />
-              </div>
-            </LayoutContent>
-          }
-        />
-      </Dialog>
+        </div>
+      </FluidDialog>
 
     </div>
   );
