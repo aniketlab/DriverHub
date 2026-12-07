@@ -97,6 +97,90 @@ export function selectReleaseAsset(assets = [], isPortable = false) {
   return { picked, assetKind, setupAsset, portableAsset };
 }
 
+function formatCommitHeadline(rawMsg) {
+  const firstLine = String(rawMsg || '').split(/\r?\n/)[0].trim();
+  if (!firstLine) return '';
+  const cleaned = firstLine
+    .replace(/^(feat|feature|add|added|fix|fixed|hotfix|perf|ui|style|refactor|docs|chore)(\([^)]+\))?:\s*/i, '')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+/**
+ * Resolves meaningful changelog markdown for a GitHub release.
+ * When a release only carries GitHub's default "**Full Changelog**: .../compare/A...B" footer,
+ * fetches the compare commits so current-version or OTA release notes display real changes.
+ */
+async function resolveReleaseNotesMarkdown(releaseData) {
+  const rawBody = String(releaseData?.body || '').trim();
+  const hasRealContent = rawBody
+    .split(/\r?\n/)
+    .some((line) => {
+      const t = line.trim();
+      if (!t) return false;
+      if (/^\*\*full changelog\*\*:/i.test(t) || /^full changelog:/i.test(t)) return false;
+      if (/^#{1,4}\s+/.test(t)) return false;
+      return true;
+    });
+
+  if (hasRealContent) {
+    return rawBody;
+  }
+
+  const compareMatch = rawBody.match(/\/compare\/([^\s/)]+)\.\.\.([^\s/)]+)/i);
+  if (!compareMatch) {
+    return rawBody;
+  }
+
+  try {
+    const compareUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/compare/${compareMatch[1]}...${compareMatch[2]}`;
+    const cmpRes = await fetch(compareUrl, {
+      headers: {
+        'User-Agent': 'DriverHub-Desktop-App',
+        'Accept': 'application/vnd.github.v3+json'
+      },
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!cmpRes.ok) return rawBody;
+
+    const cmpData = await cmpRes.json();
+    const rawCommits = Array.isArray(cmpData?.commits) ? cmpData.commits : [];
+    const substantiveCommits = rawCommits.filter((c) => {
+      const msg = String(c?.commit?.message || '').split(/\r?\n/)[0].trim();
+      return msg && !/^(chore\(release\)|chore\(sync\)):/i.test(msg) && !/\[skip ci\]/i.test(msg);
+    });
+    const listToFormat = substantiveCommits.length > 0 ? substantiveCommits : rawCommits;
+    if (listToFormat.length === 0) return rawBody;
+
+    const added = [];
+    const improved = [];
+    const fixed = [];
+
+    for (const c of listToFormat) {
+      const headline = String(c?.commit?.message || '').split(/\r?\n/)[0].trim();
+      const bullet = formatCommitHeadline(headline);
+      if (!bullet) continue;
+      if (/^(feat|feature|add|added)(\([^)]+\))?:/i.test(headline)) {
+        added.push(bullet);
+      } else if (/^(fix|fixed|bug|hotfix)(\([^)]+\))?:/i.test(headline)) {
+        fixed.push(bullet);
+      } else {
+        improved.push(bullet);
+      }
+    }
+
+    const sections = [];
+    if (added.length > 0) sections.push(`### Added\n${added.map((b) => `- ${b}`).join('\n')}`);
+    if (improved.length > 0) sections.push(`### Improved\n${improved.map((b) => `- ${b}`).join('\n')}`);
+    if (fixed.length > 0) sections.push(`### Fixed\n${fixed.map((b) => `- ${b}`).join('\n')}`);
+
+    return sections.length > 0 ? sections.join('\n\n') : rawBody;
+  } catch {
+    return rawBody;
+  }
+}
+
 /**
  * Check GitHub Releases for newer version
  */
@@ -149,6 +233,29 @@ export async function checkForAppUpdates() {
     }
     const tagName = data.tag_name || '';
     const hasNewer = isNewerVersion(tagName, currentVersion);
+
+    // If running up-to-date on a specific tag (or ahead), fetch the exact release notes for currentVersion
+    if (!hasNewer && tagName.replace(/^v/i, '') !== currentVersion.replace(/^v/i, '')) {
+      try {
+        const curRes = await fetch(
+          `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/tags/v${currentVersion.replace(/^v/i, '')}`,
+          {
+            headers: {
+              'User-Agent': 'DriverHub-Desktop-App',
+              'Accept': 'application/vnd.github.v3+json'
+            },
+            signal: AbortSignal.timeout(3500)
+          }
+        );
+        if (curRes.ok) {
+          const curData = await curRes.json();
+          if (curData?.tag_name) data = curData;
+        }
+      } catch {}
+    }
+
+    const activeTag = data.tag_name || `v${currentVersion}`;
+    const resolvedNotes = await resolveReleaseNotesMarkdown(data);
     const { picked, assetKind } = selectReleaseAsset(data.assets, buildCtx.isPortable);
 
     if (hasNewer) {
@@ -162,7 +269,7 @@ export async function checkForAppUpdates() {
         currentVersion,
         latestVersion: tagName,
         releaseName: data.name || tagName,
-        releaseNotes: data.body || '',
+        releaseNotes: resolvedNotes,
         publishedAt: data.published_at,
         htmlUrl: data.html_url,
         buildType: buildCtx.buildType,
@@ -180,9 +287,9 @@ export async function checkForAppUpdates() {
         updateAvailable: false,
         status: 'up_to_date',
         currentVersion,
-        latestVersion: tagName || currentVersion,
-        releaseName: data.name || tagName || 'Current Version',
-        releaseNotes: data.body || '',
+        latestVersion: activeTag || currentVersion,
+        releaseName: data.name || activeTag || 'Current Version',
+        releaseNotes: resolvedNotes,
         publishedAt: data.published_at,
         htmlUrl: data.html_url,
         buildType: buildCtx.buildType,

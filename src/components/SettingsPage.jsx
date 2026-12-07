@@ -1248,9 +1248,13 @@ export function SettingsPage({
                     <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
                       What&apos;s in {updateInfo.latestVersion}
                     </span>
-                    {updateInfo.updateAvailable && (
+                    {updateInfo.updateAvailable ? (
                       <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
                         New release
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
+                        Current version
                       </span>
                     )}
                   </div>
@@ -1477,7 +1481,7 @@ export function SettingsPage({
           header={
             <DialogHeader
               title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
-              subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : undefined}
+              subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : `Installed v${appBuildInfo.version || '1.0.0'}`}
               endContent={
                 <button
                   type="button"
@@ -1493,7 +1497,7 @@ export function SettingsPage({
           content={
             <LayoutContent>
               <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3 max-h-[42vh] overflow-y-auto pr-2 leading-relaxed custom-scrollbar-slim">
-                {updateInfo?.latestVersion && hasStructuredNotes && (
+                {hasStructuredNotes ? (
                   <div className="space-y-2.5">
                     {parsedReleaseNotes.summary && (
                       <p className="text-xs text-neutral-700 dark:text-[#ededed] leading-relaxed">
@@ -1533,22 +1537,60 @@ export function SettingsPage({
                         </ul>
                       </div>
                     )}
+
+                    {updateInfo?.htmlUrl && (
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenUrl(updateInfo.htmlUrl)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 dark:text-[#85858b] hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                        >
+                          <span>View release on GitHub</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : checkingUpdate ? (
+                  <div className="p-4 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] flex items-center gap-2.5 text-neutral-700 dark:text-[#d4d4d8]">
+                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Fetching release notes for {updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`} from GitHub...</span>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-neutral-900 dark:text-[#ededed]">
+                        Driver Hub {updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/[0.05] dark:bg-white/[0.06] text-neutral-500 dark:text-[#85858b]">
+                        {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
+                      </span>
+                    </div>
+                    <p className="text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
+                      {!updateInfo?.latestVersion || updateStatus === 'error'
+                        ? `Unable to reach GitHub Releases right now. Check for updates online to view fixes and improvements for v${appBuildInfo.version || '1.0.0'}.`
+                        : `No itemized release summary was attached to ${updateInfo.latestVersion}. View the full commit log on GitHub for changes in this version.`}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleCheckForUpdates}
+                        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:border-emerald-500/40 transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>{t('about.checkForUpdates')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenUrl(updateInfo?.htmlUrl || `https://github.com/aniketlab/DriverHub/releases/tag/v${appBuildInfo.version || '1.4.5'}`)}
+                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        <span>View on GitHub</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                 )}
-
-                <div className="p-3 bg-emerald-600/10 border border-emerald-600/20 rounded-lg">
-                  <span className="font-medium text-emerald-800 dark:text-emerald-300 block mb-1">
-                    {t('changelog.launchTitle')}
-                  </span>
-                  <span>{t('changelog.launchDesc')}</span>
-                </div>
-
-                <ul className="list-disc pl-5 space-y-1.5 text-neutral-700 dark:text-[#a1a1a6]">
-                  <li><strong>Driver installer:</strong> Google USB, Android Bootloader, Qualcomm QDLoader 9008, MediaTek VCOM & BROM, and Unisoc SPD packages.</li>
-                  <li><strong>Live Device Monitor:</strong> Real-time USB bus telemetry, MTP/ADB/Fastboot/EDL detection, and Device Manager error recovery.</li>
-                  <li><strong>Platform Tools Hub:</strong> Bundled ADB and Fastboot with quick terminal commands, PATH toggle, and daemon controls.</li>
-                  <li><strong>System Restore Protection:</strong> Windows Restore Point backup option prior to modifying DriverStore.</li>
-                </ul>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 mt-3 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0">
