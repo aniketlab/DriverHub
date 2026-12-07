@@ -2,7 +2,9 @@
 
 <img src="assets/logo/driverhub_logo_with_tagline.png" alt="Driver Hub Logo" width="540" />
 
-### All-in-One Android Driver Suite, Live In-App Screen Mirror & Hardware Power Toolbox for Windows
+<h1>Driver Hub — Open-Source Android USB Driver Installer, 90Hz Scrcpy Screen Mirror &amp; ADB Debloater for Windows</h1>
+
+<p><strong>Official Website:</strong> <a href="https://aniketlab.github.io/DriverHub/">aniketlab.github.io/DriverHub</a> • <strong>100% MIT Open-Source · Zero Ads · Zero Telemetry</strong></p>
 
 <p align="center">
   <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.4.5-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
@@ -312,6 +314,7 @@ DriverHub/
 ├── assets/
 │   ├── logo/                       # Vector SVG, squircle icon, ICO, and wordmarks
 │   └── screenshots/                # Live 4K (4020×2280) UI showcase captures
+├── docs/                         # GitHub Pages SEO landing site, sitemap.xml & robots.txt
 ├── electron/
 │   ├── bin/                        # Bundled offline WHCP drivers, Platform-Tools & scrcpy baseline
 │   ├── data/
@@ -370,6 +373,24 @@ Driver Hub is built on top of incredible open-source projects, design systems, a
 - **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint` (`oxc`)**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
 
 Full license texts and component notices are available in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+<br />
+
+---
+
+## ❓ Frequently Asked Questions
+
+**Is this open-source Android Driver Hub safe, and is it related to commercial PC "driver updater" apps?**  
+Yes — `aniketlab/DriverHub` is 100% open-source under the MIT License, built transparently via GitHub Actions, and designed exclusively for **Android USB/ADB/Fastboot/flashing drivers and device diagnostics**. It is completely unrelated to third-party Windows PC driver-updater bloatware.
+
+**Which Android chipset & OEM drivers can Driver Hub install on Windows 10 & Windows 11?**  
+One-click `pnputil.exe` DriverStore injection (with an automatic Windows System Restore Point) covers **Google & Multi-OEM WinUSB** (Pixel, Xiaomi, OnePlus, OPPO, Realme), **Samsung Mobile USB** (ADB + Odin Download Mode), **MediaTek (`MTK` BROM & VCOM Preloader)**, **Qualcomm HS-USB QDLoader `9008` EDL**, **Unisoc / Spreadtrum (`SPD`)**, **Motorola**, **Daynix `UsbDk` x64**, and **Google Android Platform-Tools (`adb`, `fastboot`)**.
+
+**Does Driver Hub work as an all-in-one `scrcpy` GUI and ADB Debloater for Windows?**  
+Yes. Driver Hub embeds **WebCodecs hardware H.264 mirroring (`scrcpy v5.0.1`)** directly inside the desktop app with 60/90/120 Hz support, USB audio routing to PC, live quality presets, OLED screen-off, and APK/file drag & drop — alongside a **real-time multi-brand ADB Debloater** and **battery/SoC hardware inspector** in Power Toolbox.
+
+**Can I debloat Xiaomi, Samsung, OnePlus, or Realme phones safely without root?**  
+Yes. The Power Toolbox scans actual installed packages from your connected device via `adb` and separates **Safe Bloat** and **Optional OEM** apps from locked boot-critical system services, with 1-click disable, uninstall (`--user 0`), and restore.
 
 <br />
 

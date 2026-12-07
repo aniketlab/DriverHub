@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Driver Hub — Open-Source Android USB Driver Installer, 90Hz Scrcpy Screen Mirror &amp; ADB Debloater for Windows</title>
+  <meta name="description" content="Free MIT open-source Windows 10/11 (x64) Android workbench: 1-click Google, Samsung, MediaTek BROM, Qualcomm 9008 &amp; Unisoc SPD drivers, embedded 90Hz scrcpy screen mirror, real-time ADB debloater, battery health &amp; 16,580+ device DB." />
+  <meta name="keywords" content="android usb driver installer windows 11, all in one android driver windows, scrcpy gui windows, adb debloater windows, mediatek brom driver windows, qualcomm 9008 edl driver, unisoc spd driver, usbdk, platform tools adb fastboot installer, aniketlab driverhub" />
+  <meta name="author" content="Aniket Sharma" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://aniketlab.github.io/DriverHub/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Driver Hub" />
+  <meta property="og:url" content="https://aniketlab.github.io/DriverHub/" />
+  <meta property="og:title" content="Driver Hub — All-in-One Android USB Drivers, 90Hz Screen Mirror &amp; ADB Debloater" />
+  <meta property="og:description" content="100% open-source MIT Windows toolkit for Android enthusiasts &amp; technicians. 1-click WHCP drivers, embedded scrcpy H.264 mirror + USB audio, real-time safe ADB debloater, and 16,580+ device DB." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Driver Hub — Open-Source Android Drivers, Scrcpy Mirror &amp; ADB Debloater" />
+  <meta name="twitter:description" content="All-in-one MIT utility for Windows 10/11: WHCP Android drivers, embedded 90Hz scrcpy screen mirror, live battery health &amp; safe ADB debloater." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" />
+
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Driver Hub",
+        "alternateName": "DriverHub by aniketlab",
+        "operatingSystem": "Windows 10, Windows 11 (x64)",
+        "applicationCategory": "UtilitiesApplication",
+        "softwareVersion": "1.4.5",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://aniketlab.github.io/DriverHub/",
+        "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/latest",
+        "screenshot": "https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png",
+        "description": "Open-source Windows 10/11 Android USB driver installer (Google, Samsung, MediaTek BROM, Qualcomm 9008 EDL, Unisoc SPD, UsbDk), embedded 90Hz scrcpy H.264 screen mirror, real-time ADB debloater, battery health monitor, and 16,580+ smartphone database.",
+        "author": {
+          "@type": "Person",
+          "name": "Aniket Sharma",
+          "url": "https://github.com/aniketlab"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Driver Hub by aniketlab safe and open-source?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Driver Hub is 100% open-source under the MIT License with automated GitHub Actions builds, SHA-256 verified binary sync, automatic Windows System Restore Points, zero ads, and zero telemetry. It is an Android USB utility unrelated to commercial PC driver updater apps."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which Android drivers are bundled in Driver Hub for Windows 10/11?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Driver Hub includes WHCP-signed drivers for Google & Multi-OEM ADB/Fastboot (Pixel, Xiaomi, OnePlus, OPPO, Realme), Samsung Mobile USB & Odin Download Mode, MediaTek VCOM Preloader & BROM, Qualcomm HS-USB QDLoader 9008 EDL, Unisoc/Spreadtrum SPD, Motorola, Daynix UsbDk x64, and Google Platform-Tools."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Driver Hub include screen mirroring and an ADB debloater?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Driver Hub embeds scrcpy v5.0.1 hardware WebCodecs H.264 mirroring directly inside the app with 60/90/120Hz support, USB audio routing to PC, and APK drag-and-drop alongside a Power Toolbox with live battery diagnostics and a multi-brand safe ADB debloater."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0e0d;
+      --surface: rgba(20, 24, 22, 0.78);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
+        radial-gradient(800px 450px at 85% 5%, rgba(14, 165, 233, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: rgba(11, 14, 13, 0.75);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      border: 1px solid var(--border); background: var(--surface); transition: 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.2); }
+    .btn-primary { background: var(--accent); color: #052e1b; border-color: transparent; }
+    .btn-primary:hover { background: #34d399; border-color: transparent; }
+
+    .hero { padding: 64px 0 42px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+      border-radius: 999px; font-size: 13px; color: #6ee7b7;
+      background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, 0.28);
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(2rem, 4.4vw, 3.35rem); line-height: 1.12;
+      letter-spacing: -0.03em; max-width: 880px; margin: 0 auto 18px;
+    }
+    .lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 auto 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+    .hero-shot {
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55); background: #121514;
+    }
+    .hero-shot img { display: block; width: 100%; height: auto; }
+
+    section { padding: 56px 0; }
+    h2 { font-size: 28px; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .sub { color: var(--muted); margin-bottom: 28px; max-width: 680px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px; backdrop-filter: blur(12px);
+    }
+    .card h3 { font-size: 17px; margin-bottom: 8px; }
+    .card p { font-size: 14px; color: var(--muted); }
+
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    figure {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+    }
+    figure img { width: 100%; display: block; height: auto; }
+    figcaption { padding: 12px 16px; font-size: 13px; color: var(--muted); }
+
+    details {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 20px; margin-bottom: 12px;
+    }
+    summary { font-weight: 600; cursor: pointer; }
+    details p { margin-top: 10px; font-size: 14px; color: var(--muted); }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 36px 0 48px;
+      color: var(--muted); font-size: 14px; text-align: center;
+    }
+    @media (max-width: 640px) { .nav-links { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top">
+        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" alt="Driver Hub Icon" />
+        <span>Driver Hub</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#features">Features</a>
+        <a href="#screenshots">4K Screenshots</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/aniketlab/DriverHub">GitHub</a>
+      </nav>
+      <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.4.5</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="wrap hero">
+      <div class="pill">Open-Source MIT · Windows 10 &amp; 11 (x64) · Setup &amp; Portable</div>
+      <h1>All-in-One Android USB Driver Installer, 90Hz Screen Mirror &amp; ADB Debloater for Windows</h1>
+      <p class="lead">
+        Stop hunting sketchy driver links. Driver Hub injects WHCP-signed OEM drivers cleanly via Windows DriverStore, mirrors your phone in-app with hardware H.264 &amp; USB audio, monitors battery/SoC health, and safely debloats bloatware via ADB.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.4.5 (Setup / Portable)</a>
+        <a class="btn" href="https://github.com/aniketlab/DriverHub">View Source on GitHub</a>
+      </div>
+      <div class="hero-shot">
+        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub v1.4.5 In-App 90Hz Scrcpy Screen Mirroring on Windows" width="1600" height="907" />
+      </div>
+    </section>
+
+    <section id="features" class="wrap">
+      <h2>Everything Android Enthusiasts &amp; Repair Labs Need in One App</h2>
+      <p class="sub">Zero adware, zero telemetry, automatic Windows System Restore protection, and SHA-256 verified binary sync.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>In-App 90Hz Scrcpy Screen Mirror</h3>
+          <p>Hardware-decoded WebCodecs H.264 video directly inside Driver Hub plus Pop-Out mode, Android 11+ USB audio routing to PC, OLED screen-off toggle, long-press Power Menu, and drag-and-drop APK installation.</p>
+        </article>
+        <article class="card">
+          <h3>1-Click WHCP DriverStore Suite</h3>
+          <p>Install Google &amp; Multi-OEM ADB/Fastboot, Samsung Odin/ADB, MediaTek VCOM/BROM, Qualcomm HS-USB 9008 EDL, Unisoc/Spreadtrum SPD, Motorola, UsbDk, and Platform-Tools in one UAC elevation.</p>
+        </article>
+        <article class="card">
+          <h3>Real-Time Safe ADB Debloater</h3>
+          <p>Scans live packages on your connected device (<code>pm list packages</code>) across Safe Bloat, Optional OEM, User Apps, Disabled, and locked Protected Core categories with 1-click non-root restore.</p>
+        </article>
+        <article class="card">
+          <h3>Battery, RAM &amp; SoC Diagnostics</h3>
+          <p>Inspect live <code>dumpsys battery</code> temperature (°C), wattage (W), voltage (mV), <code>/data</code> storage usage, RAM usage, Security Patch, bootloader lock state, and active A/B slot telemetry.</p>
+        </article>
+        <article class="card">
+          <h3>16,580+ Device Explorer DB</h3>
+          <p>Offline lookup across 16,580+ smartphone models and 153+ brands by model code (<code>HD1901</code>, <code>SM-A276E</code>) or processor (<code>Snapdragon</code>, <code>Dimensity</code>, <code>Unisoc</code>, <code>Exynos</code>, <code>Tensor</code>) with driver checks.</p>
+        </article>
+        <article class="card">
+          <h3>Platform Tools &amp; Liquid Glass UI</h3>
+          <p>One-click Windows User <code>PATH</code> setup, <code>adb</code>/<code>fastboot</code> interactive console, Setup + Portable OTA updates, and customizable Light/Dark Clear &amp; Frosted Liquid Glass themes.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots" class="wrap">
+      <h2>Live 4K Showcase (Captured on Windows 11 + OnePlus 7T)</h2>
+      <p class="sub">Every module engineered with fluid motion physics, neutral contrast, and native Windows hardware integration.</p>
+      <div class="shots">
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_dashboard_light_4k.png" alt="Driver Hub Light Liquid Glass Dashboard" />
+          <figcaption>Light Frosted Liquid Glass Dashboard &amp; Live Device Monitor</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_device_explorer_4k.png" alt="Device Explorer 16580 Models Catalog" />
+          <figcaption>Device Explorer — 16,580+ Phones &amp; Chipset Driver Matcher</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_toolbox_health_4k.png" alt="Power Toolbox Battery and Hardware Diagnostics" />
+          <figcaption>Power Toolbox — Live Battery, Wattage, RAM &amp; Bootloader Telemetry</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_toolbox_debloater_4k.png" alt="Multi-Brand Real-Time ADB Debloater" />
+          <figcaption>Real-Time Multi-Brand ADB Debloater with Protected System Locks</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_drivers_4k.png" alt="WHCP Driver Packages Manager" />
+          <figcaption>9 Curated WHCP Driver Suites + Single-UAC Batch Installer</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_platform_tools_4k.png" alt="Android Platform-Tools Terminal" />
+          <figcaption>Built-In ADB / Fastboot Console &amp; Automatic User PATH Sync</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="faq" class="wrap">
+      <h2>Frequently Asked Questions</h2>
+      <details open>
+        <summary>Is Driver Hub open-source and unrelated to PC "driver updater" apps?</summary>
+        <p>Yes. Driver Hub (<code>aniketlab/DriverHub</code>) is 100% open-source software licensed under MIT and built solely for Android USB debugging, Fastboot, screen mirroring, and flashing chipset drivers (MediaTek, Qualcomm, Unisoc, Samsung, Google) with zero ads or telemetry.</p>
+      </details>
+      <details>
+        <summary>Does it work on Windows 11 and Windows 10 without manual Device Manager steps?</summary>
+        <p>Yes. Driver Hub stages WHCP-signed <code>.inf</code> packages and injects them directly into the Windows DriverStore using <code>pnputil.exe</code> after creating an optional Windows System Restore Point.</p>
+      </details>
+      <details>
+        <summary>How are scrcpy and Platform-Tools kept up to date?</summary>
+        <p>An automated daily GitHub Actions pipeline mirrors upstream <code>Genymobile/scrcpy</code>, Google Android <code>Platform-Tools</code>, and <code>Daynix UsbDk</code> releases into <code>aniketlab/DriverHub</code> with strict SHA-256 verification before installation.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>
+      Crafted by <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a> · MIT License ·
+      <a href="https://github.com/aniketlab/DriverHub">GitHub Repository</a> ·
+      <a href="https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
+    </p>
+  </footer>
+</body>
+</html>
