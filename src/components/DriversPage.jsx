@@ -23,7 +23,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
-import { FluidAccordion, FluidMorphPill, FluidSiblingItem } from './FluidMotion';
+import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -597,7 +597,7 @@ export function DriversPage({
           <motion.div layoutScroll className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar-slim min-w-0">
             {/* DRIVERS LIST GROUPED BY CATEGORY (FLUID FILTER & SEARCH REFLOW) */}
             <LayoutGroup id="drivers-catalog">
-              <div className="flex flex-col gap-5 pb-1">
+              <div data-scroll-spring className="flex flex-col gap-5 pb-1">
             <AnimatePresence mode="popLayout" initial={false}>
               {groupedCategories.length === 0 ? (
                 <motion.div
@@ -648,7 +648,7 @@ export function DriversPage({
 
                           return (
                             <FluidSiblingItem key={item.id} index={itemIdx} animateMount>
-                              <div
+                              <FluidScrollCard
                                 data-icon-trigger
                                 className={cn(
                                   "group bg-white dark:bg-[#19191b] rounded-xl p-4 transition-colors duration-150 flex flex-col relative overflow-hidden border shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
@@ -802,7 +802,7 @@ export function DriversPage({
                                     />
                                   </div>
                                 </FluidAccordion>
-                              </div>
+                              </FluidScrollCard>
                             </FluidSiblingItem>
                           );
                         })}

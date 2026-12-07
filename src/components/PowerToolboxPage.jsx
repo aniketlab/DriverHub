@@ -19,6 +19,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { FluidScrollCard } from './FluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -303,7 +304,8 @@ export function PowerToolboxPage({
             diagnostics?.connected ? (
               <div className="flex-1 min-h-0 grid grid-cols-12 gap-3.5">
                 {/* LEFT BOX: BATTERY DIAGNOSTICS */}
-                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar-slim">
+                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+                  <div data-scroll-spring className="flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-neutral-500 dark:text-[#a1a1a6]">
                       Battery Diagnostics (<span className="font-mono">dumpsys battery</span>)
@@ -357,10 +359,12 @@ export function PowerToolboxPage({
                       </span>
                     </div>
                   </div>
+                  </div>
                 </div>
 
                 {/* RIGHT BOX: STORAGE, RAM & SOC TELEMETRY */}
-                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar-slim">
+                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+                  <div data-scroll-spring className="flex flex-col gap-4">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#a1a1a6]">
                     Storage, RAM &amp; SoC Telemetry
                   </span>
@@ -409,6 +413,7 @@ export function PowerToolboxPage({
                         <span className="font-mono text-neutral-900 dark:text-[#ededed] text-right truncate">{row.value}</span>
                       </div>
                     ))}
+                  </div>
                   </div>
                 </div>
               </div>
@@ -584,7 +589,8 @@ export function PowerToolboxPage({
 
                 {/* Scrollable Package Box */}
                 <div className="flex-1 min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden flex flex-col">
-                  <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar-slim">
+                  <div className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
+                    <div data-scroll-spring className="flex flex-col gap-2">
                     {filteredPackages.length === 0 ? (
                       <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4">
                         <p className="text-xs font-medium text-neutral-600 dark:text-[#a1a1a6]">
@@ -615,7 +621,7 @@ export function PowerToolboxPage({
                                 : { text: 'System', cls: 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border-black/[0.08] dark:border-white/[0.08]' };
 
                         return (
-                          <div
+                          <FluidScrollCard
                             key={pkg.packageName}
                             className={cn(
                               'bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors',
@@ -709,10 +715,11 @@ export function PowerToolboxPage({
                                 </>
                               )}
                             </div>
-                          </div>
+                          </FluidScrollCard>
                         );
                       })
                     )}
+                    </div>
                   </div>
                 </div>
               </div>

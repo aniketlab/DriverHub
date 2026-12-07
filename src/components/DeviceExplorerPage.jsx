@@ -20,6 +20,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { FluidScrollCard } from './FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT } from '../utils/fluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -425,7 +426,8 @@ export function DeviceExplorerPage({
               )}
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-2 custom-scrollbar-slim">
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
+            <div data-scroll-spring className="flex flex-col gap-2">
 
             <AnimatePresence mode="popLayout" initial={false}>
               {items.length === 0 && !isLoading ? (
@@ -454,7 +456,8 @@ export function DeviceExplorerPage({
                   ).length;
 
                   return (
-                    <button
+                    <FluidScrollCard
+                      as="button"
                       key={item.id}
                       type="button"
                       data-icon-trigger
@@ -512,7 +515,7 @@ export function DeviceExplorerPage({
                       >
                         {missingCount === 0 ? 'Ready' : `${missingCount} missing`}
                       </span>
-                    </button>
+                    </FluidScrollCard>
                   );
                 })
               )}
@@ -530,12 +533,13 @@ export function DeviceExplorerPage({
               </div>
             )}
             </div>
+            </div>
           </div>
 
           {/* RIGHT DEVICE DETAIL & DRIVER INSPECTOR BOX */}
           <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-y-auto custom-scrollbar-slim p-5 flex flex-col gap-4 transition-colors">
             {activeDetails ? (
-              <div className="flex flex-col gap-4 min-w-0">
+              <div data-scroll-spring className="flex flex-col gap-4 min-w-0">
                 {(() => {
                   const visual = getVendorVisual(activeDetails.chipVendor);
                   const HeaderIcon = visual.Icon;

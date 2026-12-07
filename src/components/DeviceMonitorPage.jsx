@@ -92,7 +92,7 @@ export function DeviceMonitorPage({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
-      <div className="max-w-6xl w-full mx-auto flex flex-col gap-5 min-w-0">
+      <div data-scroll-spring className="max-w-6xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
         {/* TOP HEADER */}
         <div className="flex items-center justify-between gap-4">

@@ -46,6 +46,7 @@ import {
   FluidSwitchContent
 } from './components/FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './utils/fluidMotion';
+import { resetScrollContainerImmediate } from './utils/originScrollEngine';
 import { DeviceMonitorPage } from './components/DeviceMonitorPage';
 import { DeviceExplorerPage } from './components/DeviceExplorerPage';
 import { DriversPage } from './components/DriversPage';
@@ -202,7 +203,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       if (viewsContainerRef.current) {
         const scrollables = viewsContainerRef.current.querySelectorAll('.overflow-y-auto:not(.custom-scrollbar-slim)');
         scrollables.forEach(el => {
-          el.scrollTop = 0;
+          resetScrollContainerImmediate(el);
         });
       }
     };
@@ -1720,7 +1721,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         <div className={cn("flex-1 h-full min-w-0 flex select-none", activeTab === 'Dashboard' ? "animate-motion-tab-enter" : "hidden")}>
             {/* MAIN CONTENT AREA */}
             <motion.div layoutScroll className="flex-1 flex flex-col h-full bg-transparent relative px-5 pt-5 pb-6 no-drag-region overflow-y-auto min-w-[380px] select-none">
-              <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-4">
+              <div data-scroll-spring className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-4">
           
           {/* Header Row */}
           <div className="flex items-center justify-between gap-3">

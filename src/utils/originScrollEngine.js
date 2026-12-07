@@ -1,0 +1,316 @@
+/**
+ * OriginOS Inertial Scroll & Edge Rubber-Band Motion Engine
+ * ---------------------------------------------------------
+ * Replaces Chromium's discrete stepped mouse-wheel jumps with delta-time-invariant
+ * exponential glide, precision trackpad inertia, and compositor-only edge rubber-band
+ * bounce (`translate3d`) inside scrollable containers.
+ */
+
+import { prefersReducedMotion } from './fluidMotion';
+
+const containerStates = new WeakMap();
+const activeContainers = new Set();
+const staggerQueues = new WeakMap();
+
+let rafId = null;
+let lastTickMs = 0;
+let installed = false;
+
+function isScrollableElement(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const style = window.getComputedStyle(el);
+  const oy = style.overflowY;
+  if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') return false;
+  return el.scrollHeight > el.clientHeight + 2;
+}
+
+export function findNearestOverflowYBox(target) {
+  let node = target;
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (node.nodeType === 1) {
+      if (node.dataset?.nativeWheel === 'true') return null;
+      const oy = window.getComputedStyle(node).overflowY;
+      if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+export function findNearestScrollContainer(target) {
+  let node = target;
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (node.dataset?.nativeWheel === 'true') return null;
+    if (isScrollableElement(node)) return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+function getSpringContentEl(scrollEl) {
+  if (!scrollEl) return null;
+  const first = scrollEl.firstElementChild;
+  if (first && first.hasAttribute('data-scroll-spring')) return first;
+  return scrollEl.querySelector(':scope > [data-scroll-spring]');
+}
+
+function getOrCreateState(el) {
+  let state = containerStates.get(el);
+  if (!state) {
+    state = {
+      current: el.scrollTop,
+      target: el.scrollTop,
+      isPrecision: false,
+      lastWheelMs: 0,
+      overscrollImpulse: 0,
+      overscrollY: 0,
+      overscrollVel: 0,
+      lastWriteMs: 0,
+      lastWrittenTop: el.scrollTop,
+      direction: 0,
+      onScrollSync: null
+    };
+    state.onScrollSync = () => {
+      const top = el.scrollTop;
+      const fromEngine =
+        performance.now() - state.lastWriteMs < 90 &&
+        Math.abs(top - state.lastWrittenTop) <= 1.5;
+      if (fromEngine) return;
+      // Keep physics synchronized if user drags native scrollbar thumb or triggers key jump
+      state.current = top;
+      state.target = top;
+      state.overscrollImpulse = 0;
+    };
+    el.addEventListener('scroll', state.onScrollSync, { passive: true });
+    containerStates.set(el, state);
+  }
+  return state;
+}
+
+function startTicker() {
+  if (rafId !== null) return;
+  lastTickMs = performance.now();
+  rafId = requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
+  lastTickMs = now;
+
+  for (const el of Array.from(activeContainers)) {
+    if (!el.isConnected) {
+      activeContainers.delete(el);
+      continue;
+    }
+
+    const state = containerStates.get(el);
+    if (!state) {
+      activeContainers.delete(el);
+      continue;
+    }
+
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (state.target > maxScroll) state.target = maxScroll;
+    if (state.target < 0) state.target = 0;
+
+    // 1. Exponential inertial glide toward target scroll offset
+    const diff = state.target - state.current;
+    const rate = state.isPrecision ? 24 : 13.5;
+    let scrollSettled = false;
+
+    if (Math.abs(diff) > 0.35) {
+      const alpha = 1 - Math.exp(-rate * dt);
+      state.current += diff * alpha;
+      state.direction = diff > 0 ? 1 : -1;
+    } else {
+      state.current = state.target;
+      scrollSettled = true;
+    }
+
+    state.lastWriteMs = now;
+    el.scrollTop = state.current;
+    state.lastWrittenTop = el.scrollTop;
+
+    // 2. OriginOS edge rubber-band stretch & critically-damped return
+    const springEl = getSpringContentEl(el);
+    let bounceSettled = true;
+
+    if (springEl) {
+      const idleMs = now - state.lastWheelMs;
+      if (idleMs > 75) {
+        state.overscrollImpulse *= Math.exp(-20 * dt);
+        if (Math.abs(state.overscrollImpulse) < 0.5) state.overscrollImpulse = 0;
+      } else {
+        state.overscrollImpulse *= Math.exp(-5.5 * dt);
+      }
+
+      const maxBounce = 22;
+      const bounceTarget =
+        state.overscrollImpulse === 0
+          ? 0
+          : Math.sign(state.overscrollImpulse) * maxBounce * Math.tanh(Math.abs(state.overscrollImpulse) / 140);
+
+      // Spring-damper toward bounceTarget (returns to 0 cleanly)
+      const stiffness = 260;
+      const damping = 28;
+      const force = (bounceTarget - state.overscrollY) * stiffness - state.overscrollVel * damping;
+      state.overscrollVel += force * dt;
+      state.overscrollY += state.overscrollVel * dt;
+
+      if (Math.abs(state.overscrollY) > 0.32 || Math.abs(state.overscrollVel) > 1.0 || Math.abs(bounceTarget) > 0.25) {
+        bounceSettled = false;
+        springEl.style.transform = `translate3d(0, ${state.overscrollY.toFixed(2)}px, 0)`;
+        springEl.style.willChange = 'transform';
+      } else {
+        state.overscrollY = 0;
+        state.overscrollVel = 0;
+        if (springEl.style.transform) {
+          springEl.style.transform = '';
+          springEl.style.willChange = '';
+        }
+      }
+    }
+
+    if (scrollSettled && bounceSettled) {
+      activeContainers.delete(el);
+    }
+  }
+
+  if (activeContainers.size > 0) {
+    rafId = requestAnimationFrame(tick);
+  } else {
+    rafId = null;
+  }
+}
+
+function normalizeWheelDelta(event, container) {
+  let dy = event.deltaY;
+  if (event.deltaMode === 1) dy *= 38;
+  else if (event.deltaMode === 2) dy *= Math.max(240, container.clientHeight * 0.85);
+  return dy;
+}
+
+function handleGlobalWheel(event) {
+  if (event.defaultPrevented || event.ctrlKey || prefersReducedMotion()) return;
+
+  // Preserve pure horizontal wheel scrolling (sliders / timelines)
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.35 && Math.abs(event.deltaY) < 4) {
+    return;
+  }
+
+  const targetEl = event.target instanceof Element ? event.target : null;
+  if (!targetEl) return;
+  if (targetEl.closest('[data-native-wheel="true"], textarea, select')) return;
+
+  const container = findNearestScrollContainer(targetEl);
+  if (!container) return;
+
+  const rawDelta = normalizeWheelDelta(event, container);
+  if (Math.abs(rawDelta) < 0.1) return;
+
+  event.preventDefault();
+
+  const state = getOrCreateState(container);
+  if (!activeContainers.has(container)) {
+    state.current = container.scrollTop;
+    state.target = container.scrollTop;
+  }
+
+  const absDelta = Math.abs(rawDelta);
+  const isNotchedWheel = event.deltaMode !== 0 || (absDelta >= 50 && (absDelta % 100 === 0 || absDelta % 120 === 0));
+  const isPrecision = !isNotchedWheel && absDelta < 75;
+  state.isPrecision = isPrecision;
+  state.lastWheelMs = performance.now();
+
+  // Gentle travel multiplier for crisp discrete desktop mouse wheels
+  const step = isPrecision ? rawDelta * 1.02 : rawDelta * 1.08;
+  const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+  const nextTarget = state.target + step;
+
+  if (nextTarget < 0) {
+    const excess = -nextTarget;
+    state.target = 0;
+    state.overscrollImpulse = Math.min(280, Math.max(0, state.overscrollImpulse) + excess * 0.65);
+  } else if (nextTarget > maxScroll) {
+    const excess = nextTarget - maxScroll;
+    state.target = maxScroll;
+    state.overscrollImpulse = Math.max(-280, Math.min(0, state.overscrollImpulse) - excess * 0.65);
+  } else {
+    state.target = nextTarget;
+    if (state.overscrollImpulse !== 0) {
+      state.overscrollImpulse *= 0.35;
+    }
+  }
+
+  state.direction = step > 0 ? 1 : -1;
+  activeContainers.add(container);
+  startTicker();
+}
+
+/**
+ * Resets a scroll container's offset and spring physics immediately (e.g., on tab switch).
+ */
+export function resetScrollContainerImmediate(el) {
+  if (!el) return;
+  const state = containerStates.get(el);
+  if (state) {
+    state.lastWriteMs = performance.now();
+    el.scrollTop = 0;
+    state.lastWrittenTop = 0;
+    state.current = 0;
+    state.target = 0;
+    state.overscrollImpulse = 0;
+    state.overscrollY = 0;
+    state.overscrollVel = 0;
+    activeContainers.delete(el);
+  } else {
+    el.scrollTop = 0;
+  }
+  const springEl = getSpringContentEl(el);
+  if (springEl?.style.transform) {
+    springEl.style.transform = '';
+    springEl.style.willChange = '';
+  }
+}
+
+/**
+ * Queries current scroll direction (`1` = down, `-1` = up, `0` = idle) for reveal animations.
+ */
+export function getContainerScrollDirection(scrollRoot) {
+  if (!scrollRoot) return 1;
+  return containerStates.get(scrollRoot)?.direction || 1;
+}
+
+/**
+ * Returns per-frame staggered delay (0ms, 20ms, 40ms... capped at 100ms) for rows entering together.
+ */
+export function consumeScrollRevealDelay(scrollRoot) {
+  const key = scrollRoot || document.documentElement;
+  const now = performance.now();
+  let bucket = staggerQueues.get(key);
+  if (!bucket || now - bucket.ts > 34) {
+    bucket = { ts: now, count: 0 };
+    staggerQueues.set(key, bucket);
+  } else {
+    bucket.count += 1;
+  }
+  return Math.min(bucket.count * 20, 100);
+}
+
+/**
+ * Installs the global OriginOS scroll engine listener once. Returns cleanup function.
+ */
+export function installOriginScrollEngine() {
+  if (typeof window === 'undefined' || installed) return () => {};
+  installed = true;
+  window.addEventListener('wheel', handleGlobalWheel, { passive: false, capture: true });
+  return () => {
+    window.removeEventListener('wheel', handleGlobalWheel, { capture: true });
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    activeContainers.clear();
+    installed = false;
+  };
+}

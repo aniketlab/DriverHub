@@ -7,14 +7,26 @@ import {
   dropletItemVariants,
   fluidContentVariants,
   getCoupledDisplacementTransition,
+  prefersReducedMotion,
   triggerLiquidSheen
 } from '../utils/fluidMotion';
+import {
+  consumeScrollRevealDelay,
+  findNearestOverflowYBox,
+  getContainerScrollDirection,
+  installOriginScrollEngine
+} from '../utils/originScrollEngine';
 
 /**
  * App-level motion accessibility wrapper.
- * Automatically honors OS `prefers-reduced-motion` while configuring crisp spring defaults.
+ * Automatically honors OS `prefers-reduced-motion`, configures crisp spring defaults,
+ * and initializes the 60/120 FPS OriginOS inertial scroll & rubber-band engine.
  */
 export function FluidMotionProvider({ children }) {
+  useEffect(() => {
+    return installOriginScrollEngine();
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user" transition={LIQUID_SPRING}>
       {children}
@@ -229,5 +241,101 @@ export function FluidAccordion({ isOpen, children, className = '', innerClassNam
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * High-performance OriginOS scroll-into-view card reveal wrapper (zero React re-renders).
+ * Runs purely on the GPU compositor thread via IntersectionObserver + WAAPI when items
+ * glide into the viewport during scrolling, staying solid on initial mount.
+ */
+export function FluidScrollCard({
+  as: Component = 'div',
+  children,
+  className = '',
+  style,
+  ...rest
+}) {
+  const elRef = useRef(null);
+
+  useEffect(() => {
+    const el = elRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined' || prefersReducedMotion()) {
+      return undefined;
+    }
+
+    const scrollRoot = findNearestOverflowYBox(el.parentElement);
+    let hasSeenVisibleRoot = false;
+    let wasOutOfView = false;
+    let activeAnim = null;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const rootVisible = !scrollRoot || Boolean(entry.rootBounds && entry.rootBounds.height > 0);
+          if (!rootVisible) {
+            hasSeenVisibleRoot = false;
+            wasOutOfView = false;
+            continue;
+          }
+          if (!hasSeenVisibleRoot) {
+            hasSeenVisibleRoot = true;
+            wasOutOfView = !entry.isIntersecting;
+            continue;
+          }
+          if (!entry.isIntersecting) {
+            wasOutOfView = true;
+            continue;
+          }
+          if (!wasOutOfView) {
+            continue;
+          }
+          wasOutOfView = false;
+
+          const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0;
+          const dir = getContainerScrollDirection(scrollRoot);
+          const fromTopEdge = entry.boundingClientRect.top < rootTop + 36 || dir < 0;
+          const startY = fromTopEdge ? -14 : 18;
+          const delay = consumeScrollRevealDelay(scrollRoot);
+
+          try {
+            activeAnim?.cancel?.();
+            activeAnim = el.animate(
+              [
+                {
+                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.978, 0.978, 1)`,
+                  opacity: 0.36
+                },
+                {
+                  transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+                  opacity: 1
+                }
+              ],
+              {
+                duration: 310,
+                delay,
+                easing: 'cubic-bezier(0.22, 1.04, 0.36, 1)'
+              }
+            );
+          } catch {}
+        }
+      },
+      {
+        root: scrollRoot || null,
+        threshold: 0.04
+      }
+    );
+
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      activeAnim?.cancel?.();
+    };
+  }, []);
+
+  return (
+    <Component ref={elRef} className={className} style={style} {...rest}>
+      {children}
+    </Component>
   );
 }

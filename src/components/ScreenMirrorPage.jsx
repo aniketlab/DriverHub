@@ -915,6 +915,7 @@ export function ScreenMirrorPage({
                 <canvas
                   ref={canvasRef}
                   tabIndex={0}
+                  data-native-wheel="true"
                   onPointerDown={handleCanvasPointerDown}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerUp={handleCanvasPointerUp}
@@ -1082,7 +1083,8 @@ export function ScreenMirrorPage({
           </div>
 
           {/* RIGHT PANEL: QUALITY PRESETS + TOGGLES + ENGINE SYNC */}
-          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar-slim">
+          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+            <div data-scroll-spring className="flex flex-col gap-4">
             <div>
               <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed] mb-2">
                 Stream quality presets
@@ -1204,6 +1206,7 @@ export function ScreenMirrorPage({
                 )}
                 <span>{mirrorStatus.ready ? 'Check for scrcpy updates' : 'Download scrcpy engine'}</span>
               </button>
+            </div>
             </div>
           </div>
         </div>
