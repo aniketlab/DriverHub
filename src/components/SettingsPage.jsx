@@ -32,6 +32,7 @@ import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { FluidScrollCard, FluidSwitchContent } from './FluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -223,9 +224,7 @@ export function SettingsPage({
 
   // Auto-reset scroll to top when switching between settings and about views
   useEffect(() => {
-    if (pageContainerRef.current) {
-      pageContainerRef.current.scrollTop = 0;
-    }
+    resetScrollContainerImmediate(pageContainerRef.current);
   }, [currentView]);
 
   // Load real settings from backend on mount only (prevents switch flipping glitch)

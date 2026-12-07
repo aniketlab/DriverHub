@@ -663,7 +663,7 @@ export function PlatformToolsPage({
           </div>
 
           {/* Terminal Output Screen */}
-          <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg p-3.5 font-mono text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed min-h-[88px] max-h-[180px] overflow-y-auto whitespace-pre-wrap select-text transition-colors custom-scrollbar-slim">
+          <div data-preserve-scroll="true" className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg p-3.5 font-mono text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed min-h-[88px] max-h-[180px] overflow-y-auto whitespace-pre-wrap select-text transition-colors custom-scrollbar-slim">
             {terminalOutput ? (
               terminalOutput.split('\n').map((line, idx) => {
                 const isDeviceLine = /\bdevice\b/i.test(line) && !line.startsWith('List of');

@@ -201,7 +201,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   useEffect(() => {
     const resetScroll = () => {
       if (viewsContainerRef.current) {
-        const scrollables = viewsContainerRef.current.querySelectorAll('.overflow-y-auto:not(.custom-scrollbar-slim)');
+        const scrollables = viewsContainerRef.current.querySelectorAll('.overflow-y-auto:not([data-preserve-scroll="true"])');
         scrollables.forEach(el => {
           resetScrollContainerImmediate(el);
         });
@@ -209,7 +209,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     };
     resetScroll();
     const rafId = requestAnimationFrame(resetScroll);
-    const timerId = setTimeout(resetScroll, 35);
+    const timerId = setTimeout(resetScroll, 50);
     return () => {
       cancelAnimationFrame(rafId);
       clearTimeout(timerId);
@@ -2161,6 +2161,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </div>
             <div
               ref={terminalLogsRef}
+              data-preserve-scroll="true"
               className="flex-1 overflow-y-auto flex flex-col gap-1 bg-[#fafafa] dark:bg-[#111113] border border-black/[0.06] dark:border-white/[0.06] rounded-lg px-3 py-2 font-mono text-[11px] font-normal text-neutral-700 dark:text-[#d4d4d8] custom-scrollbar-slim"
             >
               <AnimatePresence initial={false}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   BatteryCharging,
   Trash,
@@ -20,6 +20,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { FluidScrollCard } from './FluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -44,6 +45,7 @@ export function PowerToolboxPage({
   const [debloatSearch, setDebloatSearch] = useState('');
   const [selectedPkgs, setSelectedPkgs] = useState(() => new Set());
   const [isRunningDebloatAction, setIsRunningDebloatAction] = useState(false);
+  const debloatListRef = useRef(null);
 
   const isAdbReady = Boolean(deviceStatus?.connected && deviceStatus?.adb);
 
@@ -90,6 +92,10 @@ export function PowerToolboxPage({
     fetchDiagnostics();
     fetchDebloatCatalog();
   }, [fetchDiagnostics, fetchDebloatCatalog, isAdbReady]);
+
+  useEffect(() => {
+    resetScrollContainerImmediate(debloatListRef.current);
+  }, [subTab, tierFilter, debloatSearch]);
 
   const counts = useMemo(() => {
     const pkgs = debloatState.packages || [];
@@ -589,7 +595,7 @@ export function PowerToolboxPage({
 
                 {/* Scrollable Package Box */}
                 <div className="flex-1 min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden flex flex-col">
-                  <div className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
+                  <div ref={debloatListRef} className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
                     <div data-scroll-spring className="flex flex-col gap-2">
                     {filteredPackages.length === 0 ? (
                       <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4">

@@ -269,14 +269,20 @@ export function FluidScrollCard({
     let hasSeenVisibleRoot = false;
     let wasOutOfView = false;
     let activeAnim = null;
+    let lastAnimTime = -Infinity;
+    let lastAnimScrollTop = -1;
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
+          const now = performance.now();
+          const currentTop = scrollRoot ? scrollRoot.scrollTop : 0;
           const rootVisible = !scrollRoot || Boolean(entry.rootBounds && entry.rootBounds.height > 0);
           if (!rootVisible) {
             hasSeenVisibleRoot = false;
             wasOutOfView = false;
+            lastAnimTime = -Infinity;
+            lastAnimScrollTop = -1;
             continue;
           }
           if (!hasSeenVisibleRoot) {
@@ -285,14 +291,21 @@ export function FluidScrollCard({
               wasOutOfView = true;
               continue;
             }
-            if (!isContainerActivelyScrolling(scrollRoot)) {
+            if (!isContainerActivelyScrolling(scrollRoot, 550)) {
               wasOutOfView = false;
               continue;
             }
             wasOutOfView = false;
           } else {
             if (!entry.isIntersecting) {
-              wasOutOfView = true;
+              const deltaSinceAnim =
+                lastAnimScrollTop >= 0 ? Math.abs(currentTop - lastAnimScrollTop) : Infinity;
+              const animSelfTriggered =
+                lastAnimTime > 0 && (deltaSinceAnim < 32 || now - lastAnimTime < 560);
+              if (!animSelfTriggered || deltaSinceAnim >= 56) {
+                wasOutOfView = true;
+                lastAnimScrollTop = -1;
+              }
               continue;
             }
             if (!wasOutOfView) {
@@ -301,10 +314,25 @@ export function FluidScrollCard({
             wasOutOfView = false;
           }
 
+          // Never re-animate the same resting scroll position or outside active scrolling
+          if (!isContainerActivelyScrolling(scrollRoot, 550)) {
+            continue;
+          }
+          if (
+            lastAnimTime > 0 &&
+            (now - lastAnimTime < 380 ||
+              (lastAnimScrollTop >= 0 && Math.abs(currentTop - lastAnimScrollTop) < 28))
+          ) {
+            continue;
+          }
+
+          lastAnimTime = now;
+          lastAnimScrollTop = currentTop;
+
           const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0;
           const dir = getContainerScrollDirection(scrollRoot);
           const fromTopEdge = entry.boundingClientRect.top < rootTop + 56 || dir < 0;
-          const startY = fromTopEdge ? -18 : 22;
+          const startY = fromTopEdge ? -14 : 18;
           const delay = consumeScrollRevealDelay(scrollRoot);
 
           try {
@@ -312,9 +340,9 @@ export function FluidScrollCard({
             activeAnim = el.animate(
               [
                 {
-                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.96, 0.96, 1)`,
-                  opacity: 0.28,
-                  filter: 'blur(2.5px)'
+                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.97, 0.97, 1)`,
+                  opacity: 0.45,
+                  filter: 'blur(1.5px)'
                 },
                 {
                   transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
@@ -323,7 +351,7 @@ export function FluidScrollCard({
                 }
               ],
               {
-                duration: 360,
+                duration: 300,
                 delay,
                 easing: 'cubic-bezier(0.18, 1.15, 0.32, 1)'
               }
@@ -333,8 +361,8 @@ export function FluidScrollCard({
       },
       {
         root: scrollRoot || null,
-        rootMargin: '0px 0px -22px 0px',
-        threshold: 0.12
+        rootMargin: '0px 0px -10px 0px',
+        threshold: 0.08
       }
     );
 
