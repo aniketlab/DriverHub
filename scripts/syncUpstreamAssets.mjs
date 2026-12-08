@@ -621,12 +621,46 @@ async function syncBundledDriverPacks(manifest, existingAssets, summaryRows) {
   return { changed: anyChanged, staged };
 }
 
+export function countMfdlModels(db) {
+  let count = 0;
+  for (const entry of Object.values(db || {})) {
+    if (Array.isArray(entry)) {
+      count += entry.length;
+    } else if (entry && Array.isArray(entry.i)) {
+      count += entry.i.length;
+    }
+  }
+  return count;
+}
+
+export function shouldAcceptMfdlUpdate(currentDb, nextDb) {
+  const curBrands = Object.keys(currentDb || {}).length;
+  const curModels = countMfdlModels(currentDb);
+  if (!nextDb || typeof nextDb !== 'object') {
+    return { accept: false, curBrands, curModels, nextBrands: 0, nextModels: 0 };
+  }
+  const nextBrands = Object.keys(nextDb).length;
+  const nextModels = countMfdlModels(nextDb);
+
+  if (nextBrands < curBrands || nextModels < curModels) {
+    return { accept: false, curBrands, curModels, nextBrands, nextModels };
+  }
+
+  const hasAdditions = nextBrands > curBrands || nextModels > curModels;
+  const hasEnrichments = nextModels > 0 && JSON.stringify(nextDb) !== JSON.stringify(currentDb);
+  return {
+    accept: hasAdditions || hasEnrichments,
+    curBrands,
+    curModels,
+    nextBrands,
+    nextModels
+  };
+}
+
 async function syncMfdlCatalogBestEffort(warnings) {
   if (!SYNC_MFDL || !fs.existsSync(MFDL_DB_PATH)) return false;
   try {
     const currentDb = JSON.parse(fs.readFileSync(MFDL_DB_PATH, 'utf8'));
-    const curBrands = Object.keys(currentDb).length;
-    const curModels = Object.values(currentDb).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
 
     const res = await fetchWithRetry('https://www.mfdl.io/', { timeoutMs: 12000 }, 2);
     const html = await res.text();
@@ -645,16 +679,15 @@ async function syncMfdlCatalogBestEffort(warnings) {
     const parsed = JSON.parse(inflated);
     if (!parsed || typeof parsed !== 'object') return false;
 
-    const nextBrands = Object.keys(parsed).length;
-    const nextModels = Object.values(parsed).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
-
-    if (nextBrands >= curBrands && nextModels > curModels) {
+    const check = shouldAcceptMfdlUpdate(currentDb, parsed);
+    if (check.accept) {
       if (!DRY_RUN) {
         fs.writeFileSync(MFDL_DB_PATH, JSON.stringify(parsed));
       }
-      console.log(`[mfdl] Catalog grew: ${curModels} -> ${nextModels} models across ${nextBrands} brands.`);
+      console.log(`[mfdl] Catalog updated: ${check.curModels} -> ${check.nextModels} models across ${check.nextBrands} brands.`);
       return true;
     }
+    console.log(`[mfdl] Catalog already up to date (${check.curModels} models across ${check.curBrands} brands).`);
   } catch (err) {
     warnings.push(`MFDL upstream sync skipped cleanly (${err.message})`);
   }
