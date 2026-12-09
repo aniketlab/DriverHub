@@ -41,6 +41,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   const hasError = Boolean(deviceStatus?.driverError);
 
   const isAdb = Boolean(deviceStatus?.adb);
+  const isAdbUnauthorized = Boolean(deviceStatus?.adbUnauthorized);
   const isAdbOffline = Boolean(deviceStatus?.adbOffline) && !isAdb;
   const isFastboot = Boolean(deviceStatus?.fastboot);
   const isMtk = Boolean(deviceStatus?.mtk);
@@ -67,6 +68,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
       }
       return deviceStatus.battery.status || 'Charging';
     }
+    if (isAdbUnauthorized) return 'USB Powered (Authorize USB)';
     if (isAdbOffline) return 'USB Powered (ADB Offline)';
     if (isMtp) return 'USB 5V Charging';
     return isAdb ? 'Reading battery...' : 'Host USB Powered';
@@ -85,6 +87,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   const getStorageDisplay = () => {
     if (typeof deviceStatus?.storage === 'string' && deviceStatus.storage !== 'Internal Storage') return deviceStatus.storage;
     if (storageTotal) return `${storageTotal} Internal`;
+    if (isAdbUnauthorized) return 'Protected (Tap Allow)';
     if (isAdbOffline) return 'ADB Offline / Protected';
     if (isAdb) return 'Reading storage...';
     return 'Protected (MTP / USB)';
@@ -146,27 +149,23 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={isConnected ? 'connected' : 'disconnected'}
-                initial={{ opacity: 0, y: 12, scale: 0.96, filter: 'blur(6px)' }}
+                initial={{ opacity: 0, y: 12, scale: 0.97 }}
                 animate={{
                   opacity: 1,
                   y: 0,
                   scale: 1,
-                  filter: 'blur(0px)',
                   transition: {
                     y: DROPLET_SPRING,
                     scale: DROPLET_SPRING,
-                    opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-                    filter: { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+                    opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
                   }
                 }}
                 exit={{
                   opacity: 0,
                   y: -8,
-                  scale: 0.96,
-                  filter: 'blur(6px)',
+                  scale: 0.97,
                   transition: GLASS_EXIT
                 }}
-                style={{ willChange: 'transform, opacity' }}
                 className="flex-1 flex flex-col min-w-0"
               >
             {!isConnected ? (
@@ -390,7 +389,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                           : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
                       )}>
                         <span className={cn("w-1.5 h-1.5 rounded-full", isAdbOffline ? "bg-amber-500" : "bg-emerald-500")} />
-                        {deviceStatus?.adb ? 'ADB mode' : isAdbOffline ? 'ADB offline' : deviceStatus?.fastboot ? 'Fastboot mode' : deviceStatus?.mtk ? 'MTK BROM mode' : deviceStatus?.qualcomm ? 'Qualcomm EDL mode' : 'MTP mode'}
+                        {deviceStatus?.adb ? 'ADB mode' : isAdbUnauthorized ? 'Authorize USB' : isAdbOffline ? 'ADB offline' : deviceStatus?.fastboot ? 'Fastboot mode' : deviceStatus?.mtk ? 'MTK BROM mode' : deviceStatus?.qualcomm ? 'Qualcomm EDL mode' : 'MTP mode'}
                       </span>
 
                       {deviceStatus?.chipset && (
@@ -420,53 +419,57 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                 </div>
 
                 {/* KINETIC HARDWARE DATA-BUS (Hero Moment) */}
-                <div className="w-full bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 transition-colors">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="w-6 h-6 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6]">
+                <div className="w-full overflow-hidden bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3 transition-colors">
+                  <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <div className="w-6 h-6 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] shrink-0">
                         <Laptop className="w-3.5 h-3.5" />
                       </div>
-                      <div className="flex flex-col">
-                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none">
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none truncate">
                           Host PC
                         </span>
-                        <span className="text-[10px] font-mono text-neutral-400 dark:text-[#85858b] leading-tight">
+                        <span className="text-[10px] font-mono text-neutral-400 dark:text-[#85858b] leading-tight truncate">
                           USB Root Hub
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] shrink-0">
+                    <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-md bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] shrink-0 max-w-[46%]">
                       <span className={cn(
-                        "w-1.5 h-1.5 rounded-full",
-                        hasError ? "bg-amber-500" : isFastboot ? "bg-amber-500" : "bg-emerald-500"
+                        "w-1.5 h-1.5 rounded-full shrink-0",
+                        hasError ? "bg-amber-500" : isFastboot ? "bg-amber-500" : isAdbOffline ? "bg-amber-500" : "bg-emerald-500"
                       )} />
-                      <span className="text-[11px] font-medium text-neutral-700 dark:text-[#ededed] tabular-nums">
+                      <span className="text-[10.5px] sm:text-[11px] font-medium text-neutral-700 dark:text-[#ededed] tabular-nums truncate">
                         {hasError 
                           ? "Link blocked · Driver missing" 
                           : isFastboot 
                           ? "Fastboot 2.0 · Bootloader Bus" 
                           : isAdb 
                           ? `USB ${isUsb3 ? '3.0' : '2.0'} · ADB Tunnel` 
+                          : isAdbUnauthorized
+                          ? `USB ${isUsb3 ? '3.0' : '2.0'} · RSA Auth Pending`
+                          : isAdbOffline
+                          ? `USB ${isUsb3 ? '3.0' : '2.0'} · ADB Offline`
                           : `USB ${isUsb3 ? '3.0 (5 Gbps)' : '2.0 (480 Mbps)'} · MTP`}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex flex-col items-end">
-                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none truncate max-w-[120px]">
+                    <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1">
+                      <div className="flex flex-col items-end min-w-0">
+                        <span className="text-[11px] font-medium text-neutral-800 dark:text-[#ededed] leading-none truncate max-w-full" title={deviceStatus?.model || 'Device'}>
                           {deviceStatus?.model || 'Device'}
                         </span>
                         <span className={cn(
-                          "text-[10px] font-mono leading-tight",
-                          hasError ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+                          "text-[10px] font-mono leading-tight truncate",
+                          hasError || isAdbOffline ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
                         )}>
-                          {hasError ? "Link blocked" : "Active bus"}
+                          {hasError ? "Link blocked" : isAdbUnauthorized ? "Auth pending" : "Active bus"}
                         </span>
                       </div>
                       <div className={cn(
-                        "w-6 h-6 rounded-md border flex items-center justify-center",
-                        hasError 
+                        "w-6 h-6 rounded-md border flex items-center justify-center shrink-0",
+                        hasError || isAdbOffline
                           ? "bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400" 
                           : "bg-emerald-600/10 border-emerald-600/25 text-emerald-600 dark:text-emerald-400"
                       )}>
@@ -605,15 +608,20 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                   </div>
                 </div>
 
-                {/* Middle Section: Specs Grid (6 Cards, 3 cols x 2 rows) */}
-                <div className="grid grid-cols-3 gap-3 my-1">
-                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
+                {/* Middle Section: Specs Grid (6 Cards, responsive 2 cols on compact / 3 cols on wide) */}
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 my-1 min-w-0">
+                  <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between min-w-0">
                     <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">
                       {isMtp ? 'Connection mode' : (isFastboot ? 'Fastboot mode' : 'Android')}
                     </span>
-                    <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate">
+                    <span
+                      className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate"
+                      title={isAdbUnauthorized ? 'Tap Allow USB Debugging on phone' : (isAdbOffline ? 'ADB Offline (Authorize USB)' : (deviceStatus?.androidVersion || ''))}
+                    >
                       {isMtp 
                         ? 'MTP (File Transfer)' 
+                        : isAdbUnauthorized
+                          ? 'Tap Allow on Phone'
                         : isAdbOffline
                           ? 'ADB Offline (Authorize USB)'
                           : (isFastboot ? (deviceStatus?.androidVersion || 'Fastboot Bootloader') : (deviceStatus?.androidVersion || (isAdb ? 'Detecting OS...' : deviceStatus?.mode || 'Android')))}
@@ -696,7 +704,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                       )}
                     </div>
                     <div className="mt-1">
-                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] tabular-nums truncate block">
+                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] tabular-nums truncate block" title={getStorageDisplay()}>
                         {getStorageDisplay()}
                       </span>
                       <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-1.5 overflow-hidden">

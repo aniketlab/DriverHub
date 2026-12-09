@@ -602,9 +602,9 @@ export const DriversPage = React.memo(function DriversPage({
               {groupedCategories.length === 0 ? (
                 <motion.div
                   key="drivers-empty"
-                  initial={{ opacity: 0, scale: 0.94, y: 8, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', transition: DROPLET_SPRING }}
-                  exit={{ opacity: 0, scale: 0.94, y: -6, filter: 'blur(6px)', transition: GLASS_EXIT }}
+                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, transition: DROPLET_SPRING }}
+                  exit={{ opacity: 0, scale: 0.95, y: -6, transition: GLASS_EXIT }}
                   className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2"
                 >
                   <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
@@ -618,18 +618,17 @@ export const DriversPage = React.memo(function DriversPage({
                   <motion.div
                     key={category}
                     layout="position"
-                    initial={{ opacity: 0, y: 8, scale: 0.985, filter: 'blur(4px)' }}
+                    initial={{ opacity: 0, y: 8, scale: 0.985 }}
                     animate={{
                       opacity: 1,
                       y: 0,
                       scale: 1,
-                      filter: 'blur(0px)',
                       transition: {
                         ...DROPLET_SPRING,
                         layout: getCoupledDisplacementTransition(groupIdx)
                       }
                     }}
-                    exit={{ opacity: 0, scale: 0.97, filter: 'blur(4px)', transition: GLASS_EXIT }}
+                    exit={{ opacity: 0, scale: 0.97, transition: GLASS_EXIT }}
                     className="flex flex-col gap-2"
                   >
                     {/* Category Header */}

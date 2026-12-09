@@ -54,17 +54,15 @@ function ToastCard({ toast, onDismiss }) {
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, y: 18, scale: 0.92, filter: 'blur(6px)' }}
+      initial={{ opacity: 0, y: 18, scale: 0.94 }}
       animate={{
         opacity: 1,
         y: 0,
         scale: 1,
-        filter: 'blur(0px)',
         transition: {
           y: DROPLET_SPRING,
           scale: DROPLET_SPRING,
           opacity: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
-          filter: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
           layout: getCoupledDisplacementTransition(0)
         }
       }}
@@ -72,14 +70,12 @@ function ToastCard({ toast, onDismiss }) {
         opacity: 0,
         y: 10,
         scale: 0.94,
-        filter: 'blur(6px)',
         transition: GLASS_EXIT
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       role="status"
       aria-live="polite"
-      style={{ willChange: 'transform, opacity' }}
       className="pointer-events-auto w-full rounded-xl dh-glass-popover border px-3 py-2.5 select-none"
     >
       <div className="flex items-start justify-between gap-2.5">

@@ -140,6 +140,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   });
 
   const prevDeviceJsonRef = useRef('');
+  const applyMonitorStatusRef = useRef(null);
   const themeTransitionTimerRef = useRef(null);
   const viewsContainerRef = useRef(null);
   const terminalLogsRef = useRef(null);
@@ -785,61 +786,73 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       });
     }
 
-    // 2. Listen for real-time Device Monitor events (with Brand & Model)
-    if (window.electronAPI?.onDeviceMonitorUpdate) {
-      window.electronAPI.onDeviceMonitorUpdate((status) => {
-        const nextJson = JSON.stringify(status || {});
-        if (nextJson === prevDeviceJsonRef.current) {
-          return;
-        }
-        prevDeviceJsonRef.current = nextJson;
-        setDeviceStatus(status);
+    let cancelled = false;
+    const applyMonitorStatus = (status) => {
+      if (cancelled || !status || typeof status !== 'object') return;
+      const nextJson = JSON.stringify(status || {});
+      if (nextJson === prevDeviceJsonRef.current) {
+        return;
+      }
+      prevDeviceJsonRef.current = nextJson;
+      setDeviceStatus(status);
 
-        const wasConnected = prevDeviceRef.current.connected;
-        const isNowConnected = status.connected;
+      const wasConnected = prevDeviceRef.current.connected;
+      const isNowConnected = status.connected;
 
-        if (!wasConnected && isNowConnected) {
-          const deviceLabel = status.model ? `${status.brand || ''} ${status.model}`.trim() : (status.brand || 'Android Device');
-          if (status.driverError) {
-            addLog('warning', `USB Plugged: ${deviceLabel} detected (${status.mode || 'Device'}). Driver missing in Windows Device Manager.`);
-            showToastRef.current({
-              uniqueID: 'device-connection',
-              type: 'error',
-              body: `${deviceLabel}: driver missing (Code ${status.missingDriverInfo?.errorCode || '28'})`,
-              autoHideDuration: 6000
-            });
-          } else {
-            addLog('success', `USB Plugged: ${deviceLabel} connected (${status.mode || 'USB'}).`);
-            showToastRef.current({
-              uniqueID: 'device-connection',
-              type: 'success',
-              body: `${deviceLabel} connected (${status.mode || 'USB'})`,
-              autoHideDuration: 4000
-            });
-          }
-        } else if (wasConnected && !isNowConnected) {
-          addLog('info', 'USB Unplugged: Device disconnected.');
+      if (!wasConnected && isNowConnected) {
+        const brandStr = String(status.brand || '').trim();
+        const modelStr = String(status.model || '').trim();
+        const deviceLabel = modelStr
+          ? (brandStr && !modelStr.toLowerCase().startsWith(brandStr.toLowerCase()) ? `${brandStr} ${modelStr}` : modelStr)
+          : (brandStr || 'Android Device');
+        if (status.driverError) {
+          addLog('warning', `USB Plugged: ${deviceLabel} detected (${status.mode || 'Device'}). Driver missing in Windows Device Manager.`);
           showToastRef.current({
             uniqueID: 'device-connection',
-            type: 'info',
-            body: 'USB device disconnected',
-            autoHideDuration: 3000
+            type: 'error',
+            body: `${deviceLabel}: driver missing (Code ${status.missingDriverInfo?.errorCode || '28'})`,
+            autoHideDuration: 6000
           });
-        } else if (wasConnected && isNowConnected) {
-          if (!prevDeviceRef.current.adb && status.adb) {
-            addLog('success', 'ADB Debugging mode activated.');
-          } else if (!prevDeviceRef.current.fastboot && status.fastboot) {
-            addLog('success', 'Fastboot Bootloader mode connected.');
-          } else if (status.fastbootError && !prevDeviceRef.current.fastbootError) {
-            addLog('warning', 'Fastboot device detected, but Windows driver is missing (Code 28 / Yellow mark).');
-          } else if (!prevDeviceRef.current.mtp && status.mtp) {
-            addLog('info', 'File Transfer (MTP) mode active.');
-          }
+        } else {
+          addLog('success', `USB Plugged: ${deviceLabel} connected (${status.mode || 'USB'}).`);
+          showToastRef.current({
+            uniqueID: 'device-connection',
+            type: 'success',
+            body: `${deviceLabel} connected (${status.mode || 'USB'})`,
+            autoHideDuration: 4000
+          });
         }
+      } else if (wasConnected && !isNowConnected) {
+        addLog('info', 'USB Unplugged: Device disconnected.');
+        showToastRef.current({
+          uniqueID: 'device-connection',
+          type: 'info',
+          body: 'USB device disconnected',
+          autoHideDuration: 3000
+        });
+      } else if (wasConnected && isNowConnected) {
+        if (!prevDeviceRef.current.adb && status.adb) {
+          addLog('success', 'ADB Debugging mode activated.');
+        } else if (!prevDeviceRef.current.fastboot && status.fastboot) {
+          addLog('success', 'Fastboot Bootloader mode connected.');
+        } else if (status.fastbootError && !prevDeviceRef.current.fastbootError) {
+          addLog('warning', 'Fastboot device detected, but Windows driver is missing (Code 28 / Yellow mark).');
+        } else if (!prevDeviceRef.current.mtp && status.mtp) {
+          addLog('info', 'File Transfer (MTP) mode active.');
+        } else if (!prevDeviceRef.current.adbUnauthorized && status.adbUnauthorized) {
+          addLog('warning', 'USB Debugging awaiting RSA authorization on phone screen.');
+        }
+      }
 
-        prevDeviceRef.current = status;
-      });
+      prevDeviceRef.current = status;
+    };
+    applyMonitorStatusRef.current = applyMonitorStatus;
+
+    // 2. Listen for real-time Device Monitor events AND fetch current snapshot on mount (prevents missing initial 350ms broadcast)
+    if (window.electronAPI?.onDeviceMonitorUpdate) {
+      window.electronAPI.onDeviceMonitorUpdate(applyMonitorStatus);
     }
+    window.electronAPI?.getConnectedDevices?.().then(applyMonitorStatus).catch(() => {});
 
     // 3. Listen for 1-Click driver installer progress
     if (window.electronAPI?.onInstallStep) {
@@ -897,6 +910,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     }, 600);
 
     return () => {
+      cancelled = true;
       clearTimeout(initTimer);
       if (window.electronAPI?.removeScanStepListener) {
         window.electronAPI.removeScanStepListener();
@@ -969,6 +983,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     } finally {
       setIsCheckingDriverUpdates(false);
     }
+  };
+
+  const handleRefreshMonitorAndScan = async () => {
+    window.electronAPI?.getConnectedDevices?.().then((s) => applyMonitorStatusRef.current?.(s)).catch(() => {});
+    return handleScan();
   };
 
   const handleScan = async () => {
@@ -1354,6 +1373,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const actionsRef = useRef({});
   actionsRef.current = {
     handleScan,
+    handleRefreshMonitorAndScan,
     handleCheckDriverUpdates,
     handleInstallDrivers,
     handleRebootDevice,
@@ -1368,6 +1388,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
   const stableCallbacks = useMemo(() => ({
     onScan: () => actionsRef.current.handleScan(),
+    onRefreshMonitor: () => actionsRef.current.handleRefreshMonitorAndScan(),
     onCheckDriverUpdates: () => actionsRef.current.handleCheckDriverUpdates(),
     onInstallDrivers: (...args) => actionsRef.current.handleInstallDrivers(...args),
     onOpenPhoneStorage: (...args) => actionsRef.current.handleOpenPhoneStorage(...args),
@@ -1689,7 +1710,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               <Suspense fallback={null}>
                 <DeviceMonitorPage
                   deviceStatus={deviceStatus}
-                  onRefresh={stableCallbacks.onScan}
+                  onRefresh={stableCallbacks.onRefreshMonitor}
                   onNavigateToDrivers={stableCallbacks.navDrivers}
                   onOpenPhoneStorage={stableCallbacks.onOpenPhoneStorage}
                   onRebootBootloader={stableCallbacks.onRebootBootloader}
@@ -1985,7 +2006,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                                       : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
                                   )}>
                                     <span className={cn("w-1.5 h-1.5 rounded-full", deviceStatus.adbOffline ? "bg-amber-500" : "bg-emerald-500")} />
-                                    <span>{deviceStatus.adbOffline ? 'ADB offline' : 'Device ready'}</span>
+                                    <span>{deviceStatus.adbUnauthorized ? 'Authorize USB' : deviceStatus.adbOffline ? 'ADB offline' : 'Device ready'}</span>
                                   </span>
                                   {(deviceStatus.chipset) && (
                                     <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
@@ -1998,7 +2019,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                                   {deviceStatus.model || deviceStatus.brand || 'Android Device'}
                                 </h4>
                                 <p className="text-xs text-neutral-500 dark:text-[#85858b] mt-0.5 flex items-center gap-2 flex-wrap">
-                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">{deviceStatus.mode || 'USB Mode'}</span>
+                                  <span className={cn("font-medium", (deviceStatus.adbOffline || deviceStatus.adbUnauthorized) && !deviceStatus.adb ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400")}>{deviceStatus.mode || 'USB Mode'}</span>
                                   <span>·</span>
                                   <span>{deviceStatus.driverName || 'Driver active'}</span>
                                   <span>·</span>
@@ -2419,6 +2440,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             label="ADB Debugging" 
             connected={deviceStatus.adb} 
             hasError={deviceStatus.adbError}
+            isUnauthorized={deviceStatus.adbUnauthorized}
             isOffline={deviceStatus.adbOffline}
           />
           <MonitorStatus 
@@ -2622,9 +2644,9 @@ function DriverCard({
   );
 }
 
-function MonitorStatus({ label, connected, hasError, isOffline }) {
+function MonitorStatus({ label, connected, hasError, isUnauthorized, isOffline }) {
   const isMissingDriver = hasError && !connected;
-  const statusText = connected ? 'Active' : isMissingDriver ? 'Missing' : isOffline ? 'Offline' : 'Waiting';
+  const statusText = connected ? 'Active' : isMissingDriver ? 'Missing' : isUnauthorized ? 'Auth Req' : isOffline ? 'Offline' : 'Waiting';
 
   return (
     <motion.div

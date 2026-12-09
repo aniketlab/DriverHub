@@ -140,7 +140,7 @@ export function triggerLiquidSheen(element, { delay = 80, duration = 680 } = {})
     return null;
   }
   try {
-    return element.animate(
+    const anim = element.animate(
       [
         { transform: 'translate3d(-120%, 0, 0) skewX(-18deg)', opacity: 0 },
         { transform: 'translate3d(-30%, 0, 0) skewX(-18deg)', opacity: 0.55, offset: 0.25 },
@@ -150,9 +150,16 @@ export function triggerLiquidSheen(element, { delay = 80, duration = 680 } = {})
         duration,
         delay,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'both'
+        fill: 'none'
       }
     );
+    anim.onfinish = () => {
+      try {
+        element.style.opacity = '0';
+        anim.cancel();
+      } catch {}
+    };
+    return anim;
   } catch {
     return null;
   }

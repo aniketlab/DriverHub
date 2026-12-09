@@ -634,6 +634,12 @@ export async function startMirrorSession(options = {}, sender = null) {
 
     serverProc.on('exit', (code) => {
       if (activeSession === sessionObj && !sessionObj.aborted) {
+        const reason = code && code !== 0
+          ? `USB ADB mirror ended unexpectedly (scrcpy exit ${code}). Phone adbd may have dropped.`
+          : 'Mirror stream ended from device.';
+        if (!mirrorSessionInfo.lastError) {
+          mirrorSessionInfo.lastError = reason;
+        }
         appendLog(`scrcpy-server ended (code ${code ?? 0}).`);
         stopMirrorSession(sender).catch(() => {});
       }
@@ -705,6 +711,9 @@ export async function startMirrorSession(options = {}, sender = null) {
 
     videoSocket.on('close', () => {
       if (activeSession === sessionObj && !sessionObj.aborted) {
+        if (!mirrorSessionInfo.lastError) {
+          mirrorSessionInfo.lastError = 'USB video stream closed unexpectedly (device disconnected or ADB session dropped).';
+        }
         stopMirrorSession(sender).catch(() => {});
       }
     });

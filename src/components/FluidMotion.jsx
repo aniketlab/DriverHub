@@ -68,6 +68,7 @@ export function FluidDropletItem({
   ...rest
 }) {
   const sheenRef = useRef(null);
+  const hostRef = useRef(null);
 
   useEffect(() => {
     if (sheen && sheenRef.current) {
@@ -79,6 +80,7 @@ export function FluidDropletItem({
 
   return (
     <motion.div
+      ref={hostRef}
       layout="position"
       variants={dropletItemVariants}
       initial="initial"
@@ -87,9 +89,14 @@ export function FluidDropletItem({
       transition={{
         layout: getCoupledDisplacementTransition(index)
       }}
+      onAnimationStart={() => {
+        if (hostRef.current) hostRef.current.style.willChange = 'transform, opacity';
+      }}
+      onAnimationComplete={() => {
+        if (hostRef.current) hostRef.current.style.willChange = 'auto';
+      }}
       style={{
         transformOrigin: '50% 0%',
-        willChange: 'transform, opacity',
         ...style
       }}
       className={sheen ? `relative ${className}` : className}
@@ -124,9 +131,11 @@ export function FluidSiblingItem({
   ...rest
 }) {
   const displacementTransition = getCoupledDisplacementTransition(index);
+  const itemRef = useRef(null);
 
   return (
     <motion.div
+      ref={itemRef}
       layout="position"
       initial={
         animateMount
@@ -150,10 +159,13 @@ export function FluidSiblingItem({
         y: DROPLET_SPRING,
         layout: displacementTransition
       }}
-      style={{
-        willChange: 'transform',
-        ...style
+      onAnimationStart={() => {
+        if (itemRef.current) itemRef.current.style.willChange = 'transform';
       }}
+      onAnimationComplete={() => {
+        if (itemRef.current) itemRef.current.style.willChange = 'auto';
+      }}
+      style={style}
       className={className}
       {...rest}
     >
@@ -189,16 +201,24 @@ export function FluidSwitchContent({
   children,
   className = ''
 }) {
+  const contentRef = useRef(null);
+
   return (
     <AnimatePresence mode="wait" initial={false} custom={direction}>
       <motion.div
+        ref={contentRef}
         key={contentKey}
         custom={direction}
         variants={fluidContentVariants}
         initial="initial"
         animate="animate"
         exit="exit"
-        style={{ willChange: 'transform, opacity' }}
+        onAnimationStart={() => {
+          if (contentRef.current) contentRef.current.style.willChange = 'transform, opacity';
+        }}
+        onAnimationComplete={() => {
+          if (contentRef.current) contentRef.current.style.willChange = 'auto';
+        }}
         className={className}
       >
         {children}
@@ -449,27 +469,24 @@ export function FluidDialog({
             aria-modal="true"
             data-fluid-modal="true"
             aria-label={typeof title === 'string' ? title : 'Dialog'}
-            initial={{ opacity: 0, scale: 0.91, y: 20, filter: 'blur(6px)' }}
+            initial={{ opacity: 0, scale: 0.92, y: 18 }}
             animate={{
               opacity: 1,
               scale: 1,
               y: 0,
-              filter: 'blur(0px)',
               transition: {
                 ...DROPLET_SPRING,
-                opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
-                filter: { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
               }
             }}
             exit={{
               opacity: 0,
               scale: 0.94,
               y: 12,
-              filter: 'blur(5px)',
               transition: GLASS_EXIT
             }}
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: width, willChange: 'transform, opacity' }}
+            style={{ maxWidth: width }}
             className="w-full max-h-[82vh] rounded-2xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.10] shadow-[0_24px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-neutral-900 dark:text-[#ededed]"
           >
             <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">

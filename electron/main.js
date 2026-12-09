@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { checkAdbStatus, checkDriverStore } from './services/scannerService.js';
-import { checkConnectedDevices } from './services/monitorService.js';
+import { checkConnectedDevices, setOnAdbDaemonWoke } from './services/monitorService.js';
 import { installPackagesBatch } from './services/installerService.js';
 import { getEffectiveManifest } from './services/driverUpdateService.js';
 import { syncDeviceDatabase } from './services/deviceSyncService.js';
@@ -66,12 +66,14 @@ if (process.platform === 'win32') {
 let mainWindow = null;
 let monitorTimer = null;
 let usbEventDebounceTimer = null;
+let usbFollowupTimer = null;
 let lastMonitorPayloadJson = null;
 let lastMonitorProbeAt = 0;
 let lastFullPnpProbeAt = 0;
 let tray = null;
 let isQuitting = false;
 let lastConnectedState = false;
+let lastConnectedNeedsAdbWake = false;
 let lastConnectedModel = null;
 
 function getAppIconPath() {
@@ -191,17 +193,26 @@ function createWindow() {
   });
 
   // Event-driven Windows USB PnP arrival/removal hook (WM_DEVICECHANGE = 0x0219)
-  // Avoids continuous 2.5s PowerShell/WMI polling when system is idle
+  // Avoids continuous 2.5s PowerShell/WMI polling when system is idle, while waking ADB promptly on mode switches
   if (process.platform === 'win32' && typeof mainWindow.hookWindowMessage === 'function') {
     try {
       mainWindow.hookWindowMessage(0x0219, () => {
         if (usbEventDebounceTimer) clearTimeout(usbEventDebounceTimer);
+        if (usbFollowupTimer) clearTimeout(usbFollowupTimer);
         usbEventDebounceTimer = setTimeout(() => {
           runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true });
         }, 320);
+        // Composite mode switches (Charging/MTP -> ADB) often finish WinUSB binding ~900-1400ms after first WM_DEVICECHANGE
+        usbFollowupTimer = setTimeout(() => {
+          runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true });
+        }, 1450);
       });
     } catch {}
   }
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    lastMonitorPayloadJson = null;
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -246,6 +257,7 @@ async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = fals
     showConnectionNotification(lastConnectedModel, false);
   }
   lastConnectedState = Boolean(devices.connected);
+  lastConnectedNeedsAdbWake = Boolean(devices.connected && (devices.adbOffline || devices.adbUnauthorized || devices.mtp) && !devices.adb);
   if (devices.connected && devices.model) {
     lastConnectedModel = devices.model;
   }
@@ -253,12 +265,12 @@ async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = fals
 
 function scheduleNextMonitorTick() {
   if (monitorTimer) clearTimeout(monitorTimer);
-  const delayMs = lastConnectedState ? 3500 : 8000;
+  const delayMs = lastConnectedNeedsAdbWake ? 2000 : (lastConnectedState ? 3500 : 8000);
   monitorTimer = setTimeout(async () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       // Pause passive background polling while window is minimized or hidden to tray
       if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
-        await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false });
+        await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: lastConnectedNeedsAdbWake });
       }
       scheduleNextMonitorTick();
     }
@@ -267,6 +279,9 @@ function scheduleNextMonitorTick() {
 
 function startDeviceMonitoring() {
   if (monitorTimer) clearTimeout(monitorTimer);
+  setOnAdbDaemonWoke(() => {
+    runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: true });
+  });
   setTimeout(() => {
     runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true }).finally(() => {
       scheduleNextMonitorTick();
@@ -385,9 +400,18 @@ function setupIpc() {
     }
   });
 
-  // Get current device status immediately
+  // Get current device status immediately and sync deduplication baseline
   ipcMain.handle('get-connected-devices', async () => {
-    return await checkConnectedDevices({ allowColdAdbSpawn: true, allowPnpFallback: true });
+    const devices = await checkConnectedDevices({ allowColdAdbSpawn: true, allowPnpFallback: true });
+    if (devices && typeof devices === 'object') {
+      lastMonitorPayloadJson = JSON.stringify(devices);
+      lastConnectedState = Boolean(devices.connected);
+      lastConnectedNeedsAdbWake = Boolean(devices.connected && (devices.adbOffline || devices.adbUnauthorized || devices.mtp) && !devices.adb);
+      if (devices.connected && devices.model) {
+        lastConnectedModel = devices.model;
+      }
+    }
+    return devices;
   });
 
   // Open folder in Windows File Explorer
@@ -755,6 +779,7 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {
   if (monitorTimer) clearTimeout(monitorTimer);
   if (usbEventDebounceTimer) clearTimeout(usbEventDebounceTimer);
+  if (usbFollowupTimer) clearTimeout(usbFollowupTimer);
   const settings = loadSettings();
   if (!settings.minimizeToTray || isQuitting) {
     if (process.platform !== 'darwin') {

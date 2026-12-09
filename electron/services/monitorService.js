@@ -55,11 +55,38 @@ function getScriptPath() {
 }
 
 let inFlightCheckPromise = null;
+let adbStartPromise = null;
+let onAdbDaemonWokeCallback = null;
 let lastKnownPhysicalDevice = null;
 let cachedAdbExe = null;
 let cachedAdbExeAt = 0;
 let cachedFastbootExe = null;
 let cachedFastbootExeAt = 0;
+
+export function setOnAdbDaemonWoke(callback) {
+  onAdbDaemonWokeCallback = typeof callback === 'function' ? callback : null;
+}
+
+function triggerBackgroundAdbWake() {
+  if (adbStartPromise) return adbStartPromise;
+  adbStartPromise = (async () => {
+    try {
+      const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
+      await execFilePromise(adbExe, ['start-server'], { timeout: 14000, windowsHide: true });
+      return await isAdbServerRunning(5037);
+    } catch {
+      return false;
+    } finally {
+      adbStartPromise = null;
+      if (onAdbDaemonWokeCallback) {
+        setTimeout(() => {
+          try { onAdbDaemonWokeCallback(); } catch {}
+        }, 120);
+      }
+    }
+  })();
+  return adbStartPromise;
+}
 
 // Caches to avoid hammering USB sockets & adbd on device
 const fastbootCache = new Map(); // serial -> { product, manufacturer, unlocked, isUserspace }
@@ -289,11 +316,11 @@ async function checkFastbootDirect() {
   return null;
 }
 
-// Ultra-fast direct ADB query (< 50ms) without cmd.exe wrapper or multi-timeout stalls
-async function checkAdbDirect() {
+// Ultra-fast direct ADB query (< 50ms warm; allows cold daemon spin-up time when needed)
+async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
   try {
     const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
-    const { stdout } = await execFilePromise(adbExe, ['devices', '-l'], { timeout: 1500 });
+    const { stdout } = await execFilePromise(adbExe, ['devices', '-l'], { timeout: timeoutMs });
     const lines = String(stdout || '').split('\n');
 
     for (const line of lines) {
@@ -444,21 +471,29 @@ async function checkAdbDirect() {
           }
         }
 
-        let batteryDisplay = 'Charging';
-        if (batteryInfo.level) {
-          batteryDisplay = `${batteryInfo.level} • ${batteryInfo.status}`;
+        let batteryDisplay = null;
+        if (state === 'device') {
+          batteryDisplay = batteryInfo.level ? `${batteryInfo.level} • ${batteryInfo.status}` : 'Charging';
+        } else {
+          batteryDisplay = 'USB Powered';
         }
 
-        const modeLabel = state === 'device'
+        const isAuthorized = state === 'device';
+        const isUnauthorized = state === 'unauthorized';
+        const isOffline = state === 'offline';
+
+        const modeLabel = isAuthorized
           ? 'ADB Debugging'
-          : state === 'unauthorized'
-            ? 'ADB (Unauthorized)'
+          : isUnauthorized
+            ? 'ADB (Authorize USB Prompt)'
             : 'ADB (Offline · Reconnect USB)';
 
         return {
           connected: true,
-          adb: true,
-          adbAuthorized: state === 'device',
+          adb: isAuthorized,
+          adbAuthorized: isAuthorized,
+          adbUnauthorized: isUnauthorized,
+          adbOffline: isUnauthorized || isOffline,
           fastboot: false,
           mtk: false,
           mtp: false,
@@ -467,10 +502,14 @@ async function checkAdbDirect() {
           model: resolved.model || rawModel || 'Android Device',
           rawModel: rawModel || serial,
           serial,
-          androidVersion: androidVersion || 'Android',
+          androidVersion: isAuthorized
+            ? (androidVersion || 'Android')
+            : (isUnauthorized ? 'Tap Allow USB Debugging' : 'ADB Offline (Authorize Phone)'),
           battery: batteryDisplay,
-          bootloaderState,
-          storage: storageInfo ? `${storageInfo.free} free of ${storageInfo.total}` : 'Internal Storage',
+          bootloaderState: isAuthorized ? bootloaderState : null,
+          storage: isAuthorized
+            ? (storageInfo ? `${storageInfo.free} free of ${storageInfo.total}` : 'Internal Storage')
+            : null,
           usbSpeed: 'USB 3.0',
           driverName: 'Android Composite ADB Interface'
         };
@@ -506,12 +545,15 @@ async function doCheckConnectedDevices(options = {}) {
   } = options;
 
   let adbOfflineDetected = false;
+  let adbStartingInBackground = false;
   try {
-    // Tier 1: Check native ADB daemon directly (< 50ms, 100% accurate)
-    // Skip cold-spawning adb fork-server on idle polls when port 5037 is inactive and no USB event occurred
-    const canQueryAdb = allowColdAdbSpawn || (await isAdbServerRunning(5037));
-    if (canQueryAdb) {
-      const directAdbResult = await checkAdbDirect();
+    // Tier 1: Only query adb.exe directly when port 5037 daemon is already awake (< 95ms).
+    // Never block UI detection for 5s on cold adb fork-server start; Tier 2 PnP detects in < 900ms and wakes adb in background.
+    const adbDaemonUp = await isAdbServerRunning(5037);
+    let queriedAdbInTier1 = false;
+    if (adbDaemonUp) {
+      queriedAdbInTier1 = true;
+      const directAdbResult = await checkAdbDirect({ timeoutMs: 2500 });
       if (directAdbResult) {
         return directAdbResult;
       }
@@ -548,7 +590,7 @@ async function doCheckConnectedDevices(options = {}) {
     const { stdout } = await execFilePromise(
       'powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', effectiveScript],
-      { timeout: 8000 }
+      { timeout: 8000, windowsHide: true }
     );
     
     const trimmed = stdout.trim();
@@ -663,6 +705,25 @@ async function doCheckConnectedDevices(options = {}) {
     const hasDriverError = Boolean(qualcommDriverError || fastbootDriverError || mtkDriverError || unisocDriverError || adbDriverError || genericDriverError);
     const isConnected = hasUsbPhysical || hasAdb || hasFastboot || hasMtk || hasQualcomm || hasUnisoc || hasMtp || !!parsed.Model;
 
+    // If PnP spotted a live healthy ADB interface:
+    // - If ADB daemon is already up (or came up while PnP ran), re-query immediately (< 95ms) to catch newly switched ADB interfaces.
+    // - If ADB daemon is NOT running yet, launch non-blocking `adb start-server` (14s timeout so Defender/cold init completes) so RSA prompt pops automatically!
+    if (hasAdb && !adbDriverError) {
+      const daemonReadyNow = await isAdbServerRunning(5037);
+      if (daemonReadyNow) {
+        const wakeResult = await checkAdbDirect({ timeoutMs: 2500 });
+        if (wakeResult) {
+          return wakeResult;
+        }
+        if (!adbOfflineDetected && !queriedAdbInTier1) {
+          adbOfflineDetected = await checkAdbStatusInternal();
+        }
+      } else if (allowColdAdbSpawn || !adbStartPromise) {
+        triggerBackgroundAdbWake();
+        adbStartingInBackground = true;
+      }
+    }
+
     let detectedMode = 'USB Connected';
     if (hasQualcomm) {
       detectedMode = qualcommDriverError ? 'Qualcomm EDL (Driver Error ⚠️)' : 'Qualcomm EDL Mode (9008)';
@@ -675,9 +736,11 @@ async function doCheckConnectedDevices(options = {}) {
     } else if (hasAdb) {
       detectedMode = adbDriverError
         ? 'ADB (Driver Missing ⚠️)'
-        : adbOfflineDetected
-          ? 'ADB (Offline · Re-authorize USB)'
-          : 'ADB Interface (Pending Shell)';
+        : adbStartingInBackground
+          ? 'ADB Interface (Starting Daemon...)'
+          : adbOfflineDetected
+            ? 'ADB (Offline · Re-authorize USB)'
+            : 'ADB Interface (Pending Shell)';
     } else if (hasMtp) {
       detectedMode = 'File Transfer (MTP)';
     } else if (isConnected) {
@@ -844,7 +907,7 @@ async function doCheckConnectedDevices(options = {}) {
       driverName: parsed.DriverName || (hasQualcomm ? 'Qualcomm HS-USB QDLoader 9008' : (hasMtk ? 'MediaTek USB Port' : (hasUnisoc ? 'Unisoc SPRD Diag Port' : (hasMtp ? 'MTP USB Device' : (hasFastboot ? 'Android Bootloader Interface' : 'Android USB Driver'))))),
       storage: storageDisplay,
       battery: isConnected ? 'USB Powered' : null,
-      androidVersion: hasFastboot ? 'Fastboot Bootloader' : (adbShellPending ? 'ADB Offline (Authorize Phone)' : (hasMtp ? 'File Transfer (MTP)' : null)),
+      androidVersion: hasFastboot ? 'Fastboot Bootloader' : (adbStartingInBackground ? 'Starting ADB Server...' : (adbShellPending ? 'ADB Offline (Authorize Phone)' : (hasMtp ? 'File Transfer (MTP)' : null))),
       bootloaderState: hasFastboot ? 'Fastboot Bootloader' : null
     };
   } catch (err) {
