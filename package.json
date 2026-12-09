@@ -22,6 +22,7 @@
   "build": {
     "appId": "com.driverhub.app",
     "productName": "Driver Hub",
+    "copyright": "Copyright © 2026 Aniket Sharma",
     "publish": [
       {
         "provider": "github",
@@ -43,6 +44,7 @@
       "electron/services/detectDevices.ps1"
     ],
     "win": {
+      "publisherName": "Aniket Sharma",
       "target": [
         "nsis",
         "portable"

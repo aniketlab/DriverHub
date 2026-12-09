@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import crypto from 'crypto';
 import { exec, execFile, spawn } from 'child_process';
 import util from 'util';
 import electronPkg from 'electron';
@@ -95,6 +96,48 @@ export function selectReleaseAsset(assets = [], isPortable = false) {
   const picked = setupAsset || portableAsset || null;
   const assetKind = picked ? (picked === setupAsset ? 'setup' : 'portable') : null;
   return { picked, assetKind, setupAsset, portableAsset };
+}
+
+function normalizeAssetName(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '.');
+}
+
+async function resolveExpectedAssetSha256(assets = [], pickedAsset = null) {
+  if (!pickedAsset) return null;
+
+  const directDigest = typeof pickedAsset.digest === 'string'
+    ? pickedAsset.digest.trim().replace(/^sha256:/i, '')
+    : '';
+  if (/^[a-f0-9]{64}$/i.test(directDigest)) {
+    return directDigest.toLowerCase();
+  }
+
+  const checksumAsset = (Array.isArray(assets) ? assets : []).find(
+    (a) => a && typeof a.name === 'string' && /^sha256sums?\.txt$/i.test(a.name.trim()) && a.browser_download_url
+  );
+  if (!checksumAsset) return null;
+
+  try {
+    const res = await fetch(checksumAsset.browser_download_url, {
+      headers: { 'User-Agent': 'DriverHub-Desktop-App' },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!res.ok) return null;
+
+    const text = await res.text();
+    const targetNorm = normalizeAssetName(pickedAsset.name);
+    for (const rawLine of text.split(/\r?\n/)) {
+      const m = rawLine.trim().match(/^([a-f0-9]{64})\s+\*?(.+)$/i);
+      if (!m) continue;
+      if (normalizeAssetName(m[2]) === targetNorm) {
+        return m[1].toLowerCase();
+      }
+    }
+  } catch {}
+  return null;
 }
 
 function formatCommitHeadline(rawMsg) {
@@ -259,6 +302,7 @@ export async function checkForAppUpdates() {
     const { picked, assetKind } = selectReleaseAsset(data.assets, buildCtx.isPortable);
 
     if (hasNewer) {
+      const expectedSha256 = await resolveExpectedAssetSha256(data.assets, picked);
       const fallbackName = buildCtx.isPortable
         ? `Driver-Hub-Portable-${tagName}.exe`
         : `Driver-Hub-Setup-${tagName}.exe`;
@@ -278,6 +322,7 @@ export async function checkForAppUpdates() {
         downloadUrl: picked ? picked.browser_download_url : data.html_url,
         assetName: picked ? picked.name : fallbackName,
         assetSize: picked ? picked.size : 0,
+        expectedSha256,
         hasInstaller: Boolean(picked),
         repoUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`
       };
@@ -314,9 +359,9 @@ export async function checkForAppUpdates() {
 }
 
 /**
- * Download OTA update file into atomic .part staging file with live progress streaming
+ * Download OTA update file into atomic .part staging file with live progress streaming and optional SHA-256 verification
  */
-export async function downloadUpdateFile(downloadUrl, assetName, sender) {
+export async function downloadUpdateFile(downloadUrl, assetName, sender, expectedSha256 = null) {
   if (!downloadUrl) {
     throw new Error('No download URL provided for update.');
   }
@@ -328,6 +373,7 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
   const safeName = path.basename(assetName || `DriverHub-Update-${Date.now()}.exe`).replace(/[<>:"/\\|?*]/g, '_');
   const targetPath = path.join(UPDATES_DIR, safeName);
   const partPath = `${targetPath}.part`;
+  const hasher = crypto.createHash('sha256');
 
   try {
     const res = await fetch(downloadUrl, {
@@ -352,8 +398,10 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
       const { done, value } = await reader.read();
       if (done) break;
 
-      transferred += value.length;
-      if (!fileStream.write(Buffer.from(value))) {
+      const chunkBuf = Buffer.from(value);
+      hasher.update(chunkBuf);
+      transferred += chunkBuf.length;
+      if (!fileStream.write(chunkBuf)) {
         await new Promise((resolve) => fileStream.once('drain', resolve));
       }
 
@@ -382,6 +430,16 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
       fileStream.on('error', reject);
     });
 
+    const actualSha256 = hasher.digest('hex').toLowerCase();
+    const normalizedExpected = typeof expectedSha256 === 'string' && /^[a-f0-9]{64}$/i.test(expectedSha256.trim())
+      ? expectedSha256.trim().toLowerCase()
+      : null;
+
+    if (normalizedExpected && actualSha256 !== normalizedExpected) {
+      try { fs.unlinkSync(partPath); } catch {}
+      throw new Error(`Update integrity check failed (expected ${normalizedExpected.slice(0, 12)}..., got ${actualSha256.slice(0, 12)}...).`);
+    }
+
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
@@ -397,11 +455,19 @@ export async function downloadUpdateFile(downloadUrl, assetName, sender) {
       });
       sender.send('update:downloaded', {
         filePath: targetPath,
-        assetName: safeName
+        assetName: safeName,
+        sha256: actualSha256,
+        verified: Boolean(normalizedExpected)
       });
     }
 
-    return { success: true, filePath: targetPath, assetName: safeName };
+    return {
+      success: true,
+      filePath: targetPath,
+      assetName: safeName,
+      sha256: actualSha256,
+      verified: Boolean(normalizedExpected)
+    };
   } catch (err) {
     console.error('Update download error:', err);
     try {

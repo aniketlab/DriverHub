@@ -614,8 +614,8 @@ function setupIpc() {
   });
 
   ipcMain.handle('app:download-update', async (event, payload) => {
-    const { downloadUrl, assetName } = payload || {};
-    return await downloadUpdateFile(downloadUrl, assetName, event.sender);
+    const { downloadUrl, assetName, expectedSha256 } = payload || {};
+    return await downloadUpdateFile(downloadUrl, assetName, event.sender, expectedSha256 || null);
   });
 
   ipcMain.handle('app:install-update', async (event, payload) => {

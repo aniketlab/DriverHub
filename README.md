@@ -273,6 +273,7 @@ flowchart TD
    - **`Driver.Hub.Setup.1.4.5.exe`** — Standard Windows Installer (recommended, supports automatic Setup updates)
    - **`Driver.Hub.1.4.5.exe`** — Portable single-file executable (runs directly without installation)
 2. Launch **Driver Hub** (grant Administrator UAC when prompted so PnPUtil can write to DriverStore).
+   > **First-Time Windows SmartScreen Note:** Fresh open-source `.exe` builds do not yet carry a paid Authenticode certificate, so Windows Defender SmartScreen may show *"Windows protected your PC"* once on first launch. Every installer is compiled publicly via GitHub Actions with verifiable [`SHA256SUMS.txt`](https://github.com/aniketlab/DriverHub/releases/latest) hashes — verify with `Get-FileHash <file>.exe -Algorithm SHA256`, then click **More info → Run anyway**.
 3. Connect your Android device via USB, run **Scan PC**, or explore **Device Explorer**, **Screen Mirror**, and **Power Toolbox**.
 4. Found a bug, driver quirk, or device idea? **[Open an Issue](https://github.com/aniketlab/DriverHub/issues/new/choose)**!
 
@@ -383,8 +384,8 @@ Full license texts and component notices are available in [`THIRD_PARTY_NOTICES.
 
 ## ❓ Frequently Asked Questions
 
-**Is this open-source Android Driver Hub safe, and is it related to commercial PC "driver updater" apps?**  
-Yes — `aniketlab/DriverHub` is 100% open-source under the MIT License, built transparently via GitHub Actions, and designed exclusively for **Android USB/ADB/Fastboot/flashing drivers and device diagnostics**. It is completely unrelated to third-party Windows PC driver-updater bloatware.
+**Is this open-source Android Driver Hub safe, and why can Windows SmartScreen show "Unknown publisher" on first download?**  
+Yes — `aniketlab/DriverHub` is 100% open-source under the MIT License, built transparently via GitHub Actions (with published `SHA256SUMS.txt` checksums and SHA-256 verified OTA downloads), and designed exclusively for **Android USB/ADB/Fastboot/flashing drivers and device diagnostics**. Windows SmartScreen shows *"Windows protected your PC"* for new unsigned open-source `.exe` downloads until file reputation builds or open-source code signing is attached — you can inspect the full source code, verify the SHA-256 hash against the GitHub Release, and click **More info → Run anyway** safely.
 
 **Which Android chipset & OEM drivers can Driver Hub install on Windows 10 & Windows 11?**  
 One-click `pnputil.exe` DriverStore injection (with an automatic Windows System Restore Point) covers **Google & Multi-OEM WinUSB** (Pixel, Xiaomi, OnePlus, OPPO, Realme), **Samsung Mobile USB** (ADB + Odin Download Mode), **MediaTek (`MTK` BROM & VCOM Preloader)**, **Qualcomm HS-USB QDLoader `9008` EDL**, **Unisoc / Spreadtrum (`SPD`)**, **Motorola**, **Daynix `UsbDk` x64**, and **Google Android Platform-Tools (`adb`, `fastboot`)**.

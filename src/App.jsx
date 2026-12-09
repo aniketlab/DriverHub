@@ -531,7 +531,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     try {
       const res = await window.electronAPI?.downloadUpdate?.({
         downloadUrl: info.downloadUrl,
-        assetName: info.assetName
+        assetName: info.assetName,
+        expectedSha256: info.expectedSha256 || null
       });
       if (res?.filePath) {
         setUpdateState(prev => ({
@@ -540,7 +541,9 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
           progress: 100,
           downloadedFilePath: res.filePath
         }));
-        addLog('success', `Update ${info.latestVersion} downloaded cleanly. Ready to restart & apply.`);
+        addLog('success', res?.verified
+          ? `Update ${info.latestVersion} downloaded and SHA-256 verified. Ready to restart & apply.`
+          : `Update ${info.latestVersion} downloaded cleanly. Ready to restart & apply.`);
       }
     } catch (err) {
       setUpdateState(prev => ({
