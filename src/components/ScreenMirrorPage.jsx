@@ -29,6 +29,7 @@ import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { haptic } from '../utils/soundEffects';
+import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -346,10 +347,15 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   }, []);
 
   useEffect(() => {
+    setPowerIdleLock('mirror', Boolean(mirrorStatus.running));
+    return () => setPowerIdleLock('mirror', false);
+  }, [mirrorStatus.running]);
+
+  useEffect(() => {
     if (!isActive || !isAdbReady || mirrorStatus.running) return undefined;
     refreshStatus();
     const hzPoll = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if ((typeof document !== 'undefined' && document.hidden) || isEcoPowerMode()) return;
       refreshStatus();
     }, 6000);
     return () => clearInterval(hzPoll);

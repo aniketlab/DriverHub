@@ -54,6 +54,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   windowIsMaximized: () => ipcRenderer.invoke('window:is-maximized'),
   onWindowMaximizedChanged: (callback) => ipcRenderer.on('window:maximized-changed', (_e, val) => callback(Boolean(val))),
   removeWindowMaximizedListener: () => ipcRenderer.removeAllListeners('window:maximized-changed'),
+  windowGetActivityState: () => ipcRenderer.invoke('window:get-activity-state'),
+  onWindowActivityChanged: (callback) => {
+    const handler = (_e, val) => callback(val);
+    ipcRenderer.on('window:activity-changed', handler);
+    return () => ipcRenderer.removeListener('window:activity-changed', handler);
+  },
 
   // Phase 3: Screen Mirror (scrcpy) APIs
   getMirrorStatus: () => ipcRenderer.invoke('mirror:status'),

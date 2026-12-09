@@ -19,6 +19,7 @@ import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSwitchContent } from './FluidMotion';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
+import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -118,6 +119,11 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
     }
   };
 
+  useEffect(() => {
+    setPowerIdleLock('platform-tools-op', Boolean(terminalRunning || serverBusy || isInstallingAdb));
+    return () => setPowerIdleLock('platform-tools-op', false);
+  }, [terminalRunning, serverBusy, isInstallingAdb]);
+
   // Fetch status & auto-refresh server status ONLY while Platform Tools tab is active and visible
   useEffect(() => {
     if (!isActive) return undefined;
@@ -126,7 +132,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
     handleRunCommand('adb devices', true);
 
     const interval = setInterval(async () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if ((typeof document !== 'undefined' && document.hidden) || isEcoPowerMode()) return;
       try {
         if (window.electronAPI?.getPlatformToolsStatus) {
           const res = await window.electronAPI.getPlatformToolsStatus();

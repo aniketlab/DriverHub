@@ -180,16 +180,40 @@ function createWindow() {
     }
   });
 
+  const emitWindowActivityState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window:activity-changed', {
+      visible: mainWindow.isVisible(),
+      focused: mainWindow.isFocused(),
+      minimized: mainWindow.isMinimized()
+    });
+  };
+
   mainWindow.on('show', () => {
+    emitWindowActivityState();
     triggerMonitorRefreshOnWake();
   });
 
+  mainWindow.on('hide', () => {
+    emitWindowActivityState();
+  });
+
+  mainWindow.on('minimize', () => {
+    emitWindowActivityState();
+  });
+
   mainWindow.on('restore', () => {
+    emitWindowActivityState();
     triggerMonitorRefreshOnWake();
   });
 
   mainWindow.on('focus', () => {
+    emitWindowActivityState();
     triggerMonitorRefreshOnWake();
+  });
+
+  mainWindow.on('blur', () => {
+    emitWindowActivityState();
   });
 
   // Event-driven Windows USB PnP arrival/removal hook (WM_DEVICECHANGE = 0x0219)
@@ -558,6 +582,17 @@ function setupIpc() {
 
   ipcMain.handle('window:is-maximized', () => {
     return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
+  });
+
+  ipcMain.handle('window:get-activity-state', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { visible: false, focused: false, minimized: false };
+    }
+    return {
+      visible: mainWindow.isVisible(),
+      focused: mainWindow.isFocused(),
+      minimized: mainWindow.isMinimized()
+    };
   });
 
   // Windows UAC Elevation APIs

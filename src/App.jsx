@@ -49,6 +49,7 @@ import { resetScrollContainerImmediate } from './utils/originScrollEngine';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
 import { applyLiquidGlass } from './utils/liquidGlass';
+import { initPowerIdleManager, setPowerIdleLock, wakePowerIdle } from './utils/powerIdleManager';
 
 const loadDeviceMonitorPage = () => import('./components/DeviceMonitorPage').then(m => ({ default: m.DeviceMonitorPage }));
 const loadDriversPage = () => import('./components/DriversPage').then(m => ({ default: m.DriversPage }));
@@ -94,6 +95,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   }, []);
 
   const notifyToast = useCallback(({ uniqueID, type = 'info', body, autoHideDuration = 3500, actionLabel, onAction }) => {
+    wakePowerIdle();
     const toastId = uniqueID || `${Date.now()}-${Math.random()}`;
     const updatedAt = Date.now();
     setToasts((prev) => {
@@ -160,6 +162,17 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const [copiedLogs, setCopiedLogs] = useState(false);
 
   // Mount tabs lazily on first visit and warm secondary chunks during idle after startup
+  useEffect(() => initPowerIdleManager(), []);
+
+  useEffect(() => {
+    setPowerIdleLock('scan', isScanning);
+    setPowerIdleLock('install', Boolean(installingTarget));
+    return () => {
+      setPowerIdleLock('scan', false);
+      setPowerIdleLock('install', false);
+    };
+  }, [isScanning, installingTarget]);
+
   useEffect(() => {
     if (!activeTab) return;
     setVisitedTabs(prev => {
@@ -794,6 +807,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         return;
       }
       prevDeviceJsonRef.current = nextJson;
+      wakePowerIdle();
       setDeviceStatus(status);
 
       const wasConnected = prevDeviceRef.current.connected;

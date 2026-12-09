@@ -768,6 +768,19 @@ html.dark[data-glass-mode="off"] {
   animation: dhBadgeAura 2.4s ease-in-out infinite;
 }
 
+/* Smart Eco Idle: pause endless decorative keyframes when hidden, unfocused, or unattended.
+   Liquid Glass blur, translucency, layout, active spinners, and motion phase stay 100% intact. */
+html[data-power-mode="eco"] .dh-svg-radar,
+html[data-power-mode="eco"] .dh-html-float-phone,
+html[data-power-mode="eco"] .dh-svg-float-plug,
+html[data-power-mode="eco"] .dh-svg-soft-pulse,
+html[data-power-mode="eco"] .dh-svg-badge-aura,
+html[data-power-mode="eco"] .animate-pulse,
+html[data-power-mode="eco"] .animate-ping,
+html[data-power-mode="eco"] .animate-bounce {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dh-svg-radar,
   .dh-html-float-phone,
