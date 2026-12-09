@@ -38,31 +38,42 @@ const DEFAULT_SETTINGS = {
   downloadFolder: DRIVERS_DIR
 };
 
+let cachedAdminStatus = null;
+let cachedSettings = null;
+
 export function isUserAdmin() {
+  if (cachedAdminStatus !== null) return cachedAdminStatus;
   try {
     execSync('net session', { stdio: 'ignore' });
-    return true;
+    cachedAdminStatus = true;
   } catch {
-    return false;
+    cachedAdminStatus = false;
   }
+  return cachedAdminStatus;
 }
 
 export function loadSettings() {
+  if (cachedSettings) {
+    return { ...cachedSettings };
+  }
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-      return { ...DEFAULT_SETTINGS, ...parsed };
+      cachedSettings = { ...DEFAULT_SETTINGS, ...parsed };
+      return { ...cachedSettings };
     }
   } catch (err) {
     console.warn('Could not read settings file, using defaults:', err.message);
   }
-  return { ...DEFAULT_SETTINGS };
+  cachedSettings = { ...DEFAULT_SETTINGS };
+  return { ...cachedSettings };
 }
 
 export function saveSettings(newSettings) {
   try {
     const current = loadSettings();
     const merged = { ...current, ...newSettings };
+    cachedSettings = { ...merged };
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2), 'utf8');
 
     // Apply start with Windows if changed
@@ -86,6 +97,7 @@ export function saveSettings(newSettings) {
 
 export function resetSettingsToDefault() {
   try {
+    cachedSettings = { ...DEFAULT_SETTINGS };
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2), 'utf8');
     try {
       app.setLoginItemSettings({ openAtLogin: false });

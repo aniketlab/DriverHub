@@ -130,27 +130,24 @@ export function FluidSiblingItem({
       layout="position"
       initial={
         animateMount
-          ? { opacity: 0, scale: 0.94, y: 12, filter: 'blur(5px)' }
+          ? { opacity: 0, scale: 0.95, y: 10 }
           : false
       }
       animate={{
         opacity: 1,
         scale: 1,
-        y: 0,
-        filter: 'blur(0px)'
+        y: 0
       }}
       exit={{
         opacity: 0,
-        scale: 0.94,
+        scale: 0.95,
         y: -8,
-        filter: 'blur(5px)',
-        transition: { duration: 0.18, ease: [0.32, 0, 0.24, 1] }
+        transition: { duration: 0.16, ease: [0.32, 0, 0.24, 1] }
       }}
       transition={{
-        opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+        opacity: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
         scale: DROPLET_SPRING,
         y: DROPLET_SPRING,
-        filter: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
         layout: displacementTransition
       }}
       style={{
@@ -249,10 +246,36 @@ export function FluidAccordion({ isOpen, children, className = '', innerClassNam
   );
 }
 
+const sharedScrollObservers = new WeakMap();
+
+function getSharedScrollObserver(scrollRoot) {
+  const key = scrollRoot || document.documentElement;
+  let pool = sharedScrollObservers.get(key);
+  if (!pool) {
+    const callbacks = new Map();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const handler = callbacks.get(entry.target);
+          if (handler) handler(entry);
+        }
+      },
+      {
+        root: scrollRoot || null,
+        rootMargin: '0px 0px -10px 0px',
+        threshold: 0.08
+      }
+    );
+    pool = { io, callbacks };
+    sharedScrollObservers.set(key, pool);
+  }
+  return pool;
+}
+
 /**
  * High-performance OriginOS scroll-into-view card reveal wrapper (zero React re-renders).
- * Runs purely on the GPU compositor thread via IntersectionObserver + WAAPI when items
- * glide into the viewport during scrolling, staying solid on initial mount.
+ * Shares one IntersectionObserver per scroll container and animates pure compositor
+ * transform + opacity via WAAPI without blur render-target allocations.
  */
 export function FluidScrollCard({
   as: Component = 'div',
@@ -270,109 +293,101 @@ export function FluidScrollCard({
     }
 
     const scrollRoot = findNearestOverflowYBox(el.parentElement);
+    const { io, callbacks } = getSharedScrollObserver(scrollRoot);
     let hasSeenVisibleRoot = false;
     let wasOutOfView = false;
     let activeAnim = null;
     let lastAnimTime = -Infinity;
     let lastAnimScrollTop = -1;
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const now = performance.now();
-          const currentTop = scrollRoot ? scrollRoot.scrollTop : 0;
-          const rootVisible = !scrollRoot || Boolean(entry.rootBounds && entry.rootBounds.height > 0);
-          if (!rootVisible) {
-            hasSeenVisibleRoot = false;
-            wasOutOfView = false;
-            lastAnimTime = -Infinity;
-            lastAnimScrollTop = -1;
-            continue;
-          }
-          if (!hasSeenVisibleRoot) {
-            hasSeenVisibleRoot = true;
-            if (!entry.isIntersecting) {
-              wasOutOfView = true;
-              continue;
-            }
-            if (!isContainerActivelyScrolling(scrollRoot, 550)) {
-              wasOutOfView = false;
-              continue;
-            }
-            wasOutOfView = false;
-          } else {
-            if (!entry.isIntersecting) {
-              const deltaSinceAnim =
-                lastAnimScrollTop >= 0 ? Math.abs(currentTop - lastAnimScrollTop) : Infinity;
-              const animSelfTriggered =
-                lastAnimTime > 0 && (deltaSinceAnim < 32 || now - lastAnimTime < 560);
-              if (!animSelfTriggered || deltaSinceAnim >= 56) {
-                wasOutOfView = true;
-                lastAnimScrollTop = -1;
-              }
-              continue;
-            }
-            if (!wasOutOfView) {
-              continue;
-            }
-            wasOutOfView = false;
-          }
-
-          // Never re-animate the same resting scroll position or outside active scrolling
-          if (!isContainerActivelyScrolling(scrollRoot, 550)) {
-            continue;
-          }
-          if (
-            lastAnimTime > 0 &&
-            (now - lastAnimTime < 380 ||
-              (lastAnimScrollTop >= 0 && Math.abs(currentTop - lastAnimScrollTop) < 28))
-          ) {
-            continue;
-          }
-
-          lastAnimTime = now;
-          lastAnimScrollTop = currentTop;
-
-          const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0;
-          const dir = getContainerScrollDirection(scrollRoot);
-          const fromTopEdge = entry.boundingClientRect.top < rootTop + 56 || dir < 0;
-          const startY = fromTopEdge ? -14 : 18;
-          const delay = consumeScrollRevealDelay(scrollRoot);
-
-          try {
-            activeAnim?.cancel?.();
-            activeAnim = el.animate(
-              [
-                {
-                  transform: `translate3d(0, ${startY}px, 0) scale3d(0.97, 0.97, 1)`,
-                  opacity: 0.45,
-                  filter: 'blur(1.5px)'
-                },
-                {
-                  transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
-                  opacity: 1,
-                  filter: 'blur(0px)'
-                }
-              ],
-              {
-                duration: 300,
-                delay,
-                easing: 'cubic-bezier(0.18, 1.15, 0.32, 1)'
-              }
-            );
-          } catch {}
-        }
-      },
-      {
-        root: scrollRoot || null,
-        rootMargin: '0px 0px -10px 0px',
-        threshold: 0.08
+    const handleEntry = (entry) => {
+      const now = performance.now();
+      const currentTop = scrollRoot ? scrollRoot.scrollTop : 0;
+      const rootVisible = !scrollRoot || Boolean(entry.rootBounds && entry.rootBounds.height > 0);
+      if (!rootVisible) {
+        hasSeenVisibleRoot = false;
+        wasOutOfView = false;
+        lastAnimTime = -Infinity;
+        lastAnimScrollTop = -1;
+        return;
       }
-    );
+      if (!hasSeenVisibleRoot) {
+        hasSeenVisibleRoot = true;
+        if (!entry.isIntersecting) {
+          wasOutOfView = true;
+          return;
+        }
+        if (!isContainerActivelyScrolling(scrollRoot, 550)) {
+          wasOutOfView = false;
+          return;
+        }
+        wasOutOfView = false;
+      } else {
+        if (!entry.isIntersecting) {
+          const deltaSinceAnim =
+            lastAnimScrollTop >= 0 ? Math.abs(currentTop - lastAnimScrollTop) : Infinity;
+          const animSelfTriggered =
+            lastAnimTime > 0 && (deltaSinceAnim < 32 || now - lastAnimTime < 560);
+          if (!animSelfTriggered || deltaSinceAnim >= 56) {
+            wasOutOfView = true;
+            lastAnimScrollTop = -1;
+          }
+          return;
+        }
+        if (!wasOutOfView) {
+          return;
+        }
+        wasOutOfView = false;
+      }
 
+      // Never re-animate the same resting scroll position or outside active scrolling
+      if (!isContainerActivelyScrolling(scrollRoot, 550)) {
+        return;
+      }
+      if (
+        lastAnimTime > 0 &&
+        (now - lastAnimTime < 380 ||
+          (lastAnimScrollTop >= 0 && Math.abs(currentTop - lastAnimScrollTop) < 28))
+      ) {
+        return;
+      }
+
+      lastAnimTime = now;
+      lastAnimScrollTop = currentTop;
+
+      const rootTop = entry.rootBounds ? entry.rootBounds.top : 0;
+      const dir = getContainerScrollDirection(scrollRoot);
+      const fromTopEdge = entry.boundingClientRect.top < rootTop + 56 || dir < 0;
+      const startY = fromTopEdge ? -12 : 16;
+      const delay = consumeScrollRevealDelay(scrollRoot);
+
+      try {
+        activeAnim?.cancel?.();
+        activeAnim = el.animate(
+          [
+            {
+              transform: `translate3d(0, ${startY}px, 0) scale3d(0.975, 0.975, 1)`,
+              opacity: 0.5
+            },
+            {
+              transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+              opacity: 1
+            }
+          ],
+          {
+            duration: 280,
+            delay,
+            easing: 'cubic-bezier(0.18, 1.15, 0.32, 1)'
+          }
+        );
+      } catch {}
+    };
+
+    callbacks.set(el, handleEntry);
     io.observe(el);
     return () => {
-      io.disconnect();
+      callbacks.delete(el);
+      io.unobserve(el);
       activeAnim?.cancel?.();
     };
   }, []);

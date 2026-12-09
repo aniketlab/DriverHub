@@ -23,7 +23,7 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-export function DeviceMonitorPage({
+export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   deviceStatus,
   onRefresh,
   onNavigateToDrivers,
@@ -171,29 +171,24 @@ export function DeviceMonitorPage({
                 
                 {/* Device Centerpiece (Animated Phone + USB Plug Readiness) */}
                 <div className="relative w-44 h-44 flex items-center justify-center mb-6">
-                  <svg viewBox="0 0 200 200" className="w-full h-full relative z-10">
+                  <svg viewBox="0 0 200 200" className="w-full h-full absolute inset-0 pointer-events-none">
                     {/* Symmetrical Guide Rings */}
                     <circle cx="100" cy="100" r="76" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
-                    <circle cx="100" cy="100" r="56" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="4 4">
-                      <animate attributeName="strokeDashoffset" values="0; 16" dur="6s" repeatCount="indefinite" />
-                    </circle>
+                    <circle cx="100" cy="100" r="56" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="4 4" />
 
                     {/* Expanding Radar Signal Ring */}
-                    <circle cx="100" cy="100" r="42" fill="none" stroke="#10B981" strokeWidth="1">
-                      <animate attributeName="r" values="40; 76" dur="3.2s" repeatCount="indefinite" />
-                      <animate attributeName="strokeOpacity" values="0.35; 0" dur="3.2s" repeatCount="indefinite" />
-                    </circle>
+                    <circle cx="100" cy="100" r="76" fill="none" stroke="#10B981" strokeWidth="1" className="dh-svg-radar" />
+                  </svg>
 
-                    {/* Phone + Cable Group (Gentle floating motion) */}
+                  <svg viewBox="0 0 200 200" className="w-full h-full relative z-10 dh-html-float-phone">
+                    {/* Phone + Cable Group */}
                     <g>
-                      <animateTransform attributeName="transform" type="translate" values="0 0; 0 -3; 0 0" dur="3.2s" repeatCount="indefinite" />
 
                       <rect x="84.5" y="66" width="31" height="52" rx="6.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.6" />
                       <rect x="87.5" y="69" width="25" height="46" rx="4.5" fill="#FAFAFA" className="fill-neutral-50 dark:fill-[#141415] stroke-neutral-200 dark:stroke-white/[0.08]" stroke="#E4E4E7" strokeWidth="0.8" />
                       <rect x="94.5" y="67.8" width="11" height="1.4" rx="0.7" fill="#A1A1AA" />
 
-                      <g opacity="0.9">
-                        <animate attributeName="opacity" values="0.45; 1; 0.45" dur="2.4s" repeatCount="indefinite" />
+                      <g className="dh-svg-soft-pulse">
                         <line x1="100" y1="81" x2="100" y2="97" stroke="#10B981" strokeWidth="1.4" strokeLinecap="round" />
                         <path d="M 97.5 83.5 L 100 80 L 102.5 83.5 Z" fill="#10B981" />
                         <path d="M 100 89.5 L 95.5 86 L 95.5 83" fill="none" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
@@ -206,12 +201,9 @@ export function DeviceMonitorPage({
                       <rect x="94.5" y="110.5" width="11" height="0.8" rx="0.4" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
                       <rect x="96" y="116.8" width="8" height="1.2" rx="0.6" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
 
-                      {/* Animated Connecting USB-C Plug */}
+                      {/* Connecting USB-C Plug */}
                       <g>
-                        <animateTransform attributeName="transform" type="translate" values="0 3; 0 -2; 0 3" dur="2.2s" repeatCount="indefinite" />
-                        <line x1="100" y1="119" x2="100" y2="128" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2">
-                          <animate attributeName="strokeDashoffset" values="0; 8" dur="1.2s" repeatCount="indefinite" />
-                        </line>
+                        <line x1="100" y1="119" x2="100" y2="128" stroke="#10B981" strokeWidth="1.4" strokeDasharray="2 2" />
                         <rect x="96.8" y="128" width="6.4" height="6.5" rx="1.4" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.1" />
                         <line x1="98.5" y1="130.5" x2="101.5" y2="130.5" stroke="#10B981" strokeWidth="0.8" />
                         <line x1="100" y1="134.5" x2="100" y2="140" stroke="#A1A1AA" strokeWidth="1.6" strokeLinecap="round" />
@@ -302,13 +294,10 @@ export function DeviceMonitorPage({
                         <circle 
                           cx="80" 
                           cy="74" 
-                          r="10" 
+                          r="11" 
                           fill={hasError ? "#F59E0B" : "#10B981"} 
-                          fillOpacity="0.16"
-                        >
-                          <animate attributeName="r" values="9; 12.5; 9" dur="2.4s" repeatCount="indefinite" />
-                          <animate attributeName="fillOpacity" values="0.2; 0.05; 0.2" dur="2.4s" repeatCount="indefinite" />
-                        </circle>
+                          className="dh-svg-badge-aura"
+                        />
 
                         <circle 
                           cx="80" 
@@ -369,9 +358,8 @@ export function DeviceMonitorPage({
                           strokeWidth="1" 
                           strokeDasharray="1.8 2.5" 
                           strokeLinecap="round"
-                        >
-                          <animate attributeName="strokeDashoffset" values="0; -8.6" dur="1s" repeatCount="indefinite" />
-                        </line>
+                          className="dh-svg-soft-pulse"
+                        />
                       </g>
                     </svg>
                   </div>
@@ -1054,7 +1042,7 @@ export function DeviceMonitorPage({
       </FluidDialog>
     </div>
   );
-}
+});
 
 function ModeCard({ icon, iconBg, title, subtitle, active, hasError, isConnected }) {
   const statusText = active ? 'Active' : hasError ? 'Missing' : isConnected ? 'Idle' : 'Waiting';

@@ -2,13 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import net from 'net';
-import { exec } from 'child_process';
+import { exec, execFile } from 'child_process';
 import util from 'util';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const execPromise = util.promisify(exec);
+const execFilePromise = util.promisify(execFile);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const CONFIG_PATH = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'config.json');
@@ -51,16 +52,32 @@ export function getPlatformToolsDir() {
   return DEFAULT_TOOLS_PATH;
 }
 
-export async function isDirectoryInUserPath(targetDir) {
+let cachedUserPathResult = null;
+let cachedUserPathTarget = null;
+let cachedUserPathAt = 0;
+
+export async function isDirectoryInUserPath(targetDir, { force = false } = {}) {
+  const now = Date.now();
+  if (!force && cachedUserPathTarget === targetDir && cachedUserPathResult !== null && now - cachedUserPathAt < 15000) {
+    return cachedUserPathResult;
+  }
+
   try {
-    const psCmd = `powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path', 'User')"`;
-    const { stdout } = await execPromise(psCmd, { timeout: 4000 });
-    const paths = (stdout || '')
+    const { stdout } = await execFilePromise('reg.exe', ['query', 'HKCU\\Environment', '/v', 'Path'], { timeout: 2500 });
+    const match = (stdout || '').match(/\bPath\s+REG_(?:EXPAND_)?SZ\s+(.+)/i);
+    const rawPath = match ? match[1].trim() : '';
+    const paths = rawPath
       .split(';')
       .map((p) => p.trim().toLowerCase())
       .filter(Boolean);
-    return paths.includes(targetDir.toLowerCase());
+    cachedUserPathTarget = targetDir;
+    cachedUserPathResult = paths.includes(targetDir.toLowerCase());
+    cachedUserPathAt = now;
+    return cachedUserPathResult;
   } catch {
+    cachedUserPathTarget = targetDir;
+    cachedUserPathResult = false;
+    cachedUserPathAt = now;
     return false;
   }
 }
@@ -170,7 +187,7 @@ export async function toggleSystemPath(enable) {
       `;
     }
     await execPromise(`powershell -NoProfile -Command "${psScript.replace(/\n/g, ' ')}"`, { timeout: 6000 });
-    const inPath = await isDirectoryInUserPath(toolsDir);
+    const inPath = await isDirectoryInUserPath(toolsDir, { force: true });
     return { success: true, inPath };
   } catch (err) {
     return { success: false, error: err.message };

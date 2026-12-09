@@ -64,7 +64,11 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.driverhub.app');
 }
 let mainWindow = null;
-let monitorInterval = null;
+let monitorTimer = null;
+let usbEventDebounceTimer = null;
+let lastMonitorPayloadJson = null;
+let lastMonitorProbeAt = 0;
+let lastFullPnpProbeAt = 0;
 let tray = null;
 let isQuitting = false;
 let lastConnectedState = false;
@@ -174,37 +178,100 @@ function createWindow() {
     }
   });
 
+  mainWindow.on('show', () => {
+    triggerMonitorRefreshOnWake();
+  });
+
+  mainWindow.on('restore', () => {
+    triggerMonitorRefreshOnWake();
+  });
+
+  mainWindow.on('focus', () => {
+    triggerMonitorRefreshOnWake();
+  });
+
+  // Event-driven Windows USB PnP arrival/removal hook (WM_DEVICECHANGE = 0x0219)
+  // Avoids continuous 2.5s PowerShell/WMI polling when system is idle
+  if (process.platform === 'win32' && typeof mainWindow.hookWindowMessage === 'function') {
+    try {
+      mainWindow.hookWindowMessage(0x0219, () => {
+        if (usbEventDebounceTimer) clearTimeout(usbEventDebounceTimer);
+        usbEventDebounceTimer = setTimeout(() => {
+          runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true });
+        }, 320);
+      });
+    } catch {}
+  }
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
 
-function startDeviceMonitoring() {
-  if (monitorInterval) clearInterval(monitorInterval);
-  
-  // Poll USB PnP devices every 2.5 seconds
-  monitorInterval = setInterval(async () => {
-    const settings = loadSettings();
-    if (!settings.autoDetectDevices) return;
+function triggerMonitorRefreshOnWake() {
+  if (Date.now() - lastMonitorProbeAt < 2500) return;
+  runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true });
+}
 
+async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = false } = {}) {
+  const settings = loadSettings();
+  if (!settings.autoDetectDevices) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const now = Date.now();
+  const isSafetyPnpDue = now - lastFullPnpProbeAt >= 30000;
+  const shouldRunPnp = forcePnp || isSafetyPnpDue || Boolean(lastConnectedState);
+
+  lastMonitorProbeAt = now;
+  if (shouldRunPnp) {
+    lastFullPnpProbeAt = now;
+  }
+
+  const devices = await checkConnectedDevices({
+    allowColdAdbSpawn: allowColdAdbSpawn || forcePnp || Boolean(lastConnectedState),
+    allowPnpFallback: shouldRunPnp
+  });
+  if (devices === null || !mainWindow || mainWindow.isDestroyed()) return;
+
+  const payloadJson = JSON.stringify(devices);
+  if (payloadJson !== lastMonitorPayloadJson) {
+    lastMonitorPayloadJson = payloadJson;
+    mainWindow.webContents.send('device-monitor-update', devices);
+  }
+
+  // Check for device connection transitions for notifications
+  if (devices.connected && !lastConnectedState) {
+    showConnectionNotification(devices.model, true);
+  } else if (!devices.connected && lastConnectedState) {
+    showConnectionNotification(lastConnectedModel, false);
+  }
+  lastConnectedState = Boolean(devices.connected);
+  if (devices.connected && devices.model) {
+    lastConnectedModel = devices.model;
+  }
+}
+
+function scheduleNextMonitorTick() {
+  if (monitorTimer) clearTimeout(monitorTimer);
+  const delayMs = lastConnectedState ? 3500 : 8000;
+  monitorTimer = setTimeout(async () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      const devices = await checkConnectedDevices();
-      if (devices !== null) {
-        mainWindow.webContents.send('device-monitor-update', devices);
-
-        // Check for device connection transitions for notifications
-        if (devices.connected && !lastConnectedState) {
-          showConnectionNotification(devices.model, true);
-        } else if (!devices.connected && lastConnectedState) {
-          showConnectionNotification(lastConnectedModel, false);
-        }
-        lastConnectedState = Boolean(devices.connected);
-        if (devices.connected && devices.model) {
-          lastConnectedModel = devices.model;
-        }
+      // Pause passive background polling while window is minimized or hidden to tray
+      if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
+        await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false });
       }
+      scheduleNextMonitorTick();
     }
-  }, 2500);
+  }, delayMs);
+}
+
+function startDeviceMonitoring() {
+  if (monitorTimer) clearTimeout(monitorTimer);
+  setTimeout(() => {
+    runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true }).finally(() => {
+      scheduleNextMonitorTick();
+    });
+  }, 1200);
 }
 
 function setupIpc() {
@@ -228,7 +295,7 @@ function setupIpc() {
     sender.send('scan-step', { target: 'samsung', state: 'scanning' });
     sender.send('scan-step', { target: 'samsung_usb', state: 'scanning' });
     await delay(300);
-    const driverStore = await checkDriverStore(manifest);
+    const driverStore = await checkDriverStore(manifest, { forceRefresh: true });
     sender.send('scan-step', { target: 'google', state: 'done', data: driverStore.google });
     sender.send('scan-step', { target: 'samsung', state: 'done', data: driverStore.samsung });
     if (driverStore.packages) {
@@ -320,7 +387,7 @@ function setupIpc() {
 
   // Get current device status immediately
   ipcMain.handle('get-connected-devices', async () => {
-    return await checkConnectedDevices();
+    return await checkConnectedDevices({ allowColdAdbSpawn: true, allowPnpFallback: true });
   });
 
   // Open folder in Windows File Explorer
@@ -651,21 +718,23 @@ app.whenReady().then(() => {
       const settings = loadSettings();
       if (settings.checkForDriverUpdates !== false) {
         const manifest = await getEffectiveManifest({ forceRefresh: true });
-        const adb = await checkAdbStatus(manifest);
-        const store = await checkDriverStore(manifest);
-        const packages = { adb, ...(store.packages || {}) };
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('drivers:updates-checked', {
-            online: Boolean(manifest?.online),
-            source: manifest?.source,
-            updatedAt: manifest?.updatedAt,
-            checkedAt: manifest?.checkedAt,
-            packages
-          });
+        if (manifest?.online) {
+          const adb = await checkAdbStatus(manifest);
+          const store = await checkDriverStore(manifest);
+          const packages = { adb, ...(store.packages || {}) };
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('drivers:updates-checked', {
+              online: Boolean(manifest?.online),
+              source: manifest?.source,
+              updatedAt: manifest?.updatedAt,
+              checkedAt: manifest?.checkedAt,
+              packages
+            });
+          }
         }
       }
     } catch {}
-  }, 5000);
+  }, 9000);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -684,7 +753,8 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (monitorInterval) clearInterval(monitorInterval);
+  if (monitorTimer) clearTimeout(monitorTimer);
+  if (usbEventDebounceTimer) clearTimeout(usbEventDebounceTimer);
   const settings = loadSettings();
   if (!settings.minimizeToTray || isQuitting) {
     if (process.platform !== 'darwin') {

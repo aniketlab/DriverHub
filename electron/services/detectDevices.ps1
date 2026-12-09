@@ -115,35 +115,38 @@ if ($activeDevices.Count -gt 0) {
     }
 }
 
-# Probe MTP Storage info (Name, Total, Free, Path) and Portable Device Friendly Name
+# Probe MTP Storage info (Name, Total, Free, Path) only when a WPD (MTP) interface is attached
 $storageData = $null
-try {
-    $shell = New-Object -ComObject Shell.Application
-    $thisPC = $shell.Namespace(17)
-    $portableDevice = $thisPC.Items() | Where-Object { 
-        $_.Name -notmatch 'Local Disk|New Volume|Kali|CD Drive|DVD Drive|^[A-Z]:' 
-    } | Select-Object -First 1
+$hasWpdDevice = $activeDevices | Where-Object { $_.PNPClass -eq 'WPD' }
+if ($hasWpdDevice) {
+    try {
+        $shell = New-Object -ComObject Shell.Application
+        $thisPC = $shell.Namespace(17)
+        $portableDevice = $thisPC.Items() | Where-Object { 
+            $_.Name -notmatch 'Local Disk|New Volume|Kali|CD Drive|DVD Drive|^[A-Z]:' 
+        } | Select-Object -First 1
 
-    if ($portableDevice) {
-        if (-not $phoneModel -and $portableDevice.Name) {
-            $phoneModel = $portableDevice.Name
-        }
-        $folder = $portableDevice.GetFolder
-        $firstSub = $folder.Items() | Select-Object -First 1
-        if ($firstSub) {
-            $totalSize = $folder.GetDetailsOf($firstSub, 2)
-            $freeSpace = $folder.GetDetailsOf($firstSub, 3)
-            $pctFull = $folder.GetDetailsOf($firstSub, 4)
-            $storageData = [PSCustomObject]@{
-                Name    = $firstSub.Name
-                Total   = $totalSize
-                Free    = $freeSpace
-                Percent = $pctFull
-                Path    = $firstSub.Path
+        if ($portableDevice) {
+            if (-not $phoneModel -and $portableDevice.Name) {
+                $phoneModel = $portableDevice.Name
+            }
+            $folder = $portableDevice.GetFolder
+            $firstSub = $folder.Items() | Select-Object -First 1
+            if ($firstSub) {
+                $totalSize = $folder.GetDetailsOf($firstSub, 2)
+                $freeSpace = $folder.GetDetailsOf($firstSub, 3)
+                $pctFull = $folder.GetDetailsOf($firstSub, 4)
+                $storageData = [PSCustomObject]@{
+                    Name    = $firstSub.Name
+                    Total   = $totalSize
+                    Free    = $freeSpace
+                    Percent = $pctFull
+                    Path    = $firstSub.Path
+                }
             }
         }
-    }
-} catch {}
+    } catch {}
+}
 
 $output = [PSCustomObject]@{
     Devices    = @($activeDevices | Select-Object @{Name="FriendlyName"; Expression={$_.Name}}, @{Name="InstanceId"; Expression={$_.DeviceID}}, @{Name="PNPClass"; Expression={$_.PNPClass}}, Status, ConfigManagerErrorCode, @{Name="Description"; Expression={$_.Description}})

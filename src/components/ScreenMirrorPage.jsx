@@ -63,11 +63,12 @@ function concatUint8(a, b) {
   return out;
 }
 
-export function ScreenMirrorPage({
+export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   deviceStatus,
   onNavigateToMonitor,
   onNotifyToast,
-  addLog
+  addLog,
+  isActive = false
 }) {
   const { t } = useLanguage();
   const [mirrorStatus, setMirrorStatus] = useState({
@@ -345,13 +346,14 @@ export function ScreenMirrorPage({
   }, []);
 
   useEffect(() => {
-    if (!isAdbReady || mirrorStatus.running) return;
+    if (!isActive || !isAdbReady || mirrorStatus.running) return undefined;
     refreshStatus();
     const hzPoll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       refreshStatus();
     }, 6000);
     return () => clearInterval(hzPoll);
-  }, [isAdbReady, mirrorStatus.running, refreshStatus]);
+  }, [isActive, isAdbReady, mirrorStatus.running, refreshStatus]);
 
   useEffect(() => {
     if (!isExpandedStage) return;
@@ -1218,4 +1220,4 @@ export function ScreenMirrorPage({
       </div>
     </div>
   );
-}
+});

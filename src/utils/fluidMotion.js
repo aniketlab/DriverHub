@@ -66,32 +66,27 @@ export function getStaggeredItemTransition(index = 0) {
 export const dropletItemVariants = {
   initial: {
     opacity: 0,
-    scale: 0.9,
-    y: -14,
-    filter: 'blur(8px)'
+    scale: 0.94,
+    y: -12
   },
   animate: {
     opacity: 1,
     scale: 1,
     y: 0,
-    filter: 'blur(0px)',
     transition: {
       scale: DROPLET_SPRING,
       y: DROPLET_SPRING,
-      opacity: { duration: 0.24, delay: 0.035, ease: [0.22, 1, 0.36, 1] },
-      filter: { duration: 0.28, delay: 0.025, ease: [0.22, 1, 0.36, 1] }
+      opacity: { duration: 0.22, delay: 0.025, ease: [0.22, 1, 0.36, 1] }
     }
   },
   exit: {
     opacity: 0,
-    scale: 0.91,
-    y: -10,
-    filter: 'blur(8px)',
+    scale: 0.94,
+    y: -8,
     transition: {
-      scale: { duration: 0.2, ease: [0.32, 0, 0.24, 1] },
-      y: { duration: 0.2, ease: [0.32, 0, 0.24, 1] },
-      opacity: { duration: 0.16, ease: [0.32, 0, 0.24, 1] },
-      filter: { duration: 0.18, ease: [0.32, 0, 0.24, 1] }
+      scale: { duration: 0.18, ease: [0.32, 0, 0.24, 1] },
+      y: { duration: 0.18, ease: [0.32, 0, 0.24, 1] },
+      opacity: { duration: 0.15, ease: [0.32, 0, 0.24, 1] }
     }
   }
 };
@@ -100,31 +95,27 @@ export const dropletItemVariants = {
 export const fluidContentVariants = {
   initial: (direction = 0) => ({
     opacity: 0,
-    x: direction > 0 ? 18 : direction < 0 ? -18 : 0,
-    y: direction === 0 ? 10 : 0,
-    scale: 0.975,
-    filter: 'blur(5px)'
+    x: direction > 0 ? 16 : direction < 0 ? -16 : 0,
+    y: direction === 0 ? 8 : 0,
+    scale: 0.98
   }),
   animate: {
     opacity: 1,
     x: 0,
     y: 0,
     scale: 1,
-    filter: 'blur(0px)',
     transition: {
       x: DROPLET_SPRING,
       y: DROPLET_SPRING,
       scale: LIQUID_SPRING,
-      opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-      filter: { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+      opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
     }
   },
   exit: (direction = 0) => ({
     opacity: 0,
-    x: direction > 0 ? -14 : direction < 0 ? 14 : 0,
-    y: direction === 0 ? -8 : 0,
-    scale: 0.975,
-    filter: 'blur(4px)',
+    x: direction > 0 ? -12 : direction < 0 ? 12 : 0,
+    y: direction === 0 ? -6 : 0,
+    scale: 0.98,
     transition: GLASS_EXIT
   })
 };

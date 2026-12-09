@@ -132,7 +132,7 @@ function formatSyncTime(iso) {
   }
 }
 
-export function DeviceExplorerPage({
+export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
   packageStates = {},
   isInstalling = false,
   onInstallDrivers,
@@ -471,7 +471,7 @@ export function DeviceExplorerPage({
                         setSelectedDevice(item);
                       }}
                       className={cn(
-                        'w-full text-left bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:scale-[0.995]',
+                        'dh-scroll-card w-full text-left bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:scale-[0.995]',
                         isSelected
                           ? 'border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.05]'
                           : 'border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.16] dark:hover:border-white/[0.16]'
@@ -676,4 +676,4 @@ export function DeviceExplorerPage({
       </div>
     </div>
   );
-}
+});

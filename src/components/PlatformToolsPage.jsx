@@ -25,7 +25,7 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-export function PlatformToolsPage({
+export const PlatformToolsPage = React.memo(function PlatformToolsPage({
   deviceStatus,
   isInstalling = false,
   installingTarget = null,
@@ -34,7 +34,8 @@ export function PlatformToolsPage({
   onScan,
   onNavigateToDashboard,
   onNavigateToDeviceMonitor,
-  addLog = () => {}
+  addLog = () => {},
+  isActive = false
 }) {
   const { t } = useLanguage();
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -117,26 +118,37 @@ export function PlatformToolsPage({
     }
   };
 
-  // On mount: fetch status AND auto-run REAL adb devices (no mockup!)
+  // Fetch status & auto-refresh server status ONLY while Platform Tools tab is active and visible
   useEffect(() => {
+    if (!isActive) return undefined;
+
     loadStatus();
     handleRunCommand('adb devices', true);
 
-    // Auto-refresh server status every 4 seconds
     const interval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
         if (window.electronAPI?.getPlatformToolsStatus) {
           const res = await window.electronAPI.getPlatformToolsStatus();
           if (res) {
-            setStatus(prev => ({
-              ...prev,
-              serverRunning: res.serverRunning,
-              inPath: typeof res.inPath === 'boolean' ? res.inPath : prev.inPath,
-              autoUpdate: typeof res.autoUpdate === 'boolean' ? res.autoUpdate : prev.autoUpdate,
-              installed: res.installed,
-              path: res.path,
-              tools: res.tools
-            }));
+            setStatus(prev => {
+              const unchanged =
+                prev.serverRunning === res.serverRunning &&
+                prev.installed === res.installed &&
+                prev.path === res.path &&
+                (typeof res.inPath !== 'boolean' || prev.inPath === res.inPath) &&
+                (typeof res.autoUpdate !== 'boolean' || prev.autoUpdate === res.autoUpdate);
+              if (unchanged) return prev;
+              return {
+                ...prev,
+                serverRunning: res.serverRunning,
+                inPath: typeof res.inPath === 'boolean' ? res.inPath : prev.inPath,
+                autoUpdate: typeof res.autoUpdate === 'boolean' ? res.autoUpdate : prev.autoUpdate,
+                installed: res.installed,
+                path: res.path,
+                tools: res.tools
+              };
+            });
             try {
               if (typeof res.inPath === 'boolean') localStorage.setItem('driverhub_pt_inpath', String(res.inPath));
               if (typeof res.autoUpdate === 'boolean') localStorage.setItem('driverhub_pt_autoupdate', String(res.autoUpdate));
@@ -147,22 +159,23 @@ export function PlatformToolsPage({
     }, 4000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [isActive]);
 
-  // When device connection changes: automatically refresh terminal output with real adb devices
+  // When device connection changes (only while active): automatically refresh terminal output
   useEffect(() => {
+    if (!isActive) return;
     if (prevDeviceRef.current !== (deviceStatus?.serial || (deviceStatus?.adb ? 'adb' : 'none'))) {
       prevDeviceRef.current = deviceStatus?.serial || (deviceStatus?.adb ? 'adb' : 'none');
       handleRunCommand(deviceStatus?.fastboot ? 'fastboot devices' : 'adb devices', true);
     }
-  }, [deviceStatus?.serial, deviceStatus?.connected, deviceStatus?.adb, deviceStatus?.fastboot]);
+  }, [isActive, deviceStatus?.serial, deviceStatus?.connected, deviceStatus?.adb, deviceStatus?.fastboot]);
 
-  // When global installation finishes, refresh local status
+  // When global installation finishes (while active), refresh local status
   useEffect(() => {
-    if (!isInstalling) {
+    if (isActive && !isInstalling) {
       loadStatus();
     }
-  }, [isInstalling]);
+  }, [isActive, isInstalling]);
 
   // 1. Toggle PATH
   const handleTogglePath = async () => {
@@ -700,4 +713,4 @@ export function PlatformToolsPage({
       </div>
     </div>
   );
-}
+});

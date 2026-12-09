@@ -113,7 +113,7 @@ const getCachedSettings = (currentTheme) => {
   return defaults;
 };
 
-export function SettingsPage({
+export const SettingsPage = React.memo(function SettingsPage({
   theme,
   onThemeChange,
   isAdmin: propIsAdmin,
@@ -1611,4 +1611,4 @@ export function SettingsPage({
 
     </div>
   );
-}
+});

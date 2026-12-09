@@ -1,5 +1,6 @@
 import { exec } from 'child_process';
 import util from 'util';
+import net from 'net';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -12,19 +13,28 @@ const execPromise = util.promisify(exec);
 
 const SCRIPT_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'scripts');
 const stagedScriptPath = path.join(SCRIPT_DIR, 'detectDevices.ps1');
+const CONFIG_PATH = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'config.json');
 
 let scriptSynced = false;
 function getScriptPath() {
+  if (scriptSynced && fs.existsSync(stagedScriptPath)) {
+    return stagedScriptPath;
+  }
+
   const bundled = path.join(__dirname, 'detectDevices.ps1');
   try {
     if (!fs.existsSync(SCRIPT_DIR)) fs.mkdirSync(SCRIPT_DIR, { recursive: true });
     if (fs.existsSync(bundled)) {
       fs.copyFileSync(bundled, stagedScriptPath);
+      scriptSynced = true;
       return stagedScriptPath;
     }
   } catch {}
 
-  if (fs.existsSync(stagedScriptPath)) return stagedScriptPath;
+  if (fs.existsSync(stagedScriptPath)) {
+    scriptSynced = true;
+    return stagedScriptPath;
+  }
 
   if (process.resourcesPath) {
     const unpacked = path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'services', 'detectDevices.ps1');
@@ -42,24 +52,69 @@ function getScriptPath() {
 
 let isChecking = false;
 let lastKnownPhysicalDevice = null;
+let cachedAdbExe = null;
+let cachedAdbExeAt = 0;
+let cachedFastbootExe = null;
+let cachedFastbootExeAt = 0;
 
 // Caches to avoid hammering USB sockets & adbd on device
 const fastbootCache = new Map(); // serial -> { product, manufacturer, unlocked, isUserspace }
 const adbStaticCache = new Map(); // serial -> { androidVersion, bootloaderState }
 const adbDynamicCache = new Map(); // serial -> { batteryInfo, storageInfo, lastChecked }
 
-// Dynamically discover candidate ADB executable paths
+function getConfiguredPlatformToolsDir() {
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+      if (cfg?.platformToolsPath && fs.existsSync(cfg.platformToolsPath)) {
+        return cfg.platformToolsPath;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function isAdbServerRunning(port = 5037) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    socket.setTimeout(350);
+    socket.on('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.on('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.on('error', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.connect(port, '127.0.0.1');
+  });
+}
+
+// Dynamically discover candidate ADB executable paths (consistent with platformToolsService to prevent server-killing conflicts)
 function getAdbExecutable() {
+  const now = Date.now();
+  if (cachedAdbExe && now - cachedAdbExeAt < 15000) {
+    return cachedAdbExe;
+  }
+
+  const customDir = getConfiguredPlatformToolsDir();
   const candidates = [
-    'C:\\platform-tools-latest-windows\\adb.exe',
+    customDir ? path.join(customDir, 'adb.exe') : null,
     path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'platform-tools', 'adb.exe'),
     path.join(__dirname, '..', 'bin', 'platform-tools', 'adb.exe'),
+    'C:\\platform-tools-latest-windows\\adb.exe',
     path.join(os.homedir(), 'Downloads', 'platform-tools', 'adb.exe'),
     path.join(os.homedir(), 'Downloads', 'Programs', 'POCO M7 Plus', 'platform-tools', 'adb.exe'),
-  ];
+  ].filter(Boolean);
 
   if (process.resourcesPath) {
-    candidates.push(
+    candidates.splice(
+      3,
+      0,
       path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'bin', 'platform-tools', 'adb.exe'),
       path.join(process.resourcesPath, 'electron', 'bin', 'platform-tools', 'adb.exe')
     );
@@ -67,23 +122,36 @@ function getAdbExecutable() {
 
   for (const c of candidates) {
     if (fs.existsSync(c)) {
-      return `"${c}"`;
+      cachedAdbExe = `"${c}"`;
+      cachedAdbExeAt = now;
+      return cachedAdbExe;
     }
   }
+  cachedAdbExe = 'adb';
+  cachedAdbExeAt = now;
   return 'adb';
 }
 
 function getFastbootExecutable() {
+  const now = Date.now();
+  if (cachedFastbootExe && now - cachedFastbootExeAt < 15000) {
+    return cachedFastbootExe;
+  }
+
+  const customDir = getConfiguredPlatformToolsDir();
   const candidates = [
-    'C:\\platform-tools-latest-windows\\fastboot.exe',
+    customDir ? path.join(customDir, 'fastboot.exe') : null,
     path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'platform-tools', 'fastboot.exe'),
     path.join(__dirname, '..', 'bin', 'platform-tools', 'fastboot.exe'),
+    'C:\\platform-tools-latest-windows\\fastboot.exe',
     path.join(os.homedir(), 'Downloads', 'platform-tools', 'fastboot.exe'),
     path.join(os.homedir(), 'Downloads', 'Programs', 'POCO M7 Plus', 'platform-tools', 'fastboot.exe'),
-  ];
+  ].filter(Boolean);
 
   if (process.resourcesPath) {
-    candidates.push(
+    candidates.splice(
+      3,
+      0,
       path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'bin', 'platform-tools', 'fastboot.exe'),
       path.join(process.resourcesPath, 'electron', 'bin', 'platform-tools', 'fastboot.exe')
     );
@@ -91,9 +159,13 @@ function getFastbootExecutable() {
 
   for (const c of candidates) {
     if (fs.existsSync(c)) {
-      return `"${c}"`;
+      cachedFastbootExe = `"${c}"`;
+      cachedFastbootExeAt = now;
+      return cachedFastbootExe;
     }
   }
+  cachedFastbootExe = 'fastboot';
+  cachedFastbootExeAt = now;
   return 'fastboot';
 }
 
@@ -359,18 +431,44 @@ async function checkAdbDirect() {
   return null;
 }
 
-async function doCheckConnectedDevices() {
+async function doCheckConnectedDevices(options = {}) {
+  const {
+    allowColdAdbSpawn = true,
+    allowPnpFallback = true
+  } = options;
+
   try {
     // Tier 1: Check native ADB daemon directly (< 50ms, 100% accurate)
-    const directAdbResult = await checkAdbDirect();
-    if (directAdbResult) {
-      return directAdbResult;
+    // Skip cold-spawning adb fork-server on idle polls when port 5037 is inactive and no USB event occurred
+    const canQueryAdb = allowColdAdbSpawn || (await isAdbServerRunning(5037));
+    if (canQueryAdb) {
+      const directAdbResult = await checkAdbDirect();
+      if (directAdbResult) {
+        return directAdbResult;
+      }
     }
 
+    const wasNonAdbConnected = Boolean(lastKnownDevice?.connected && !lastKnownDevice?.adb);
+
     // Tier 1.5: Check native Fastboot directly (< 50ms, 100% accurate)
-    const directFastbootResult = await checkFastbootDirect();
-    if (directFastbootResult) {
-      return directFastbootResult;
+    if (allowPnpFallback || (wasNonAdbConnected && lastKnownDevice?.fastboot)) {
+      const directFastbootResult = await checkFastbootDirect();
+      if (directFastbootResult) {
+        return directFastbootResult;
+      }
+    }
+
+    if (!allowPnpFallback && !wasNonAdbConnected) {
+      return {
+        connected: false,
+        adb: false,
+        fastboot: false,
+        mtk: false,
+        mtp: false,
+        brand: null,
+        model: null,
+        mode: null
+      };
     }
 
     // Tier 2: Query Windows USB PnP (For Fastboot, MTK BROM, Preloader, VCOM, MTP, Charging)
@@ -679,14 +777,14 @@ async function doCheckConnectedDevices() {
 let consecutiveDisconnects = 0;
 let lastKnownDevice = null;
 
-export async function checkConnectedDevices() {
+export async function checkConnectedDevices(options = {}) {
   if (isChecking) {
     return null; // Avoid overlapping executions
   }
   isChecking = true;
 
   try {
-    const rawResult = await doCheckConnectedDevices();
+    const rawResult = await doCheckConnectedDevices(options);
     if (rawResult && rawResult.connected) {
       consecutiveDisconnects = 0;
       lastKnownDevice = rawResult;
@@ -694,9 +792,9 @@ export async function checkConnectedDevices() {
     }
 
     // Debounce temporary connection loss during USB mode switch / plug handshake / sleep
-    // Require 3 consecutive confirmed disconnect polls (~7.5s) before broadcasting unplug
+    // Require 3 consecutive confirmed disconnect polls before broadcasting unplug (or immediate when hardware event confirmed)
     consecutiveDisconnects++;
-    if (consecutiveDisconnects < 3 && lastKnownDevice && lastKnownDevice.connected) {
+    if (!options.forceImmediateDisconnect && consecutiveDisconnects < 3 && lastKnownDevice && lastKnownDevice.connected) {
       return lastKnownDevice;
     }
 

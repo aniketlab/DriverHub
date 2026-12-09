@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { flushSync } from 'react-dom';
 import { 
   Download, 
@@ -30,7 +30,6 @@ import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Button } from '@astryxdesign/core/Button';
-import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { createStaticSource } from '@astryxdesign/core/Typeahead';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
@@ -47,16 +46,27 @@ import {
 } from './components/FluidMotion';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './utils/fluidMotion';
 import { resetScrollContainerImmediate } from './utils/originScrollEngine';
-import { DeviceMonitorPage } from './components/DeviceMonitorPage';
-import { DeviceExplorerPage } from './components/DeviceExplorerPage';
-import { DriversPage } from './components/DriversPage';
-import { PlatformToolsPage } from './components/PlatformToolsPage';
-import { SettingsPage } from './components/SettingsPage';
-import { ScreenMirrorPage } from './components/ScreenMirrorPage';
-import { PowerToolboxPage } from './components/PowerToolboxPage';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
 import { applyLiquidGlass } from './utils/liquidGlass';
+
+const loadDeviceMonitorPage = () => import('./components/DeviceMonitorPage').then(m => ({ default: m.DeviceMonitorPage }));
+const loadDriversPage = () => import('./components/DriversPage').then(m => ({ default: m.DriversPage }));
+const loadDeviceExplorerPage = () => import('./components/DeviceExplorerPage').then(m => ({ default: m.DeviceExplorerPage }));
+const loadScreenMirrorPage = () => import('./components/ScreenMirrorPage').then(m => ({ default: m.ScreenMirrorPage }));
+const loadPowerToolboxPage = () => import('./components/PowerToolboxPage').then(m => ({ default: m.PowerToolboxPage }));
+const loadPlatformToolsPage = () => import('./components/PlatformToolsPage').then(m => ({ default: m.PlatformToolsPage }));
+const loadSettingsPage = () => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage }));
+const loadCommandPalette = () => import('@astryxdesign/core/CommandPalette').then(m => ({ default: m.CommandPalette }));
+
+const DeviceMonitorPage = lazy(loadDeviceMonitorPage);
+const DriversPage = lazy(loadDriversPage);
+const DeviceExplorerPage = lazy(loadDeviceExplorerPage);
+const ScreenMirrorPage = lazy(loadScreenMirrorPage);
+const PowerToolboxPage = lazy(loadPowerToolboxPage);
+const PlatformToolsPage = lazy(loadPlatformToolsPage);
+const SettingsPage = lazy(loadSettingsPage);
+const LazyCommandPalette = lazy(loadCommandPalette);
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -79,11 +89,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   const { t } = useLanguage();
   const [toasts, setToasts] = useState([]);
 
-  const dismissToast = (id) => {
+  const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
-  };
+  }, []);
 
-  const notifyToast = ({ uniqueID, type = 'info', body, autoHideDuration = 3500, actionLabel, onAction }) => {
+  const notifyToast = useCallback(({ uniqueID, type = 'info', body, autoHideDuration = 3500, actionLabel, onAction }) => {
     const toastId = uniqueID || `${Date.now()}-${Math.random()}`;
     const updatedAt = Date.now();
     setToasts((prev) => {
@@ -96,7 +106,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       }
       return [...prev.slice(-1), nextItem];
     });
-  };
+  }, []);
 
   const showToastRef = useRef(notifyToast);
   useEffect(() => {
@@ -104,6 +114,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   });
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState(false);
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['Dashboard']));
   const [isScanning, setIsScanning] = useState(false);
   const [installingTarget, setInstallingTarget] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -127,45 +139,56 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     lastCheckedTime: 'Not checked yet'
   });
 
+  const prevDeviceJsonRef = useRef('');
   const themeTransitionTimerRef = useRef(null);
   const viewsContainerRef = useRef(null);
   const terminalLogsRef = useRef(null);
 
   const logIdRef = useRef(1);
 
-  // Dynamic live terminal logs
+  // Dynamic live terminal logs (bounded ring buffer to keep DOM & React lean)
   const [logs, setLogs] = useState(() => [
     { id: 0, type: 'info', text: 'DriverHub v1.0 initialized. Live Device Monitor active.', time: formatLogTime() }
   ]);
 
-  const addLog = (type, text) => {
+  const addLog = useCallback((type, text) => {
     const id = logIdRef.current++;
-    setLogs(prev => [...prev, { id, type, text, time: formatLogTime() }]);
-  };
+    setLogs(prev => [...prev.slice(-149), { id, type, text, time: formatLogTime() }]);
+  }, []);
 
   const [copiedLogs, setCopiedLogs] = useState(false);
-  const [ambientCardIdx, setAmbientCardIdx] = useState(-1);
 
-  // Subtle staggered PulsoIcon breathing rhythm across Dashboard driver cards
+  // Mount tabs lazily on first visit and warm secondary chunks during idle after startup
   useEffect(() => {
-    if (activeTab !== 'Dashboard') return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let step = 0;
-    let restTimer;
-    const triggerPulse = () => {
-      const idx = step % 5;
-      step += 1;
-      setAmbientCardIdx(idx);
-      restTimer = setTimeout(() => setAmbientCardIdx(-1), 850);
-    };
-    const startTimer = setTimeout(triggerPulse, 900);
-    const interval = setInterval(triggerPulse, 2300);
-    return () => {
-      clearTimeout(startTimer);
-      clearTimeout(restTimer);
-      clearInterval(interval);
-    };
+    if (!activeTab) return;
+    setVisitedTabs(prev => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
   }, [activeTab]);
+
+  useEffect(() => {
+    if (isCommandPaletteOpen && !hasOpenedCommandPalette) {
+      setHasOpenedCommandPalette(true);
+    }
+  }, [isCommandPaletteOpen, hasOpenedCommandPalette]);
+
+  useEffect(() => {
+    const warmChunks = () => {
+      loadDriversPage().catch(() => {});
+      loadDeviceExplorerPage().catch(() => {});
+      loadDeviceMonitorPage().catch(() => {});
+      loadScreenMirrorPage().catch(() => {});
+      loadPowerToolboxPage().catch(() => {});
+      loadPlatformToolsPage().catch(() => {});
+      loadSettingsPage().catch(() => {});
+      loadCommandPalette().catch(() => {});
+    };
+    const timer = setTimeout(warmChunks, 1800);
+    return () => clearTimeout(timer);
+  }, []);
 
   const copyLogsToClipboard = () => {
     try {
@@ -765,6 +788,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     // 2. Listen for real-time Device Monitor events (with Brand & Model)
     if (window.electronAPI?.onDeviceMonitorUpdate) {
       window.electronAPI.onDeviceMonitorUpdate((status) => {
+        const nextJson = JSON.stringify(status || {});
+        if (nextJson === prevDeviceJsonRef.current) {
+          return;
+        }
+        prevDeviceJsonRef.current = nextJson;
         setDeviceStatus(status);
 
         const wasConnected = prevDeviceRef.current.connected;
@@ -1318,6 +1346,45 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       .map(d => d.id);
   }, [deviceStatus.connected, deviceStatus.recommendedDrivers, packageStates]);
 
+  const activityLogs = useMemo(
+    () => logs.map(l => ({ time: l.time, text: l.text, highlight: l.type === 'success' })),
+    [logs]
+  );
+
+  const actionsRef = useRef({});
+  actionsRef.current = {
+    handleScan,
+    handleCheckDriverUpdates,
+    handleInstallDrivers,
+    handleRebootDevice,
+    handleOpenAdbShell,
+    handleOpenPhoneStorage,
+    handleElevateAdmin,
+    handleCheckAppUpdates,
+    handleDownloadAppUpdate,
+    handleInstallAppUpdate,
+    applyTheme
+  };
+
+  const stableCallbacks = useMemo(() => ({
+    onScan: () => actionsRef.current.handleScan(),
+    onCheckDriverUpdates: () => actionsRef.current.handleCheckDriverUpdates(),
+    onInstallDrivers: (...args) => actionsRef.current.handleInstallDrivers(...args),
+    onOpenPhoneStorage: (...args) => actionsRef.current.handleOpenPhoneStorage(...args),
+    onRebootBootloader: () => actionsRef.current.handleRebootDevice('bootloader'),
+    onRebootRecovery: () => actionsRef.current.handleRebootDevice('recovery'),
+    onRebootSystem: () => actionsRef.current.handleRebootDevice('system'),
+    onOpenAdbShell: () => actionsRef.current.handleOpenAdbShell(),
+    onElevateAdmin: () => actionsRef.current.handleElevateAdmin(),
+    onCheckForUpdates: () => actionsRef.current.handleCheckAppUpdates(false),
+    onDownloadUpdate: () => actionsRef.current.handleDownloadAppUpdate(),
+    onInstallUpdate: () => actionsRef.current.handleInstallAppUpdate(),
+    onThemeChange: (newTheme, event) => actionsRef.current.applyTheme(newTheme, event, false),
+    navDrivers: () => setActiveTab('Drivers'),
+    navMonitor: () => setActiveTab('Device Monitor'),
+    navDashboard: () => setActiveTab('Dashboard')
+  }), [setActiveTab]);
+
   const commandItems = useMemo(() => {
     const items = [
       { id: 'nav:Dashboard', label: 'Go to Dashboard', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['home', 'overview', 'main'] } },
@@ -1617,106 +1684,133 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         </aside>
         <div ref={viewsContainerRef} className="flex-1 h-full min-w-0 flex overflow-hidden relative">
           {/* VIEW 1: Device Monitor */}
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Monitor' ? "animate-motion-tab-enter" : "hidden")}>
-          <DeviceMonitorPage
-            deviceStatus={deviceStatus}
-            onRefresh={handleScan}
-            onNavigateToDrivers={() => setActiveTab('Drivers')}
-            onOpenPhoneStorage={handleOpenPhoneStorage}
-            onRebootBootloader={() => handleRebootDevice('bootloader')}
-            onRebootRecovery={() => handleRebootDevice('recovery')}
-            onRebootSystem={() => handleRebootDevice('system')}
-            onOpenShell={handleOpenAdbShell}
-            activityLogs={logs.map(l => ({
-              time: l.time,
-              text: l.text,
-              highlight: l.type === 'success'
-            }))}
-            isRefreshing={isScanning}
-          />
-        </div>
+          {(visitedTabs.has('Device Monitor') || activeTab === 'Device Monitor') && (
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Monitor' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <DeviceMonitorPage
+                  deviceStatus={deviceStatus}
+                  onRefresh={stableCallbacks.onScan}
+                  onNavigateToDrivers={stableCallbacks.navDrivers}
+                  onOpenPhoneStorage={stableCallbacks.onOpenPhoneStorage}
+                  onRebootBootloader={stableCallbacks.onRebootBootloader}
+                  onRebootRecovery={stableCallbacks.onRebootRecovery}
+                  onRebootSystem={stableCallbacks.onRebootSystem}
+                  onOpenShell={stableCallbacks.onOpenAdbShell}
+                  activityLogs={activityLogs}
+                  isRefreshing={isScanning}
+                />
+              </Suspense>
+            </div>
+          )}
 
         {/* VIEW 2: Drivers */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Drivers' ? "animate-motion-tab-enter" : "hidden")}>
-          <DriversPage
-            packageStates={packageStates}
-            deviceStatus={deviceStatus}
-            isScanning={isScanning}
-            isInstalling={isInstalling}
-            installingTarget={installingTarget}
-            installProgress={installProgress}
-            driverUpdateMeta={driverUpdateMeta}
-            isCheckingUpdates={isCheckingDriverUpdates}
-            onScan={handleScan}
-            onCheckDriverUpdates={handleCheckDriverUpdates}
-            onInstallDrivers={handleInstallDrivers}
-          />
-        </div>
+        {(visitedTabs.has('Drivers') || activeTab === 'Drivers') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Drivers' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <DriversPage
+                packageStates={packageStates}
+                deviceStatus={deviceStatus}
+                isScanning={isScanning}
+                isInstalling={isInstalling}
+                installingTarget={installingTarget}
+                installProgress={installProgress}
+                driverUpdateMeta={driverUpdateMeta}
+                isCheckingUpdates={isCheckingDriverUpdates}
+                onScan={stableCallbacks.onScan}
+                onCheckDriverUpdates={stableCallbacks.onCheckDriverUpdates}
+                onInstallDrivers={stableCallbacks.onInstallDrivers}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 2B: Device Explorer (17,074+ MFDL Offline + Cloud Sync Catalog) */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Explorer' ? "animate-motion-tab-enter" : "hidden")}>
-          <DeviceExplorerPage
-            packageStates={packageStates}
-            isInstalling={isInstalling}
-            onInstallDrivers={handleInstallDrivers}
-            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
-            onNotifyToast={notifyToast}
-            addLog={addLog}
-          />
-        </div>
+        {(visitedTabs.has('Device Explorer') || activeTab === 'Device Explorer') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Explorer' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <DeviceExplorerPage
+                packageStates={packageStates}
+                isInstalling={isInstalling}
+                onInstallDrivers={stableCallbacks.onInstallDrivers}
+                onNavigateToMonitor={stableCallbacks.navMonitor}
+                onNotifyToast={notifyToast}
+                addLog={addLog}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 2C: Screen Mirror (scrcpy Display & Input Engine) */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Screen Mirror' ? "animate-motion-tab-enter" : "hidden")}>
-          <ScreenMirrorPage
-            deviceStatus={deviceStatus}
-            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
-            onNotifyToast={notifyToast}
-            addLog={addLog}
-          />
-        </div>
+        {(visitedTabs.has('Screen Mirror') || activeTab === 'Screen Mirror') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Screen Mirror' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <ScreenMirrorPage
+                deviceStatus={deviceStatus}
+                onNavigateToMonitor={stableCallbacks.navMonitor}
+                onNotifyToast={notifyToast}
+                addLog={addLog}
+                isActive={activeTab === 'Screen Mirror'}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 2D: Power Toolbox (Hardware Diagnostics & 1-Click ADB Debloater) */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Power Toolbox' ? "animate-motion-tab-enter" : "hidden")}>
-          <PowerToolboxPage
-            deviceStatus={deviceStatus}
-            onNavigateToMonitor={() => setActiveTab('Device Monitor')}
-            onNotifyToast={notifyToast}
-            addLog={addLog}
-          />
-        </div>
+        {(visitedTabs.has('Power Toolbox') || activeTab === 'Power Toolbox') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Power Toolbox' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <PowerToolboxPage
+                deviceStatus={deviceStatus}
+                onNavigateToMonitor={stableCallbacks.navMonitor}
+                onNotifyToast={notifyToast}
+                addLog={addLog}
+                isActive={activeTab === 'Power Toolbox'}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 3: Platform Tools */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Platform Tools' ? "animate-motion-tab-enter" : "hidden")}>
-          <PlatformToolsPage 
-            deviceStatus={deviceStatus}
-            isInstalling={isInstalling}
-            installingTarget={installingTarget}
-            installProgress={installProgress}
-            onInstallDrivers={handleInstallDrivers}
-            onScan={handleScan}
-            onNavigateToDashboard={() => setActiveTab('Dashboard')}
-            onNavigateToDeviceMonitor={() => setActiveTab('Device Monitor')}
-            addLog={addLog}
-          />
-        </div>
+        {(visitedTabs.has('Platform Tools') || activeTab === 'Platform Tools') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Platform Tools' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <PlatformToolsPage 
+                deviceStatus={deviceStatus}
+                isInstalling={isInstalling}
+                installingTarget={installingTarget}
+                installProgress={installProgress}
+                onInstallDrivers={stableCallbacks.onInstallDrivers}
+                onScan={stableCallbacks.onScan}
+                onNavigateToDashboard={stableCallbacks.navDashboard}
+                onNavigateToDeviceMonitor={stableCallbacks.navMonitor}
+                addLog={addLog}
+                isActive={activeTab === 'Platform Tools'}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 4: Settings */}
-        <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Settings' ? "animate-motion-tab-enter" : "hidden")}>
-          <SettingsPage 
-            theme={theme}
-            onThemeChange={(newTheme, event) => applyTheme(newTheme, event, false)}
-            isAdmin={isAdmin}
-            onElevateAdmin={handleElevateAdmin}
-            addLog={addLog}
-            appBuildInfo={appBuildInfo}
-            updateState={updateState}
-            onCheckForUpdates={() => handleCheckAppUpdates(false)}
-            onDownloadUpdate={handleDownloadAppUpdate}
-            onInstallUpdate={handleInstallAppUpdate}
-            navRequest={settingsNavRequest}
-            isActive={activeTab === 'Settings'}
-          />
-        </div>
+        {(visitedTabs.has('Settings') || activeTab === 'Settings') && (
+          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Settings' ? "animate-motion-tab-enter" : "hidden")}>
+            <Suspense fallback={null}>
+              <SettingsPage 
+                theme={theme}
+                onThemeChange={stableCallbacks.onThemeChange}
+                isAdmin={isAdmin}
+                onElevateAdmin={stableCallbacks.onElevateAdmin}
+                addLog={addLog}
+                appBuildInfo={appBuildInfo}
+                updateState={updateState}
+                onCheckForUpdates={stableCallbacks.onCheckForUpdates}
+                onDownloadUpdate={stableCallbacks.onDownloadUpdate}
+                onInstallUpdate={stableCallbacks.onInstallUpdate}
+                navRequest={settingsNavRequest}
+                isActive={activeTab === 'Settings'}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* VIEW 5: Dashboard */}
         <div className={cn("flex-1 h-full min-w-0 flex select-none", activeTab === 'Dashboard' ? "animate-motion-tab-enter" : "hidden")}>
@@ -1942,7 +2036,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               icon={
                 <Terminal
                   className="w-4 h-4 stroke-[1.75]"
-                  play={activeTab === 'Dashboard' && (driverStates.adb.scanning || (isInstalling && selectedDrivers.adb) || ambientCardIdx === 0)}
+                  play={activeTab === 'Dashboard' && (driverStates.adb.scanning || (isInstalling && selectedDrivers.adb))}
                 />
               }
               iconBg="bg-emerald-500/12 dark:bg-emerald-500/15 border-emerald-500/25 text-emerald-600 dark:text-emerald-400"
@@ -1982,7 +2076,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               icon={
                 <Download
                   className="w-4 h-4 stroke-[1.75]"
-                  play={activeTab === 'Dashboard' && (driverStates.google.scanning || (isInstalling && selectedDrivers.google) || ambientCardIdx === 1)}
+                  play={activeTab === 'Dashboard' && (driverStates.google.scanning || (isInstalling && selectedDrivers.google))}
                 />
               }
               iconBg="bg-amber-500/12 dark:bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400"
@@ -2021,7 +2115,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               icon={
                 <Cpu
                   className="w-4 h-4 stroke-[1.75]"
-                  play={activeTab === 'Dashboard' && (driverStates.qualcomm.scanning || (isInstalling && selectedDrivers.qualcomm) || ambientCardIdx === 2)}
+                  play={activeTab === 'Dashboard' && (driverStates.qualcomm.scanning || (isInstalling && selectedDrivers.qualcomm))}
                 />
               }
               iconBg="bg-rose-500/12 dark:bg-rose-500/15 border-rose-500/25 text-rose-600 dark:text-rose-400"
@@ -2060,7 +2154,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               icon={
                 <Database
                   className="w-4 h-4 stroke-[1.75]"
-                  play={activeTab === 'Dashboard' && (driverStates.mtk.scanning || (isInstalling && selectedDrivers.mtk) || ambientCardIdx === 3)}
+                  play={activeTab === 'Dashboard' && (driverStates.mtk.scanning || (isInstalling && selectedDrivers.mtk))}
                 />
               }
               iconBg="bg-blue-500/12 dark:bg-sky-500/15 border-blue-500/25 dark:border-sky-500/25 text-blue-600 dark:text-sky-400"
@@ -2099,7 +2193,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               icon={
                 <Radio
                   className="w-4 h-4 stroke-[1.75]"
-                  play={activeTab === 'Dashboard' && (driverStates.unisoc.scanning || (isInstalling && selectedDrivers.unisoc) || ambientCardIdx === 4)}
+                  play={activeTab === 'Dashboard' && (driverStates.unisoc.scanning || (isInstalling && selectedDrivers.unisoc))}
                 />
               }
               iconBg="bg-cyan-500/12 dark:bg-cyan-500/15 border-cyan-500/25 text-cyan-600 dark:text-cyan-400"
@@ -2343,26 +2437,30 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
   </div>
 </div>
 
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        onOpenChange={setIsCommandPaletteOpen}
-        searchSource={commandSource}
-        onValueChange={handleCommandSelect}
-        label="Driver Hub commands"
-        width={540}
-        maxHeight={420}
-        emptySearchText="No matching commands"
-        renderItem={(item) => (
-          <div className="flex items-center justify-between gap-3 w-full">
-            <span className="truncate">{item.label}</span>
-            {item.auxiliaryData?.hint && (
-              <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] shrink-0">
-                {item.auxiliaryData.hint}
-              </span>
+      {(hasOpenedCommandPalette || isCommandPaletteOpen) && (
+        <Suspense fallback={null}>
+          <LazyCommandPalette
+            isOpen={isCommandPaletteOpen}
+            onOpenChange={setIsCommandPaletteOpen}
+            searchSource={commandSource}
+            onValueChange={handleCommandSelect}
+            label="Driver Hub commands"
+            width={540}
+            maxHeight={420}
+            emptySearchText="No matching commands"
+            renderItem={(item) => (
+              <div className="flex items-center justify-between gap-3 w-full">
+                <span className="truncate">{item.label}</span>
+                {item.auxiliaryData?.hint && (
+                  <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] shrink-0">
+                    {item.auxiliaryData.hint}
+                  </span>
+                )}
+              </div>
             )}
-          </div>
-        )}
-      />
+          />
+        </Suspense>
+      )}
 
       <ToastTray toasts={toasts} onDismiss={dismissToast} activeTab={activeTab} />
 </div>
@@ -2567,20 +2665,16 @@ function DeviceMonitorVisual({ connected, hasError }) {
   if (!connected) {
     return (
       <div className="rounded-xl aspect-square w-full flex items-center justify-center relative overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]">
-        <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] relative z-10">
-          {/* Outer Guide & Animated Scan Rings */}
+        {/* Background Guide Rings (Static SVG - 0 layouts) + Compositor Radar Ring */}
+        <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] absolute inset-0 m-auto pointer-events-none">
           <circle cx="80" cy="80" r="60" fill="none" stroke="#F4F4F5" className="stroke-neutral-100 dark:stroke-[#232325]" strokeWidth="1.5" />
-          <circle cx="80" cy="80" r="44" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="3 3">
-            <animate attributeName="strokeDashoffset" values="0; 12" dur="6s" repeatCount="indefinite" />
-          </circle>
-          <circle cx="80" cy="80" r="32" fill="none" stroke="#10B981" strokeWidth="0.9">
-            <animate attributeName="r" values="30; 58" dur="3.2s" repeatCount="indefinite" />
-            <animate attributeName="strokeOpacity" values="0.3; 0" dur="3.2s" repeatCount="indefinite" />
-          </circle>
+          <circle cx="80" cy="80" r="44" fill="rgba(16, 185, 129, 0.03)" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="3 3" />
+          <circle cx="80" cy="80" r="58" fill="none" stroke="#10B981" strokeWidth="0.9" className="dh-svg-radar" />
+        </svg>
 
-          {/* Animated Phone + Cable Group (Gentle floating & USB-C ready plug motion) */}
+        {/* Compositor-only floating Phone + Cable SVG wrapper */}
+        <svg viewBox="0 0 160 160" className="w-full h-full max-w-[160px] relative z-10 dh-html-float-phone">
           <g>
-            <animateTransform attributeName="transform" type="translate" values="0 0; 0 -2.2; 0 0" dur="3.2s" repeatCount="indefinite" />
 
             {/* Phone Chassis */}
             <rect x="67.5" y="53" width="25" height="44" rx="5.5" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1.5" />
@@ -2592,8 +2686,7 @@ function DeviceMonitorVisual({ connected, hasError }) {
             <rect x="76" y="54.5" width="8" height="1" rx="0.5" fill="#A1A1AA" />
 
             {/* USB Symbol inside screen with calm pulse */}
-            <g opacity="0.9">
-              <animate attributeName="opacity" values="0.5; 1; 0.5" dur="2.4s" repeatCount="indefinite" />
+            <g className="dh-svg-soft-pulse">
               <line x1="80" y1="65" x2="80" y2="80" stroke="#10B981" strokeWidth="1.2" strokeLinecap="round" />
               <path d="M 78 67.5 L 80 64 L 82 67.5 Z" fill="#10B981" />
               <path d="M 80 73 L 76 70 L 76 67" stroke="#10B981" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -2609,12 +2702,9 @@ function DeviceMonitorVisual({ connected, hasError }) {
             {/* USB Port Cutout */}
             <rect x="77" y="96" width="6" height="1" rx="0.5" fill="#E4E4E7" className="fill-neutral-200 dark:fill-white/10" />
 
-            {/* Animated Connecting USB-C Plug (Subtle plug-in motion) */}
+            {/* Connecting USB-C Plug */}
             <g>
-              <animateTransform attributeName="transform" type="translate" values="0 2.5; 0 -1.5; 0 2.5" dur="2.2s" repeatCount="indefinite" />
-              <line x1="80" y1="98.5" x2="80" y2="106.5" stroke="#10B981" strokeWidth="1.3" strokeDasharray="1.8 1.8">
-                <animate attributeName="strokeDashoffset" values="0; 7.2" dur="1.1s" repeatCount="indefinite" />
-              </line>
+              <line x1="80" y1="98.5" x2="80" y2="106.5" stroke="#10B981" strokeWidth="1.3" strokeDasharray="1.8 1.8" />
               <rect x="77.5" y="106.5" width="5" height="5.5" rx="1.1" fill="#FFFFFF" className="fill-white dark:fill-[#232325]" stroke="#10B981" strokeWidth="1" />
               <line x1="79" y1="108.5" x2="81" y2="108.5" stroke="#10B981" strokeWidth="0.7" />
               <line x1="80" y1="112" x2="80" y2="117" stroke="#A1A1AA" strokeWidth="1.4" strokeLinecap="round" />
@@ -2644,9 +2734,7 @@ function DeviceMonitorVisual({ connected, hasError }) {
           strokeWidth="1" 
           strokeDasharray="3 3" 
           opacity="0.45"
-        >
-          <animate attributeName="strokeDashoffset" values="0; 12" dur="5s" repeatCount="indefinite" />
-        </circle>
+        />
         
         {/* Inner Circle */}
         <circle 
@@ -2693,17 +2781,14 @@ function DeviceMonitorVisual({ connected, hasError }) {
           <rect x="76" y="54.4" width="8" height="0.9" rx="0.45" fill="#A1A1AA" />
           <circle cx="73.8" cy="54.8" r="0.45" fill="#A1A1AA" />
 
-          {/* Screen Center: Verified / Status Badge with Soft Pulse Aura */}
+          {/* Screen Center: Verified / Status Badge with Soft Compositor Pulse Aura */}
           <circle 
             cx="80" 
             cy="74" 
-            r="9.8" 
+            r="10.2" 
             fill={hasError ? "#F59E0B" : "#10B981"} 
-            fillOpacity="0.14"
-          >
-            <animate attributeName="r" values="8.5; 11.5; 8.5" dur="2.4s" repeatCount="indefinite" />
-            <animate attributeName="fillOpacity" values="0.18; 0.05; 0.18" dur="2.4s" repeatCount="indefinite" />
-          </circle>
+            className="dh-svg-badge-aura"
+          />
 
           {/* Badge Body */}
           <circle 
@@ -2779,9 +2864,8 @@ function DeviceMonitorVisual({ connected, hasError }) {
             strokeWidth="1" 
             strokeDasharray="1.8 2.5" 
             strokeLinecap="round"
-          >
-            <animate attributeName="strokeDashoffset" values="0; -8.6" dur="1s" repeatCount="indefinite" />
-          </line>
+            className="dh-svg-soft-pulse"
+          />
         </g>
       </svg>
     </div>

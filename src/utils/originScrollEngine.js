@@ -18,10 +18,10 @@ let installed = false;
 
 function isScrollableElement(el) {
   if (!el || el.nodeType !== 1) return false;
+  if (el.scrollHeight <= el.clientHeight + 2) return false;
   const style = window.getComputedStyle(el);
   const oy = style.overflowY;
-  if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') return false;
-  return el.scrollHeight > el.clientHeight + 2;
+  return oy === 'auto' || oy === 'scroll' || oy === 'overlay';
 }
 
 export function findNearestOverflowYBox(target) {
@@ -69,11 +69,24 @@ function getOrCreateState(el) {
       overscrollVel: 0,
       lastWriteMs: 0,
       lastWrittenTop: el.scrollTop,
+      expectingEngineScroll: false,
+      pointerActive: false,
       direction: 0,
       onScrollSync: null
     };
+    el.addEventListener('pointerdown', () => {
+      state.pointerActive = true;
+      state.expectingEngineScroll = false;
+      window.addEventListener('pointerup', () => {
+        state.pointerActive = false;
+      }, { once: true, passive: true });
+    }, { passive: true });
     state.onScrollSync = () => {
       const now = performance.now();
+      if (state.expectingEngineScroll && !state.pointerActive && now - state.lastWriteMs < 48) {
+        state.expectingEngineScroll = false;
+        return;
+      }
       const top = el.scrollTop;
       const fromEngine =
         now - state.lastWriteMs < 90 &&
@@ -103,6 +116,8 @@ function tick(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
   lastTickMs = now;
 
+  // Phase 1: Batch geometry reads before any scrollTop / transform mutations
+  const snapshots = [];
   for (const el of Array.from(activeContainers)) {
     if (!el.isConnected) {
       activeContainers.delete(el);
@@ -115,7 +130,16 @@ function tick(now) {
       continue;
     }
 
-    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    snapshots.push({
+      el,
+      state,
+      maxScroll: Math.max(0, el.scrollHeight - el.clientHeight),
+      springEl: getSpringContentEl(el)
+    });
+  }
+
+  // Phase 2: Compute physics & commit DOM writes cleanly without read-after-write thrash
+  for (const { el, state, maxScroll, springEl } of snapshots) {
     if (state.target > maxScroll) state.target = maxScroll;
     if (state.target < 0) state.target = 0;
 
@@ -134,12 +158,15 @@ function tick(now) {
       scrollSettled = true;
     }
 
-    state.lastWriteMs = now;
-    el.scrollTop = state.current;
-    state.lastWrittenTop = el.scrollTop;
+    const nextTop = Math.max(0, Math.min(maxScroll, state.current));
+    if (Math.abs(nextTop - state.lastWrittenTop) > 0.05 || !scrollSettled) {
+      state.lastWriteMs = now;
+      state.expectingEngineScroll = true;
+      el.scrollTop = nextTop;
+      state.lastWrittenTop = nextTop;
+    }
 
     // 2. OriginOS edge rubber-band + mid-scroll inertial spring lag
-    const springEl = getSpringContentEl(el);
     let bounceSettled = true;
 
     if (springEl) {
@@ -201,9 +228,11 @@ function normalizeWheelDelta(event, container) {
 }
 
 function findTopActiveModal() {
-  const candidates = document.querySelectorAll(
-    '[data-fluid-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
-  );
+  const modalSelector = '[data-fluid-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+  if (!document.querySelector(modalSelector)) {
+    return null;
+  }
+  const candidates = document.querySelectorAll(modalSelector);
   let top = null;
   for (const node of candidates) {
     if (node.nodeType !== 1) continue;
@@ -391,12 +420,11 @@ function handleGlobalScrollCapture(event) {
   const target = event.target;
   if (!target || target.nodeType !== 1) return;
   if (target === document || target === document.documentElement || target === document.body) return;
+  // Already tracked per-container via state.onScrollSync; only handle uncached native scrolls
+  if (containerStates.has(target)) return;
   const now = performance.now();
   const state = getOrCreateState(target);
-  if (now - state.lastResetMs < 140 && target.scrollTop <= 1) return;
-  if (now - state.lastWriteMs >= 90 || Math.abs(target.scrollTop - state.lastWrittenTop) > 1.5) {
-    state.lastUserScrollMs = now;
-  }
+  state.lastUserScrollMs = now;
 }
 
 /**

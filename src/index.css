@@ -620,6 +620,8 @@ html.dark[data-glass-mode="off"] {
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 -1px 0 var(--dh-glass-edge);
+  contain: layout style;
+  isolation: isolate;
 }
 
 .dh-glass-chrome {
@@ -628,6 +630,8 @@ html.dark[data-glass-mode="off"] {
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 1px 0 var(--dh-glass-edge);
+  contain: layout style;
+  isolation: isolate;
 }
 
 .dh-floating-panel {
@@ -648,6 +652,7 @@ html.dark[data-glass-mode="off"] {
   -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: inset 0 1px 0 var(--dh-glass-edge);
+  contain: layout style;
 }
 
 .dh-glass-popover {
@@ -661,9 +666,108 @@ html.dark[data-glass-mode="off"] {
 .dh-glass-pill {
   background-color: var(--dh-glass-pill-bg);
   border-color: var(--dh-glass-pill-border);
-  -webkit-backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
-  backdrop-filter: blur(var(--dh-glass-blur)) saturate(var(--dh-glass-saturate));
   box-shadow: 0 1px 3px rgba(16, 185, 129, 0.08), inset 0 1px 0 var(--dh-glass-edge);
+}
+
+.dh-scroll-card {
+  contain: layout style;
+}
+
+@keyframes dhRadarPing {
+  0% {
+    transform: scale(0.54);
+    opacity: 0.34;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes dhFloatPhone {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0);
+  }
+}
+
+@keyframes dhFloatPlug {
+  0%, 100% {
+    transform: translate3d(0, 2.5px, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+@keyframes dhSoftPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes dhBadgeAura {
+  0%, 100% {
+    transform: scale(0.86);
+    opacity: 0.18;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.05;
+  }
+}
+
+@keyframes dhRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dh-svg-radar {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: dhRadarPing 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dh-html-float-phone {
+  will-change: transform;
+  animation: dhFloatPhone 3.2s ease-in-out infinite;
+}
+
+.dh-svg-float-plug {
+  will-change: transform;
+  animation: dhFloatPlug 2.2s ease-in-out infinite;
+}
+
+.dh-svg-soft-pulse {
+  will-change: opacity;
+  animation: dhSoftPulse 2.4s ease-in-out infinite;
+}
+
+.dh-svg-badge-aura {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: dhBadgeAura 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dh-svg-radar,
+  .dh-html-float-phone,
+  .dh-svg-float-plug,
+  .dh-svg-soft-pulse,
+  .dh-svg-badge-aura {
+    animation: none !important;
+  }
 }
 
 /* Custom Apple / Glisse-inspired Frost Range Slider */

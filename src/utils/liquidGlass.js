@@ -78,6 +78,35 @@ export function getGlassSceneMeta(sceneId) {
   return GLASS_SCENES.find((s) => s.id === id) || GLASS_SCENES[0];
 }
 
+let cachedSoftwareRasterizer = null;
+
+function isSoftwareRasterizer() {
+  if (cachedSoftwareRasterizer !== null) return cachedSoftwareRasterizer;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    cachedSoftwareRasterizer = false;
+    return false;
+  }
+  try {
+    if (window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches) {
+      cachedSoftwareRasterizer = true;
+      return true;
+    }
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) {
+      cachedSoftwareRasterizer = true;
+      return true;
+    }
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    cachedSoftwareRasterizer = /swiftshader|basic render driver|llvmpipe|software/i.test(renderer);
+    return cachedSoftwareRasterizer;
+  } catch {
+    cachedSoftwareRasterizer = false;
+    return false;
+  }
+}
+
 /**
  * Applies Liquid Glass preset, dynamic frost blur & ambient scene globally to :root CSS custom properties
  * and persists synchronously for flicker-free desktop launches.
@@ -87,6 +116,7 @@ export function applyLiquidGlass({ glassMode = 'frosted', glassFrost = null, gla
   const frost = mode === 'off'
     ? 0
     : clampFrost(glassFrost === null || glassFrost === undefined ? GLASS_PRESET_FROST[mode] : glassFrost, GLASS_PRESET_FROST[mode]);
+  const effectiveFrost = mode === 'off' ? 0 : (isSoftwareRasterizer() ? Math.min(frost, 6) : frost);
   const fallbackScene = typeof document !== 'undefined' ? document.documentElement?.dataset?.glassScene : null;
   const scene = getGlassSceneMeta(glassScene ?? fallbackScene ?? 'emerald');
 
@@ -94,7 +124,7 @@ export function applyLiquidGlass({ glassMode = 'frosted', glassFrost = null, gla
     const root = document.documentElement;
     root.dataset.glassMode = mode;
     root.dataset.glassScene = scene.id;
-    root.style.setProperty('--dh-glass-blur', `${frost}px`);
+    root.style.setProperty('--dh-glass-blur', `${effectiveFrost}px`);
     root.style.setProperty('--dh-ambient-a', scene.ambientA);
     root.style.setProperty('--dh-ambient-b', scene.ambientB);
   }

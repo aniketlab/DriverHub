@@ -134,6 +134,10 @@ export async function checkAdbStatus(manifest = null) {
   };
 }
 
+let cachedUsbDkVersion = null;
+let cachedDriverStoreSnapshot = null;
+let cachedDriverStoreAt = 0;
+
 /**
  * Queries UsbDk installed version from Windows Uninstall registry keys if service exists.
  */
@@ -148,17 +152,32 @@ async function detectUsbDkStatus() {
     }
   } catch {}
 
-  if (usbdkInstalled) {
-    try {
-      const { stdout: regOut } = await execPromise(
-        'powershell -NoProfile -Command "$k = Get-ItemProperty \'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*\' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like \'*UsbDk*\' } | Select-Object -First 1 -ExpandProperty DisplayVersion; if($k){ Write-Output $k }"',
-        { timeout: 3000 }
-      );
-      const parsed = regOut.trim().match(/[0-9]+(?:\.[0-9]+)+/);
-      if (parsed) version = parsed[0];
-    } catch {}
+  if (!usbdkInstalled) {
+    cachedUsbDkVersion = null;
+    return { installed: false, version };
   }
 
+  if (cachedUsbDkVersion) {
+    return { installed: true, version: cachedUsbDkVersion };
+  }
+
+  try {
+    const { stdout: regOut } = await execPromise(
+      'reg query "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "UsbDk" /d',
+      { timeout: 3000 }
+    );
+    const keyMatch = (regOut || '').match(/^(HKEY_LOCAL_MACHINE\\[^\r\n]+)/m);
+    if (keyMatch) {
+      const { stdout: keyDump } = await execPromise(`reg query "${keyMatch[1].trim()}" /v DisplayVersion`, { timeout: 2000 });
+      const parsed = (keyDump || '').match(/DisplayVersion\s+REG_SZ\s+([0-9]+(?:\.[0-9]+)+)/i);
+      if (parsed) {
+        version = parsed[1];
+        cachedUsbDkVersion = version;
+      }
+    }
+  } catch {}
+
+  if (!cachedUsbDkVersion) cachedUsbDkVersion = version;
   return { installed: usbdkInstalled, version };
 }
 
@@ -166,7 +185,18 @@ async function detectUsbDkStatus() {
  * Queries Windows DriverStore (PnPUtil) and accurately detects the latest
  * installed drivers, versions, and manifest update availability.
  */
-export async function checkDriverStore(manifest = null) {
+export async function checkDriverStore(manifest = null, { forceRefresh = false } = {}) {
+  const now = Date.now();
+  const manifestUpd = manifest?.updatedAt ?? null;
+  if (
+    !forceRefresh &&
+    cachedDriverStoreSnapshot &&
+    now - cachedDriverStoreAt < 25000 &&
+    (!manifest || cachedDriverStoreSnapshot.manifestMeta?.updatedAt === manifestUpd)
+  ) {
+    return cachedDriverStoreSnapshot;
+  }
+
   console.log('--- Scanner: Checking Windows DriverStore (PnPUtil) ---');
   const effManifest = manifest || getBundledManifest();
 
@@ -309,7 +339,7 @@ export async function checkDriverStore(manifest = null) {
       `Scanner: DriverStore results -> Google:${packages.google_usb.installed}(${packages.google_usb.version}) Samsung:${packages.samsung_usb.installed}(${packages.samsung_usb.version}) MTK:${packages.mtk_brom.installed}(${packages.mtk_brom.version}) Unisoc:${packages.unisoc_spd.installed} QC:${packages.qualcomm_9008.installed} UsbDk:${packages.usbdk.installed}`
     );
 
-    return {
+    const result = {
       google: {
         installed: Boolean(bestGoogleUsb || bestBootloader),
         name: 'Google USB Driver'
@@ -342,6 +372,9 @@ export async function checkDriverStore(manifest = null) {
         source: effManifest?.source || 'Offline Bundled Manifest'
       }
     };
+    cachedDriverStoreSnapshot = result;
+    cachedDriverStoreAt = Date.now();
+    return result;
   } catch (err) {
     console.error('Scanner: Error querying DriverStore:', err);
     return {

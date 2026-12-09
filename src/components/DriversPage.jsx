@@ -125,7 +125,7 @@ export const DRIVER_DEFS = [
   }
 ];
 
-export function DriversPage({
+export const DriversPage = React.memo(function DriversPage({
   packageStates = {},
   deviceStatus = null,
   isScanning = false,
@@ -878,4 +878,4 @@ export function DriversPage({
 
     </div>
   );
-}
+});

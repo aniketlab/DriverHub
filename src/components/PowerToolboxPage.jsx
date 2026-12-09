@@ -28,11 +28,12 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-export function PowerToolboxPage({
+export const PowerToolboxPage = React.memo(function PowerToolboxPage({
   deviceStatus,
   onNavigateToMonitor,
   onNotifyToast,
-  addLog
+  addLog,
+  isActive = false
 }) {
   const { t } = useLanguage();
   const [subTab, setSubTab] = useState('health');
@@ -89,9 +90,10 @@ export function PowerToolboxPage({
   }, []);
 
   useEffect(() => {
+    if (!isActive) return;
     fetchDiagnostics();
     fetchDebloatCatalog();
-  }, [fetchDiagnostics, fetchDebloatCatalog, isAdbReady]);
+  }, [isActive, fetchDiagnostics, fetchDebloatCatalog, isAdbReady]);
 
   useEffect(() => {
     resetScrollContainerImmediate(debloatListRef.current);
@@ -764,4 +766,4 @@ export function PowerToolboxPage({
       </div>
     </div>
   );
-}
+});
