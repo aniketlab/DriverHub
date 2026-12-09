@@ -356,7 +356,7 @@ function setupIpc() {
     try {
       const manifest = await getEffectiveManifest({ forceRefresh: true });
       const adb = await checkAdbStatus(manifest);
-      const store = await checkDriverStore(manifest);
+      const store = await checkDriverStore(manifest, { forceRefresh: true });
       const packages = { adb, ...(store.packages || {}) };
       const updatesList = Object.entries(packages)
         .filter(([, pkg]) => Boolean(pkg?.updateAvailable))

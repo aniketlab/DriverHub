@@ -9,16 +9,34 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const execPromise = util.promisify(exec);
 
+const CONFIG_PATH = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'config.json');
+
+function getConfiguredPlatformToolsDir() {
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+      if (cfg?.platformToolsPath && fs.existsSync(cfg.platformToolsPath)) {
+        return cfg.platformToolsPath;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 export function getAdbExecutable() {
+  const customDir = getConfiguredPlatformToolsDir();
   const candidates = [
+    customDir ? path.join(customDir, 'adb.exe') : null,
     path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'platform-tools', 'adb.exe'),
     path.join(__dirname, '..', 'bin', 'platform-tools', 'adb.exe'),
     'C:\\platform-tools-latest-windows\\adb.exe',
     path.join(os.homedir(), 'Downloads', 'platform-tools', 'adb.exe'),
-  ];
+  ].filter(Boolean);
 
   if (process.resourcesPath) {
-    candidates.push(
+    candidates.splice(
+      3,
+      0,
       path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'bin', 'platform-tools', 'adb.exe'),
       path.join(process.resourcesPath, 'electron', 'bin', 'platform-tools', 'adb.exe')
     );
@@ -33,14 +51,18 @@ export function getAdbExecutable() {
 }
 
 export function getFastbootExecutable() {
+  const customDir = getConfiguredPlatformToolsDir();
   const candidates = [
+    customDir ? path.join(customDir, 'fastboot.exe') : null,
     path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'platform-tools', 'fastboot.exe'),
     path.join(__dirname, '..', 'bin', 'platform-tools', 'fastboot.exe'),
     'C:\\platform-tools-latest-windows\\fastboot.exe',
-  ];
+  ].filter(Boolean);
 
   if (process.resourcesPath) {
-    candidates.push(
+    candidates.splice(
+      3,
+      0,
       path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'bin', 'platform-tools', 'fastboot.exe'),
       path.join(process.resourcesPath, 'electron', 'bin', 'platform-tools', 'fastboot.exe')
     );

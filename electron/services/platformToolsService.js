@@ -66,12 +66,14 @@ export async function isDirectoryInUserPath(targetDir, { force = false } = {}) {
     const { stdout } = await execFilePromise('reg.exe', ['query', 'HKCU\\Environment', '/v', 'Path'], { timeout: 2500 });
     const match = (stdout || '').match(/\bPath\s+REG_(?:EXPAND_)?SZ\s+(.+)/i);
     const rawPath = match ? match[1].trim() : '';
-    const paths = rawPath
+    const expanded = rawPath.replace(/%([^%]+)%/g, (_, key) => process.env[key] ?? `%${key}%`);
+    const normalizedTarget = targetDir.replace(/\\+$/, '').toLowerCase();
+    const paths = expanded
       .split(';')
-      .map((p) => p.trim().toLowerCase())
+      .map((p) => p.trim().replace(/\\+$/, '').toLowerCase())
       .filter(Boolean);
     cachedUserPathTarget = targetDir;
-    cachedUserPathResult = paths.includes(targetDir.toLowerCase());
+    cachedUserPathResult = paths.includes(normalizedTarget);
     cachedUserPathAt = now;
     return cachedUserPathResult;
   } catch {
