@@ -41,23 +41,24 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   const hasError = Boolean(deviceStatus?.driverError);
 
   const isAdb = Boolean(deviceStatus?.adb);
+  const isAdbOffline = Boolean(deviceStatus?.adbOffline) && !isAdb;
   const isFastboot = Boolean(deviceStatus?.fastboot);
   const isMtk = Boolean(deviceStatus?.mtk);
   const isQualcomm = Boolean(deviceStatus?.qualcomm);
-  const isMtp = Boolean(deviceStatus?.mtp) && !isAdb && !isFastboot && !isMtk && !isQualcomm;
+  const isMtp = Boolean(deviceStatus?.mtp) && !isAdb && !isAdbOffline && !isFastboot && !isMtk && !isQualcomm;
 
   const rawSpeed = deviceStatus?.usbSpeed || 'USB 3.0';
   const isUsb3 = /3\.|superspeed/i.test(rawSpeed);
 
   // Real Storage parsing (object from PowerShell or string)
   const storageObj = typeof deviceStatus?.storage === 'object' && deviceStatus?.storage !== null ? deviceStatus.storage : null;
-  const storageTotal = storageObj?.total || (typeof deviceStatus?.storage === 'string' ? deviceStatus.storage : null);
+  const storageTotal = storageObj?.total || (typeof deviceStatus?.storage === 'string' && deviceStatus.storage !== 'Internal Storage' ? deviceStatus.storage : null);
   const storageFree = storageObj?.free || null;
-  const storagePct = storageObj?.percent ? parseInt(storageObj.percent) : 25;
+  const storagePct = storageObj?.percent ? parseInt(storageObj.percent) : 0;
 
-  // Bulletproof Battery display: Real battery when ADB available, genuine USB Host charging in MTP mode
+  // Authentic Battery display: Real percentage when ADB available, honest fallback otherwise (never fake %)
   const getBatteryLabel = () => {
-    if (typeof deviceStatus?.battery === 'string' && deviceStatus.battery && deviceStatus.battery !== 'USB Powered') {
+    if (typeof deviceStatus?.battery === 'string' && deviceStatus.battery && deviceStatus.battery !== 'USB Powered' && deviceStatus.battery !== 'Charging') {
       return deviceStatus.battery;
     }
     if (typeof deviceStatus?.battery === 'object' && deviceStatus?.battery !== null) {
@@ -66,8 +67,9 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
       }
       return deviceStatus.battery.status || 'Charging';
     }
+    if (isAdbOffline) return 'USB Powered (ADB Offline)';
     if (isMtp) return 'USB 5V Charging';
-    return isAdb ? '85% • Charging' : 'Host USB Powered';
+    return isAdb ? 'Reading battery...' : 'Host USB Powered';
   };
 
   const getBatteryPercent = () => {
@@ -81,9 +83,11 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   };
 
   const getStorageDisplay = () => {
-    if (typeof deviceStatus?.storage === 'string') return deviceStatus.storage;
+    if (typeof deviceStatus?.storage === 'string' && deviceStatus.storage !== 'Internal Storage') return deviceStatus.storage;
     if (storageTotal) return `${storageTotal} Internal`;
-    return '128 GB';
+    if (isAdbOffline) return 'ADB Offline / Protected';
+    if (isAdb) return 'Reading storage...';
+    return 'Protected (MTP / USB)';
   };
 
 
@@ -379,9 +383,14 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
 
                     {/* Mode & Health Pills */}
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        {deviceStatus?.adb ? 'ADB mode' : deviceStatus?.fastboot ? 'Fastboot mode' : deviceStatus?.mtk ? 'MTK BROM mode' : deviceStatus?.qualcomm ? 'Qualcomm EDL mode' : 'MTP mode'}
+                      <span className={cn(
+                        "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border",
+                        isAdbOffline
+                          ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
+                          : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
+                      )}>
+                        <span className={cn("w-1.5 h-1.5 rounded-full", isAdbOffline ? "bg-amber-500" : "bg-emerald-500")} />
+                        {deviceStatus?.adb ? 'ADB mode' : isAdbOffline ? 'ADB offline' : deviceStatus?.fastboot ? 'Fastboot mode' : deviceStatus?.mtk ? 'MTK BROM mode' : deviceStatus?.qualcomm ? 'Qualcomm EDL mode' : 'MTP mode'}
                       </span>
 
                       {deviceStatus?.chipset && (
@@ -605,7 +614,9 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                     <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate">
                       {isMtp 
                         ? 'MTP (File Transfer)' 
-                        : (isFastboot ? (deviceStatus?.androidVersion || 'Fastboot Bootloader') : (deviceStatus?.androidVersion || (isAdb ? 'Android 14' : deviceStatus?.mode || 'Android')))}
+                        : isAdbOffline
+                          ? 'ADB Offline (Authorize USB)'
+                          : (isFastboot ? (deviceStatus?.androidVersion || 'Fastboot Bootloader') : (deviceStatus?.androidVersion || (isAdb ? 'Detecting OS...' : deviceStatus?.mode || 'Android')))}
                     </span>
                   </div>
 
@@ -632,9 +643,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                           />
                         </div>
                       ) : (
-                        <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-2 overflow-hidden">
-                          <div className="bg-emerald-500/60 h-full rounded-full w-2/3" />
-                        </div>
+                        <div className="w-full bg-neutral-200 dark:bg-[#232325] h-1 rounded-full mt-2 overflow-hidden" />
                       )}
                     </div>
                   </div>
@@ -671,8 +680,8 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                   ) : (
                     <div className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] rounded-lg p-3 flex flex-col justify-between">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] font-normal">Bootloader</span>
-                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1">
-                        {deviceStatus?.bootloaderState || (isFastboot ? 'Unlocked' : 'Locked')}
+                      <span className="text-[13px] font-medium text-neutral-900 dark:text-[#ededed] mt-1 truncate">
+                        {deviceStatus?.bootloaderState || (isFastboot ? 'Bootloader Mode' : (isAdb && deviceStatus?.adbAuthorized ? 'Detecting...' : 'ADB Required'))}
                       </span>
                     </div>
                   )}

@@ -1965,17 +1965,27 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                             </FluidAccordion>
                           </div>
                         ) : (
-                          /* HEALTHY / CONNECTED & READY STATE */
+                          /* HEALTHY / CONNECTED STATE */
                           <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 rounded-lg bg-emerald-600/10 border border-emerald-600/20 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+                              <div className={cn(
+                                "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0",
+                                deviceStatus.adbOffline
+                                  ? "bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400"
+                                  : "bg-emerald-600/10 border-emerald-600/20 text-emerald-600 dark:text-emerald-400"
+                              )}>
                                 <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 flex items-center gap-1.5">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                    <span>Device ready</span>
+                                  <span className={cn(
+                                    "px-2 py-0.5 rounded-md text-[11px] font-medium border flex items-center gap-1.5",
+                                    deviceStatus.adbOffline
+                                      ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
+                                      : "bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20"
+                                  )}>
+                                    <span className={cn("w-1.5 h-1.5 rounded-full", deviceStatus.adbOffline ? "bg-amber-500" : "bg-emerald-500")} />
+                                    <span>{deviceStatus.adbOffline ? 'ADB offline' : 'Device ready'}</span>
                                   </span>
                                   {(deviceStatus.chipset) && (
                                     <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-700 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06] flex items-center gap-1">
@@ -2409,6 +2419,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             label="ADB Debugging" 
             connected={deviceStatus.adb} 
             hasError={deviceStatus.adbError}
+            isOffline={deviceStatus.adbOffline}
           />
           <MonitorStatus 
             label="Fastboot Mode" 
@@ -2611,9 +2622,9 @@ function DriverCard({
   );
 }
 
-function MonitorStatus({ label, connected, hasError }) {
+function MonitorStatus({ label, connected, hasError, isOffline }) {
   const isMissingDriver = hasError && !connected;
-  const statusText = connected ? 'Active' : isMissingDriver ? 'Missing' : 'Waiting';
+  const statusText = connected ? 'Active' : isMissingDriver ? 'Missing' : isOffline ? 'Offline' : 'Waiting';
 
   return (
     <motion.div
@@ -2623,7 +2634,7 @@ function MonitorStatus({ label, connected, hasError }) {
         "flex items-center justify-between h-9 px-3 rounded-lg border transition-colors duration-200",
         connected 
           ? "bg-emerald-500/[0.08] dark:bg-emerald-950/35 border-emerald-500/30 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-200" 
-          : isMissingDriver
+          : (isMissingDriver || isOffline)
             ? "bg-amber-500/[0.08] dark:bg-amber-950/30 border-amber-500/35 dark:border-amber-500/35 text-amber-950 dark:text-amber-200"
             : "bg-white dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-600 dark:text-[#a1a1a6]"
       )}
@@ -2633,7 +2644,7 @@ function MonitorStatus({ label, connected, hasError }) {
           "w-1.5 h-1.5 rounded-full shrink-0 transition-colors duration-200",
           connected 
             ? "bg-emerald-500 animate-pulse" 
-            : isMissingDriver 
+            : (isMissingDriver || isOffline)
               ? "bg-amber-500 animate-pulse" 
               : "bg-neutral-300 dark:bg-[#85858b]/40"
         )} />
@@ -2649,7 +2660,7 @@ function MonitorStatus({ label, connected, hasError }) {
             "text-[11px] font-mono shrink-0 transition-colors",
             connected 
               ? "text-emerald-700 dark:text-emerald-400 font-medium" 
-              : isMissingDriver
+              : (isMissingDriver || isOffline)
                 ? "text-amber-700 dark:text-amber-400 font-medium"
                 : "text-neutral-400 dark:text-[#85858b]"
           )}

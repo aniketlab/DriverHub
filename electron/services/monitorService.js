@@ -482,12 +482,30 @@ async function checkAdbDirect() {
   return null;
 }
 
+async function checkAdbStatusInternal() {
+  let sawOffline = false;
+  try {
+    const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
+    const { stdout } = await execFilePromise(adbExe, ['devices', '-l'], { timeout: 1500 });
+    const lines = String(stdout || '').split('\n');
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('List of') || trimmed.startsWith('*')) continue;
+      if (/\s+offline(?:\s|$)/.test(trimmed)) {
+        sawOffline = true;
+      }
+    }
+  } catch {}
+  return sawOffline;
+}
+
 async function doCheckConnectedDevices(options = {}) {
   const {
     allowColdAdbSpawn = true,
     allowPnpFallback = true
   } = options;
 
+  let adbOfflineDetected = false;
   try {
     // Tier 1: Check native ADB daemon directly (< 50ms, 100% accurate)
     // Skip cold-spawning adb fork-server on idle polls when port 5037 is inactive and no USB event occurred
@@ -496,6 +514,9 @@ async function doCheckConnectedDevices(options = {}) {
       const directAdbResult = await checkAdbDirect();
       if (directAdbResult) {
         return directAdbResult;
+      }
+      if (allowPnpFallback) {
+        adbOfflineDetected = await checkAdbStatusInternal();
       }
     }
 
@@ -652,7 +673,11 @@ async function doCheckConnectedDevices(options = {}) {
     } else if (hasUnisoc) {
       detectedMode = unisocDriverError ? 'Unisoc SPD (Driver Missing ⚠️)' : 'Unisoc Flash / Diag';
     } else if (hasAdb) {
-      detectedMode = adbDriverError ? 'ADB (Driver Missing ⚠️)' : 'ADB Debugging';
+      detectedMode = adbDriverError
+        ? 'ADB (Driver Missing ⚠️)'
+        : adbOfflineDetected
+          ? 'ADB (Offline · Re-authorize USB)'
+          : 'ADB Interface (Pending Shell)';
     } else if (hasMtp) {
       detectedMode = 'File Transfer (MTP)';
     } else if (isConnected) {
@@ -790,9 +815,13 @@ async function doCheckConnectedDevices(options = {}) {
       ? (isSamePhysicalSerial && lastKnownPhysicalDevice?.storage ? (lastKnownPhysicalDevice.storage.total ? `${lastKnownPhysicalDevice.storage.total} (Protected)` : lastKnownPhysicalDevice.storage) : 'Device Protected')
       : (parsed.Storage || null);
 
+    const adbShellPending = Boolean(hasAdb && !adbDriverError);
+
     return {
       connected: isConnected,
-      adb: hasAdb && !adbDriverError,
+      adb: false,
+      adbAuthorized: false,
+      adbOffline: adbShellPending,
       adbError: adbDriverError,
       fastboot: hasFastboot && !fastbootDriverError,
       fastbootError: fastbootDriverError,
@@ -815,7 +844,7 @@ async function doCheckConnectedDevices(options = {}) {
       driverName: parsed.DriverName || (hasQualcomm ? 'Qualcomm HS-USB QDLoader 9008' : (hasMtk ? 'MediaTek USB Port' : (hasUnisoc ? 'Unisoc SPRD Diag Port' : (hasMtp ? 'MTP USB Device' : (hasFastboot ? 'Android Bootloader Interface' : 'Android USB Driver'))))),
       storage: storageDisplay,
       battery: isConnected ? 'USB Powered' : null,
-      androidVersion: hasMtp ? 'File Transfer (MTP)' : (hasFastboot ? 'Fastboot Bootloader' : null),
+      androidVersion: hasFastboot ? 'Fastboot Bootloader' : (adbShellPending ? 'ADB Offline (Authorize Phone)' : (hasMtp ? 'File Transfer (MTP)' : null)),
       bootloaderState: hasFastboot ? 'Fastboot Bootloader' : null
     };
   } catch (err) {
