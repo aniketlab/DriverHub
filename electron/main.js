@@ -682,7 +682,7 @@ function setupIpc() {
   });
 
   ipcMain.handle('mirror:rotate', async () => {
-    return sendRotateDevice();
+    return await sendRotateDevice();
   });
 
   ipcMain.handle('mirror:set-audio', async (event, enabled) => {

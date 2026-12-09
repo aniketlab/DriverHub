@@ -861,6 +861,14 @@ export async function stopMirrorSession(sender = null) {
       }
     }
 
+    if (session.rotationOverrideActive && session.serial) {
+      const initRot = session.initialDisplayRotation;
+      const restoreCmd = initRot?.acc === '1'
+        ? 'wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null; wm user-rotation free 2>/dev/null'
+        : 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null';
+      execFile(getAdbPath(), ['-s', session.serial, 'shell', restoreCmd], { timeout: 3000 }, () => {});
+    }
+
     if (session.localPort && session.serial) {
       execFile(getAdbPath(), ['-s', session.serial, 'forward', '--remove', `tcp:${session.localPort}`], { timeout: 2500 }, () => {});
     }
@@ -977,55 +985,132 @@ async function sendScrcpyKeyChord(keyA, keyB, holdMs = 480) {
   );
 }
 
+const verifiedPowerMenuMode = new Map(); // serial -> 'longpress_power' | 'combo_volup' | 'samsung_combo_voldown'
+
 /**
  * Resolve the right hardware key strategy to open Android's Power Menu without triggering
- * Gemini / Google Assistant / Bixby across both legacy (<= Android 11) and modern (Android 12-16) devices.
+ * Gemini / Google Assistant / Bixby across legacy, OPLUS/OnePlus/OPPO/Realme, Xiaomi, Samsung, and Pixel devices.
  */
 export function resolvePowerMenuStrategy(probeOutput) {
   const out = String(probeOutput || '');
   const sdk = parseInt((out.match(/sdk=(\d+)/) || [])[1] || '0', 10);
   const mfg = ((out.match(/mfg=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const brand = ((out.match(/brand=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
   const pbl = ((out.match(/pbl=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
   const sam = ((out.match(/sam=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const quickAssist = ((out.match(/qassist=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const miuiPower = ((out.match(/miui=([^\r\n]+)/) || [])[1] || '').trim().toLowerCase();
+  const policyLong = ((out.match(/policy=([^\r\n]+)/) || [])[1] || '').trim().toUpperCase();
+  const oemTag = `${mfg} ${brand}`.trim();
 
-  // Legacy Android (<= 11): Power Menu is bound to long-pressing Power (no Gemini override)
+  // Legacy Android (<= 11): Power Menu is always bound to long-pressing Power
   if (sdk > 0 && sdk < 31) {
     return { mode: 'longpress_power', sdk, mfg };
   }
 
   // Samsung One UI (Android 12+): Side key setting '1' maps hold-Power to Power off menu;
-  // otherwise Power + Volume Down held (~700ms) bypasses Bixby/Gemini for the Power Menu.
-  if (mfg.includes('samsung')) {
+  // otherwise Power + Volume Down held (~720ms) bypasses Bixby/Gemini.
+  if (oemTag.includes('samsung')) {
     if (sam === '1') {
       return { mode: 'longpress_power', sdk, mfg };
     }
     return { mode: 'samsung_combo_voldown', sdk, mfg };
   }
 
-  // Android 12+ (Pixel, Motorola, Xiaomi, OnePlus, Vivo, Nothing, AOSP):
-  // power_button_long_press === '1' maps hold-Power to Power Menu;
-  // '5', '2', '3', or unset 'null' (default on Gemini-enabled phones) maps Power + Volume Up to Power Menu.
+  // OnePlus / OPPO / Realme (OxygenOS / ColorOS): uses quick_turn_on_voice_assistant ('0' = Power Menu, '1' = Assistant)
+  if (/(oneplus|oppo|realme|oplus)/.test(oemTag)) {
+    if (quickAssist.includes('1') || ['2', '3', '4', '5'].includes(pbl)) {
+      return { mode: 'combo_volup', sdk, mfg };
+    }
+    return { mode: 'longpress_power', sdk, mfg };
+  }
+
+  // Xiaomi / Redmi / POCO (MIUI / HyperOS)
+  if (/(xiaomi|redmi|poco)/.test(oemTag)) {
+    if (/(voice|assist|gemini|google|xiaoai)/.test(miuiPower) || ['2', '3', '4', '5'].includes(pbl)) {
+      return { mode: 'combo_volup', sdk, mfg };
+    }
+    return { mode: 'longpress_power', sdk, mfg };
+  }
+
+  // Pixel / Motorola / Nothing / AOSP Android 12+:
+  // Explicit power_button_long_press: '1' -> Power Menu; '2'/'3'/'4'/'5' -> Assistant/Gemini (use Power + Vol Up).
   if (pbl === '1') {
     return { mode: 'longpress_power', sdk, mfg };
   }
-  return { mode: 'combo_volup', sdk, mfg };
+  if (['2', '3', '4', '5'].includes(pbl)) {
+    return { mode: 'combo_volup', sdk, mfg };
+  }
+  if (policyLong.includes('LONG_PRESS_POWER_GLOBAL_ACTIONS')) {
+    return { mode: 'longpress_power', sdk, mfg };
+  }
+  if (policyLong.includes('LONG_PRESS_POWER_ASSISTANT') && /(google|pixel|nothing|motorola)/.test(oemTag)) {
+    return { mode: 'combo_volup', sdk, mfg };
+  }
+  return { mode: 'longpress_power', sdk, mfg };
 }
 
 async function probeDevicePowerMenuStrategy(adb, serialArgs) {
   try {
-    const { stdout } = await execFilePromise(
-      adb,
-      [
-        ...serialArgs,
-        'shell',
-        'echo sdk=$(getprop ro.build.version.sdk); echo mfg=$(getprop ro.product.manufacturer); echo pbl=$(settings get global power_button_long_press 2>/dev/null); echo sam=$(settings get global function_key_config_longpress_type 2>/dev/null)'
-      ],
-      { timeout: 3000 }
-    );
+    const cmd = [
+      'echo sdk=$(getprop ro.build.version.sdk)',
+      'echo mfg=$(getprop ro.product.manufacturer)',
+      'echo brand=$(getprop ro.product.brand)',
+      'echo pbl=$(settings get global power_button_long_press 2>/dev/null)',
+      'echo sam=$(settings get global function_key_config_longpress_type 2>/dev/null)',
+      'echo qassist=$(settings get system quick_turn_on_voice_assistant 2>/dev/null)/$(settings get secure quick_turn_on_voice_assistant 2>/dev/null)',
+      'echo miui=$(settings get system long_press_power_key 2>/dev/null)',
+      'echo policy=$(dumpsys window policy 2>/dev/null | grep mLongPressOnPowerBehavior= | head -n 1)'
+    ].join('; ');
+    const { stdout } = await execFilePromise(adb, [...serialArgs, 'shell', cmd], { timeout: 3000 });
     return resolvePowerMenuStrategy(stdout);
   } catch {
-    // Safe modern default: Power + Volume Up opens Power Menu without invoking Gemini
-    return { mode: 'combo_volup', sdk: 34, mfg: '' };
+    return { mode: 'longpress_power', sdk: 34, mfg: '' };
+  }
+}
+
+async function inspectVisiblePowerOverlay(adb, serialArgs) {
+  try {
+    const { stdout } = await execFilePromise(
+      adb,
+      [...serialArgs, 'shell', 'dumpsys window windows 2>/dev/null | grep -E "mCurrentFocus|Window #"'],
+      { timeout: 2200, maxBuffer: 512 * 1024 }
+    );
+    const lines = String(stdout || '').split(/\r?\n/);
+    const windowLines = lines.slice(0, 14).join('\n');
+    const focusLine = lines.find(l => l.includes('mCurrentFocus')) || '';
+    const sample = `${focusLine}\n${windowLines}`;
+    if (/(ActionsDialog|GlobalActions|PowerMenu|OplusGlobalActions|MiuiGlobalActions|PowerOffDialog|Shutdown|Restart|PowerDialog|GlobalAction)/i.test(sample)) {
+      return 'power_menu';
+    }
+    if (/(googlequicksearchbox|AssistantActivity|GsaVoiceInteraction|VoiceInteraction|Gemini|Bixby|robin|DigitalAssistant|SpeechRecognizer)/i.test(sample)) {
+      return 'assistant';
+    }
+  } catch {}
+  return 'unknown';
+}
+
+async function executePowerStrategyOnce(adb, serialArgs, mode) {
+  if (mode === 'longpress_power') {
+    await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
+    return 'longpress_power';
+  }
+  const isSamsung = mode === 'samsung_combo_voldown';
+  const secondaryKey = isSamsung ? 25 : 24;
+  const holdMs = isSamsung ? 720 : 650;
+  try {
+    await execFilePromise(
+      adb,
+      [...serialArgs, 'shell', 'input', 'keycombination', '-t', String(holdMs), '26', String(secondaryKey)],
+      { timeout: 5000 }
+    );
+    return isSamsung ? 'adb-combo-samsung-voldown' : 'adb-combo-volup';
+  } catch {
+    const chordOk = await sendScrcpyKeyChord(26, secondaryKey, holdMs);
+    if (chordOk) {
+      return isSamsung ? 'scrcpy-combo-samsung-voldown' : 'scrcpy-combo-volup';
+    }
+    throw new Error('Could not send power chord');
   }
 }
 
@@ -1040,10 +1125,83 @@ export function sendDisplayPower(on) {
 }
 
 /**
- * Trigger device screen rotation via scrcpy control socket.
+ * Toggle screen orientation cleanly between Portrait and Landscape — overrides portrait-locked apps when forced to Landscape
+ * and restores normal orientation behavior when toggled back or when Mirror closes.
  */
-export function sendRotateDevice() {
-  return writeControlPacket(Buffer.from([MSG_TYPE_ROTATE_DEVICE]));
+export async function sendRotateDevice() {
+  const adb = getAdbPath();
+  let serial = activeSession?.serial || null;
+  if (!serial) {
+    const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+    if (adbCheck.ok) serial = adbCheck.serial;
+  }
+  if (!serial) {
+    const ok = writeControlPacket(Buffer.from([MSG_TYPE_ROTATE_DEVICE]));
+    return { success: ok, landscape: null, via: 'scrcpy' };
+  }
+
+  try {
+    const { stdout } = await execFilePromise(
+      adb,
+      [
+        '-s', serial, 'shell',
+        'echo rot=$(dumpsys window displays 2>/dev/null | grep -m1 -E "mRotation=[0-9]|mDisplayRotation=ROTATION_|mRotation=ROTATION_"); echo acc=$(settings get system accelerometer_rotation 2>/dev/null); echo urot=$(settings get system user_rotation 2>/dev/null)'
+      ],
+      { timeout: 2500 }
+    );
+    const out = String(stdout || '');
+    const rotMatch = out.match(/mRotation=(\d)\b/i) || out.match(/mDisplayRotation=ROTATION_(\d+)/i) || out.match(/mRotation=ROTATION_(\d+)/i);
+    const curRot = rotMatch ? parseInt(rotMatch[1], 10) : 0;
+    const isLandscapeNow = curRot === 1 || curRot === 3 || curRot === 90 || curRot === 270;
+
+    if (activeSession && !activeSession.initialDisplayRotation) {
+      const acc = (out.match(/acc=([^\r\n]+)/) || [])[1]?.trim() || '0';
+      const urot = (out.match(/urot=([^\r\n]+)/) || [])[1]?.trim() || '0';
+      activeSession.initialDisplayRotation = { acc, urot };
+    }
+
+    if (!isLandscapeNow) {
+      if (activeSession) activeSession.rotationOverrideActive = true;
+      await execFilePromise(
+        adb,
+        [
+          '-s', serial, 'shell',
+          'wm fixed-to-user-rotation enabled 2>/dev/null; wm set-ignore-orientation-request true 2>/dev/null; wm user-rotation lock 1'
+        ],
+        { timeout: 3000 }
+      );
+      return { success: true, landscape: true, rotation: 1, via: 'adb-wm-landscape' };
+    }
+
+    if (activeSession?.rotationOverrideActive) {
+      const restoreAccFree = activeSession?.initialDisplayRotation?.acc === '1';
+      activeSession.rotationOverrideActive = false;
+      await execFilePromise(
+        adb,
+        [
+          '-s', serial, 'shell',
+          restoreAccFree
+            ? 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null; wm user-rotation free 2>/dev/null'
+            : 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null'
+        ],
+        { timeout: 3000 }
+      );
+    } else {
+      if (activeSession) activeSession.rotationOverrideActive = true;
+      await execFilePromise(
+        adb,
+        [
+          '-s', serial, 'shell',
+          'wm fixed-to-user-rotation enabled 2>/dev/null; wm set-ignore-orientation-request true 2>/dev/null; wm user-rotation lock 0'
+        ],
+        { timeout: 3000 }
+      );
+    }
+    return { success: true, landscape: false, rotation: 0, via: 'adb-wm-portrait' };
+  } catch {
+    const ok = writeControlPacket(Buffer.from([MSG_TYPE_ROTATE_DEVICE]));
+    return { success: ok, landscape: null, via: 'scrcpy-fallback' };
+  }
 }
 
 /**
@@ -1054,41 +1212,55 @@ export async function sendMirrorKey(keyName) {
   if (cleanKey === 'power_long') {
     try {
       const adb = getAdbPath();
-      const serialArgs = activeSession?.serial ? ['-s', activeSession.serial] : [];
-      const strategy = await probeDevicePowerMenuStrategy(adb, serialArgs);
-
-      if (strategy.mode === 'longpress_power') {
-        await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
-        return { success: true, key: cleanKey, via: 'adb-longpress-power' };
+      let serial = activeSession?.serial || null;
+      if (!serial) {
+        const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+        if (adbCheck.ok) serial = adbCheck.serial;
       }
+      const serialArgs = serial ? ['-s', serial] : [];
 
-      const isSamsung = strategy.mode === 'samsung_combo_voldown';
-      const secondaryKey = isSamsung ? 25 : 24;
-      const holdMs = isSamsung ? 700 : 480;
+      const cachedMode = serial ? verifiedPowerMenuMode.get(serial) : null;
+      const strategy = cachedMode
+        ? { mode: cachedMode, mfg: '' }
+        : await probeDevicePowerMenuStrategy(adb, serialArgs);
 
-      try {
-        await execFilePromise(
-          adb,
-          [...serialArgs, 'shell', 'input', 'keycombination', '-t', String(holdMs), '26', String(secondaryKey)],
-          { timeout: 5000 }
-        );
-        return {
-          success: true,
-          key: cleanKey,
-          via: isSamsung ? 'adb-combo-samsung-voldown' : 'adb-combo-volup'
-        };
-      } catch {
-        const chordOk = await sendScrcpyKeyChord(26, secondaryKey, holdMs);
-        if (chordOk) {
-          return {
-            success: true,
-            key: cleanKey,
-            via: isSamsung ? 'scrcpy-combo-samsung-voldown' : 'scrcpy-combo-volup'
-          };
+      const via = await executePowerStrategyOnce(adb, serialArgs, strategy.mode);
+
+      // Runtime self-healing verification on first unverified attempt:
+      // Ensure Power Menu actually opened cleanly, or dismiss Gemini/Assistant and auto-switch to Boot/Power chord
+      if (!cachedMode) {
+        await new Promise(r => setTimeout(r, 520));
+        const overlay = await inspectVisiblePowerOverlay(adb, serialArgs);
+        if (overlay === 'power_menu') {
+          if (serial) verifiedPowerMenuMode.set(serial, strategy.mode);
+          return { success: true, key: cleanKey, via };
         }
-        await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '--longpress', '26'], { timeout: 5000 });
-        return { success: true, key: cleanKey, via: 'adb-longpress-power-fallback' };
+        if (overlay === 'assistant') {
+          await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', '4'], { timeout: 2500 }).catch(() => {});
+          await new Promise(r => setTimeout(r, 260));
+          const fallbackCombo = strategy.mfg?.includes('samsung') ? 'samsung_combo_voldown' : 'combo_volup';
+          const comboVia = await executePowerStrategyOnce(adb, serialArgs, fallbackCombo).catch(() => null);
+          if (comboVia) {
+            await new Promise(r => setTimeout(r, 450));
+            const verifyAfter = await inspectVisiblePowerOverlay(adb, serialArgs);
+            if (verifyAfter === 'power_menu' && serial) {
+              verifiedPowerMenuMode.set(serial, fallbackCombo);
+            }
+            return { success: true, key: cleanKey, via: `${comboVia}-auto-healed` };
+          }
+        } else if (strategy.mode !== 'longpress_power' && overlay === 'unknown') {
+          await new Promise(r => setTimeout(r, 260));
+          await executePowerStrategyOnce(adb, serialArgs, 'longpress_power');
+          await new Promise(r => setTimeout(r, 520));
+          const verifyLong = await inspectVisiblePowerOverlay(adb, serialArgs);
+          if (verifyLong === 'power_menu' && serial) {
+            verifiedPowerMenuMode.set(serial, 'longpress_power');
+          }
+          return { success: true, key: cleanKey, via: 'longpress_power-auto-healed' };
+        }
       }
+
+      return { success: true, key: cleanKey, via };
     } catch (err) {
       return { success: false, error: err.message };
     }

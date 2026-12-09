@@ -511,11 +511,22 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     }
   };
 
-  const handleRotate = () => {
+  const handleRotate = async () => {
     haptic.tick();
     const currentlyActive = (streamSize.width > 0 && streamSize.width > streamSize.height) || rotateToggled;
-    setRotateToggled(!currentlyActive);
-    window.electronAPI?.rotateMirrorDevice?.();
+    const optimisticNext = !currentlyActive;
+    setRotateToggled(optimisticNext);
+    try {
+      const res = await window.electronAPI?.rotateMirrorDevice?.();
+      if (res && typeof res.landscape === 'boolean') {
+        setRotateToggled(res.landscape);
+      } else if (res && res.success === false) {
+        setRotateToggled(currentlyActive);
+        onNotifyToast?.({ uniqueID: 'mirror-rot-err', type: 'warning', body: 'Could not rotate device screen' });
+      }
+    } catch {
+      setRotateToggled(currentlyActive);
+    }
   };
 
   const clearPowerHoldTimer = () => {
@@ -541,7 +552,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           ? 'Power Menu (Side + Vol Down)'
           : res.via?.includes('volup')
             ? 'Power Menu (Power + Vol Up)'
-            : 'Triggered Power Menu';
+            : 'Power Menu opened';
         onNotifyToast?.({ uniqueID: 'mirror-pwr-menu', type: 'info', body: msg });
       } else {
         onNotifyToast?.({ uniqueID: 'mirror-key-err', type: 'warning', body: res?.error || 'Could not trigger Power Menu' });
