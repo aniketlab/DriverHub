@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Search,
   Cpu,
@@ -131,6 +131,71 @@ function formatSyncTime(iso) {
     return 'Synced with cloud';
   }
 }
+
+const DeviceCatalogRow = React.memo(function DeviceCatalogRow({ item, isSelected, missingCount, onSelect }) {
+  const visual = getVendorVisual(item.chipVendor);
+  const VendorIcon = visual.Icon;
+
+  return (
+    <FluidScrollCard
+      as="button"
+      dense
+      type="button"
+      data-icon-trigger
+      onClick={() => onSelect(item)}
+      className={cn(
+        'dh-explorer-row w-full text-left bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:scale-[0.995]',
+        isSelected
+          ? 'border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.05]'
+          : 'border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.16] dark:hover:border-white/[0.16]'
+      )}
+    >
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className={cn('w-9 h-9 rounded-lg border flex items-center justify-center shrink-0', visual.iconBg)}>
+          <VendorIcon className="w-4 h-4 stroke-[1.75]" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[13.5px] font-medium text-neutral-900 dark:text-[#ededed] truncate">
+              {item.marketingName}
+            </span>
+            {item.modelNumber && (
+              <span className="px-1.5 py-0.5 rounded text-[10.5px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
+                {item.modelNumber}
+              </span>
+            )}
+            {item.releaseYear && (
+              <span className="px-1.5 py-0.5 rounded text-[10.5px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border border-black/[0.06] dark:border-white/[0.06]">
+                {item.releaseYear}
+              </span>
+            )}
+            {item.source === 'cloud' && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
+                Online sync
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 truncate">
+            {item.chipset || 'Android Hardware'}
+            {item.chipCode ? <span className="font-mono opacity-75"> ({item.chipCode})</span> : null}
+          </p>
+        </div>
+      </div>
+
+      <span
+        className={cn(
+          'px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 whitespace-nowrap',
+          missingCount === 0
+            ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/20'
+            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
+        )}
+      >
+        {missingCount === 0 ? 'Ready' : `${missingCount} missing`}
+      </span>
+    </FluidScrollCard>
+  );
+});
 
 export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
   packageStates = {},
@@ -290,6 +355,11 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
     }
   };
 
+  const handleSelectDevice = useCallback((item) => {
+    haptic.tick();
+    setSelectedDevice(item);
+  }, []);
+
   const activeDetails = selectedDevice || items[0] || null;
   const activeMissingDriverIds = useMemo(() => {
     if (!activeDetails?.recommendedDrivers) return [];
@@ -417,7 +487,7 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
 
       {/* MAIN SPLIT CATALOG + DEVICE INSPECTOR BOXES (Scroll cleanly inside own rounded containers) */}
       <div className="flex-1 min-h-0 px-6 pt-3 pb-3 flex flex-col">
-        <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 gap-3.5">
+        <div className="max-w-5xl w-full mx-auto flex-1 min-h-0 grid grid-cols-12 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] gap-3.5">
           {/* LEFT CATALOG RESULTS BOX */}
           <div className="col-span-12 lg:col-span-7 h-full min-h-0 flex flex-col rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden transition-colors">
             <div className="shrink-0 px-4 py-2.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#85858b] font-mono tabular-nums">
@@ -433,7 +503,7 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
               )}
             </div>
 
-            <div ref={listScrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
+            <div ref={listScrollRef} className="dh-strict-scroll flex-1 min-h-0 overflow-y-auto p-3 custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-2">
 
               {items.length === 0 && !isLoading ? (
@@ -453,74 +523,19 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
                 </motion.div>
               ) : (
                 items.map((item) => {
-                  const visual = getVendorVisual(item.chipVendor);
-                  const VendorIcon = visual.Icon;
                   const isSelected = activeDetails?.id === item.id;
                   const missingCount = (item.recommendedDrivers || []).filter(
                     d => !isPackageInstalled(d.id, d.dashboardKey)
                   ).length;
 
                   return (
-                    <FluidScrollCard
-                      as="button"
+                    <DeviceCatalogRow
                       key={item.id}
-                      type="button"
-                      data-icon-trigger
-                      onClick={() => {
-                        haptic.tick();
-                        setSelectedDevice(item);
-                      }}
-                      className={cn(
-                        'dh-scroll-card w-full text-left bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:scale-[0.995]',
-                        isSelected
-                          ? 'border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.05]'
-                          : 'border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.16] dark:hover:border-white/[0.16]'
-                      )}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className={cn('w-9 h-9 rounded-lg border flex items-center justify-center shrink-0', visual.iconBg)}>
-                          <VendorIcon className="w-4 h-4 stroke-[1.75]" />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[13.5px] font-medium text-neutral-900 dark:text-[#ededed] truncate">
-                              {item.marketingName}
-                            </span>
-                            {item.modelNumber && (
-                              <span className="px-1.5 py-0.5 rounded text-[10.5px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
-                                {item.modelNumber}
-                              </span>
-                            )}
-                            {item.releaseYear && (
-                              <span className="px-1.5 py-0.5 rounded text-[10.5px] font-mono tabular-nums bg-[#f4f4f5] dark:bg-[#232325] text-neutral-500 dark:text-[#85858b] border border-black/[0.06] dark:border-white/[0.06]">
-                                {item.releaseYear}
-                              </span>
-                            )}
-                            {item.source === 'cloud' && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
-                                Online sync
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 truncate">
-                            {item.chipset || 'Android Hardware'}
-                            {item.chipCode ? <span className="font-mono opacity-75"> ({item.chipCode})</span> : null}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={cn(
-                          'px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 whitespace-nowrap',
-                          missingCount === 0
-                            ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/20'
-                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
-                        )}
-                      >
-                        {missingCount === 0 ? 'Ready' : `${missingCount} missing`}
-                      </span>
-                    </FluidScrollCard>
+                      item={item}
+                      isSelected={isSelected}
+                      missingCount={missingCount}
+                      onSelect={handleSelectDevice}
+                    />
                   );
                 })
               )}

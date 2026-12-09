@@ -69,11 +69,24 @@ function getOrCreateState(el) {
       overscrollVel: 0,
       lastWriteMs: 0,
       lastWrittenTop: el.scrollTop,
+      cachedMaxScroll: Math.max(0, el.scrollHeight - el.clientHeight),
+      lastSizeReadMs: performance.now(),
+      sizeDirty: false,
       expectingEngineScroll: false,
       pointerActive: false,
       direction: 0,
       onScrollSync: null
     };
+    if (typeof ResizeObserver !== 'undefined') {
+      try {
+        const ro = new ResizeObserver(() => {
+          state.sizeDirty = true;
+        });
+        ro.observe(el);
+        const springChild = getSpringContentEl(el);
+        if (springChild) ro.observe(springChild);
+      } catch {}
+    }
     el.addEventListener('pointerdown', () => {
       state.pointerActive = true;
       state.expectingEngineScroll = false;
@@ -83,15 +96,11 @@ function getOrCreateState(el) {
     }, { passive: true });
     state.onScrollSync = () => {
       const now = performance.now();
-      if (state.expectingEngineScroll && !state.pointerActive && now - state.lastWriteMs < 48) {
+      if (!state.pointerActive && now - state.lastWriteMs < 110) {
         state.expectingEngineScroll = false;
         return;
       }
       const top = el.scrollTop;
-      const fromEngine =
-        now - state.lastWriteMs < 90 &&
-        Math.abs(top - state.lastWrittenTop) <= 1.5;
-      if (fromEngine) return;
       if (now - state.lastResetMs >= 140) {
         state.lastUserScrollMs = now;
       }
@@ -130,10 +139,18 @@ function tick(now) {
       continue;
     }
 
+    let maxScroll = state.cachedMaxScroll ?? 0;
+    if (state.sizeDirty || state.lastSizeReadMs === 0 || now - state.lastSizeReadMs > 1500) {
+      maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      state.cachedMaxScroll = maxScroll;
+      state.lastSizeReadMs = now;
+      state.sizeDirty = false;
+    }
+
     snapshots.push({
       el,
       state,
-      maxScroll: Math.max(0, el.scrollHeight - el.clientHeight),
+      maxScroll,
       springEl: getSpringContentEl(el)
     });
   }
@@ -197,13 +214,21 @@ function tick(now) {
       if (Math.abs(state.overscrollY) > 0.35 || Math.abs(state.overscrollVel) > 6.0 || Math.abs(bounceTarget) > 0.35) {
         bounceSettled = false;
         springEl.style.transform = `translate3d(0, ${state.overscrollY.toFixed(2)}px, 0)`;
-        springEl.style.willChange = 'transform';
+        if (springEl.style.willChange !== 'transform') {
+          springEl.style.willChange = 'transform';
+        }
       } else {
         state.overscrollY = 0;
         state.overscrollVel = 0;
         if (springEl.style.transform) {
           springEl.style.transform = '';
+        }
+        // Hold compositor promotion briefly between rapid wheel notches to avoid layer churn,
+        // releasing cleanly once settled so text stays native ClearType sharp.
+        if (now - state.lastWheelMs > 220 && springEl.style.willChange) {
           springEl.style.willChange = '';
+        } else if (now - state.lastWheelMs <= 220) {
+          bounceSettled = false;
         }
       }
     }
@@ -330,6 +355,9 @@ function handleGlobalWheel(event) {
   // Gentle travel multiplier for lush OriginOS discrete mouse wheel glide
   const step = isPrecision ? rawDelta * 1.04 : rawDelta * 1.24;
   const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+  state.cachedMaxScroll = maxScroll;
+  state.lastSizeReadMs = state.lastWheelMs;
+  state.sizeDirty = false;
   const nextTarget = state.target + step;
 
   if (nextTarget < 0) {

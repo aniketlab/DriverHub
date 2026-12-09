@@ -299,6 +299,7 @@ function getSharedScrollObserver(scrollRoot) {
  */
 export function FluidScrollCard({
   as: Component = 'div',
+  dense = false,
   children,
   className = '',
   style,
@@ -378,26 +379,28 @@ export function FluidScrollCard({
       const rootTop = entry.rootBounds ? entry.rootBounds.top : 0;
       const dir = getContainerScrollDirection(scrollRoot);
       const fromTopEdge = entry.boundingClientRect.top < rootTop + 56 || dir < 0;
-      const startY = fromTopEdge ? -12 : 16;
-      const delay = consumeScrollRevealDelay(scrollRoot);
+      const startY = dense ? (fromTopEdge ? -8 : 10) : (fromTopEdge ? -12 : 16);
+      const delay = dense ? Math.min(consumeScrollRevealDelay(scrollRoot), 40) : consumeScrollRevealDelay(scrollRoot);
 
       try {
         activeAnim?.cancel?.();
         activeAnim = el.animate(
           [
             {
-              transform: `translate3d(0, ${startY}px, 0) scale3d(0.975, 0.975, 1)`,
-              opacity: 0.5
+              transform: dense
+                ? `translate3d(0, ${startY}px, 0)`
+                : `translate3d(0, ${startY}px, 0) scale3d(0.975, 0.975, 1)`,
+              opacity: dense ? 0.72 : 0.5
             },
             {
-              transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+              transform: dense ? 'translate3d(0, 0, 0)' : 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
               opacity: 1
             }
           ],
           {
-            duration: 280,
+            duration: dense ? 200 : 280,
             delay,
-            easing: 'cubic-bezier(0.18, 1.15, 0.32, 1)'
+            easing: dense ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.18, 1.15, 0.32, 1)'
           }
         );
       } catch {}
