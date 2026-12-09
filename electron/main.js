@@ -46,6 +46,7 @@ import {
   openLogsFolderInExplorer, 
   isUserAdmin,
   relaunchAsAdminProcess,
+  shouldAutoElevateOnLaunch,
   showConnectionNotification 
 } from './services/settingsService.js';
 import { 
@@ -728,6 +729,25 @@ function setupIpc() {
     return await handleDroppedMirrorFiles(filePaths, event.sender);
   });
 
+  ipcMain.handle('mirror:pick-files', async (event) => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { canceled: true };
+    }
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select APK or Files to Send to Device',
+      properties: ['openFile', 'multiSelections'],
+      buttonLabel: 'Send / Install',
+      filters: [
+        { name: 'APK & All Files', extensions: ['*'] },
+        { name: 'Android App Packages (*.apk)', extensions: ['apk'] }
+      ]
+    });
+    if (res.canceled || !res.filePaths?.length) {
+      return { canceled: true };
+    }
+    return await handleDroppedMirrorFiles(res.filePaths, event.sender);
+  });
+
   ipcMain.handle('mirror:screenshot', async () => {
     return await captureMirrorScreenshot();
   });
@@ -758,7 +778,18 @@ function setupIpc() {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  const startupSettings = loadSettings();
+  if (!isDev && shouldAutoElevateOnLaunch(startupSettings)) {
+    const elevatedRes = await relaunchAsAdminProcess({
+      extraArgs: ['--uac-attempted'],
+      exitDelayMs: 80
+    });
+    if (elevatedRes?.success) {
+      return;
+    }
+  }
+
   setupIpc();
   createWindow();
   createTray();

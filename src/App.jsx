@@ -1784,6 +1784,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             <Suspense fallback={null}>
               <ScreenMirrorPage
                 deviceStatus={deviceStatus}
+                isAdmin={isAdmin}
                 onNavigateToMonitor={stableCallbacks.navMonitor}
                 onNotifyToast={notifyToast}
                 addLog={addLog}

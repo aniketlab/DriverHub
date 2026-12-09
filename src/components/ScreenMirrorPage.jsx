@@ -66,6 +66,7 @@ function concatUint8(a, b) {
 
 export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   deviceStatus,
+  isAdmin = false,
   onNavigateToMonitor,
   onNotifyToast,
   addLog,
@@ -104,6 +105,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [isPowerHolding, setIsPowerHolding] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [dropStatus, setDropStatus] = useState(null);
+  const [isPickingFiles, setIsPickingFiles] = useState(false);
 
   const stageRef = useRef(null);
   const dragDepthRef = useRef(0);
@@ -729,6 +731,21 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     }
   };
 
+  const reportMirrorTransferResult = (res, fallbackErr = 'Could not transfer file.') => {
+    if (res?.success) {
+      const parts = [];
+      if (res.installedCount > 0) parts.push(`Installed ${res.installedCount} APK`);
+      if (res.pushedCount > 0) parts.push(`Sent ${res.pushedCount} file(s) to Downloads`);
+      const summary = parts.join(' & ') || 'Transfer completed cleanly';
+      addLog?.('success', summary);
+      onNotifyToast?.({ uniqueID: 'mirror-drop-ok', type: 'success', body: summary });
+    } else {
+      const msg = res?.error || fallbackErr;
+      addLog?.('warning', msg);
+      onNotifyToast?.({ uniqueID: 'mirror-drop-err', type: 'warning', body: msg });
+    }
+  };
+
   const handleStageDrop = async (e) => {
     if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
@@ -757,17 +774,34 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
     haptic.tick();
     const res = await window.electronAPI?.dropMirrorFiles?.(paths);
-    if (res?.success) {
-      const parts = [];
-      if (res.installedCount > 0) parts.push(`Installed ${res.installedCount} APK`);
-      if (res.pushedCount > 0) parts.push(`Sent ${res.pushedCount} file(s) to Downloads`);
-      const summary = parts.join(' & ') || 'Transfer completed cleanly';
-      addLog?.('success', summary);
-      onNotifyToast?.({ uniqueID: 'mirror-drop-ok', type: 'success', body: summary });
-    } else {
-      const msg = res?.error || 'Could not transfer dropped file.';
-      addLog?.('warning', msg);
-      onNotifyToast?.({ uniqueID: 'mirror-drop-err', type: 'warning', body: msg });
+    reportMirrorTransferResult(res, 'Could not transfer dropped file.');
+  };
+
+  const handlePickFiles = async () => {
+    if (!isAdbReady) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-drop-noadb',
+        type: 'warning',
+        body: 'Connect an authorized ADB phone before installing APKs or sending files.'
+      });
+      return;
+    }
+    if (isPickingFiles || dropStatus?.active) return;
+
+    haptic.tick();
+    setIsPickingFiles(true);
+    try {
+      const res = await window.electronAPI?.pickMirrorFiles?.();
+      if (!res || res.canceled) return;
+      reportMirrorTransferResult(res, 'Could not transfer selected file.');
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-drop-err',
+        type: 'warning',
+        body: err?.message || 'File picker failed.'
+      });
+    } finally {
+      setIsPickingFiles(false);
     }
   };
 
@@ -841,6 +875,25 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 />
               </CleanTooltip>
             )}
+
+            <CleanTooltip
+              content={isAdmin
+                ? 'Install .apk apps or push files to phone (recommended in Administrator mode)'
+                : 'Select .apk packages to install or files to send to Downloads'}
+              placement="below"
+            >
+              <Button
+                variant="secondary"
+                size="lg"
+                isDisabled={isPickingFiles || Boolean(dropStatus?.active)}
+                onClick={handlePickFiles}
+                label={isPickingFiles || dropStatus?.active ? 'Sending...' : 'Send APK / File'}
+                icon={isPickingFiles || dropStatus?.active
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
+                  : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
+                className="px-3 rounded-lg text-xs"
+              />
+            </CleanTooltip>
 
             <CleanTooltip content="Launch in separate external scrcpy window" placement="below">
               <Button
@@ -1197,7 +1250,15 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
 
               <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-relaxed">
-                Curated via DriverHub GitHub manifest using bundled <span className="font-mono">adb.exe</span> — drop <span className="font-mono">.apk</span> or files onto the phone screen anytime.
+                {isAdmin ? (
+                  <>
+                    Curated via DriverHub GitHub manifest using bundled <span className="font-mono">adb.exe</span> — click <strong className="font-medium text-neutral-700 dark:text-[#ededed]">Send APK / File</strong> above to install <span className="font-mono">.apk</span> or push files (Windows blocks Explorer drag-and-drop when running as Administrator).
+                  </>
+                ) : (
+                  <>
+                    Curated via DriverHub GitHub manifest using bundled <span className="font-mono">adb.exe</span> — drop <span className="font-mono">.apk</span> / files onto the phone display or click <strong className="font-medium text-neutral-700 dark:text-[#ededed]">Send APK / File</strong> above anytime.
+                  </>
+                )}
               </p>
 
               {syncProgress && (

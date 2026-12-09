@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ? webUtils.getPathForFile(file)
     : (file?.path || ''),
   dropMirrorFiles: (filePaths) => ipcRenderer.invoke('mirror:drop-files', filePaths),
+  pickMirrorFiles: () => ipcRenderer.invoke('mirror:pick-files'),
   captureMirrorScreenshot: () => ipcRenderer.invoke('mirror:screenshot'),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),

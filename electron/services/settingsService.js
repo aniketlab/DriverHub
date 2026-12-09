@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS = {
   createRestorePoint: true,
   checkForDriverUpdates: true,
   autoCheckAppUpdates: true,
+  autoElevateOnLaunch: true,
   downloadFolder: DRIVERS_DIR
 };
 
@@ -150,7 +151,40 @@ export async function openLogsFolderInExplorer() {
   }
 }
 
-export async function relaunchAsAdminProcess() {
+export function shouldAutoElevateOnLaunch(
+  settings = loadSettings(),
+  argv = process.argv,
+  env = process.env,
+  packaged = Boolean(app?.isPackaged)
+) {
+  if (process.platform !== 'win32') return false;
+  if (!packaged) return false;
+  if (settings?.autoElevateOnLaunch === false) return false;
+  if (env?.DRIVERHUB_SKIP_AUTO_UAC === '1') return false;
+  if (isUserAdmin()) return false;
+
+  const argList = Array.isArray(argv) ? argv : [];
+  if (
+    argList.some(
+      (arg) =>
+        arg === '--uac-attempted' ||
+        arg === '--no-auto-uac' ||
+        arg === '--hidden' ||
+        String(arg).startsWith('--remote-debugging-port')
+    )
+  ) {
+    return false;
+  }
+
+  try {
+    const loginSettings = app?.getLoginItemSettings?.();
+    if (loginSettings?.wasOpenedAtLogin) return false;
+  } catch {}
+
+  return true;
+}
+
+export async function relaunchAsAdminProcess({ extraArgs = [], exitDelayMs = 800 } = {}) {
   if (process.platform !== 'win32') {
     return { success: false, message: 'Administrator elevation is only supported on Windows.' };
   }
@@ -159,10 +193,14 @@ export async function relaunchAsAdminProcess() {
     const portableFile = process.env.PORTABLE_EXECUTABLE_FILE || '';
     const exePath = portableFile && fs.existsSync(portableFile) ? portableFile : process.execPath;
     const cwd = path.dirname(exePath);
-    const args = portableFile ? [] : process.argv.slice(1);
+    const baseArgs = portableFile ? [] : process.argv.slice(1);
+    const args = [...baseArgs];
+    for (const arg of Array.isArray(extraArgs) ? extraArgs : []) {
+      if (arg && !args.includes(arg)) args.push(arg);
+    }
 
     const argList = args.length > 0 
-      ? `-ArgumentList @(${args.map(a => `'${a.replace(/'/g, "''")}'`).join(', ')})` 
+      ? `-ArgumentList @(${args.map(a => `'${String(a).replace(/'/g, "''")}'`).join(', ')})` 
       : '';
 
     const psScript = `Start-Process -FilePath '${exePath.replace(/'/g, "''")}' ${argList} -WorkingDirectory '${cwd.replace(/'/g, "''")}' -Verb RunAs`;
@@ -177,7 +215,7 @@ export async function relaunchAsAdminProcess() {
           console.log('Elevated process launched successfully, closing standard instance...');
           setTimeout(() => {
             app.exit(0);
-          }, 800);
+          }, exitDelayMs);
           resolve({ success: true });
         }
       });

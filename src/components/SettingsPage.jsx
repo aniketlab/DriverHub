@@ -89,6 +89,7 @@ const getDefaultSettings = (currentTheme) => ({
   createRestorePoint: true,
   checkForDriverUpdates: true,
   autoCheckAppUpdates: true,
+  autoElevateOnLaunch: true,
   downloadFolder: 'C:\\Android\\drivers',
   isAdmin: false,
   version: '1.0.0',
@@ -918,7 +919,23 @@ export const SettingsPage = React.memo(function SettingsPage({
                       </div>
                     </div>
 
-                    {/* Row 4: Run as Administrator */}
+                    {/* Row 4: Auto-elevate on startup + Run as Administrator */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
+                          {t('settings.autoElevateOnLaunch', 'Launch as Administrator')}
+                        </span>
+                        <span className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-snug mt-0.5">
+                          {t('settings.autoElevateOnLaunchDesc', 'Request Administrator access automatically on startup (opens in Standard mode if declined)')}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={settings.autoElevateOnLaunch !== false}
+                        onChange={(v) => updateSetting('autoElevateOnLaunch', v)}
+                      />
+                    </div>
+
+                    {/* Row 5: Run as Administrator */}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
