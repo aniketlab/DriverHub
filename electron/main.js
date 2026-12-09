@@ -271,7 +271,7 @@ function startDeviceMonitoring() {
     runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true }).finally(() => {
       scheduleNextMonitorTick();
     });
-  }, 1200);
+  }, 350);
 }
 
 function setupIpc() {

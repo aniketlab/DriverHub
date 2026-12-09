@@ -1,4 +1,4 @@
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import util from 'util';
 import net from 'net';
 import path from 'path';
@@ -9,7 +9,11 @@ import { resolveDevice } from '../data/deviceDatabase.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const execPromise = util.promisify(exec);
+const execFilePromise = util.promisify(execFile);
+
+function stripExeQuotes(exeCmd) {
+  return String(exeCmd || '').replace(/^"|"$/g, '').trim();
+}
 
 const SCRIPT_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub', 'scripts');
 const stagedScriptPath = path.join(SCRIPT_DIR, 'detectDevices.ps1');
@@ -50,7 +54,7 @@ function getScriptPath() {
   return bundled;
 }
 
-let isChecking = false;
+let inFlightCheckPromise = null;
 let lastKnownPhysicalDevice = null;
 let cachedAdbExe = null;
 let cachedAdbExeAt = 0;
@@ -61,6 +65,7 @@ let cachedFastbootExeAt = 0;
 const fastbootCache = new Map(); // serial -> { product, manufacturer, unlocked, isUserspace }
 const adbStaticCache = new Map(); // serial -> { androidVersion, bootloaderState }
 const adbDynamicCache = new Map(); // serial -> { batteryInfo, storageInfo, lastChecked }
+const adbShellCooldown = new Map(); // serial -> timestamp until next shell probe after timeout
 
 function getConfiguredPlatformToolsDir() {
   try {
@@ -172,8 +177,8 @@ function getFastbootExecutable() {
 // Direct fastboot query (< 50ms)
 async function checkFastbootDirect() {
   try {
-    const fbCmd = getFastbootExecutable();
-    const { stdout, stderr } = await execPromise(`${fbCmd} devices`, { timeout: 1200 });
+    const fbExe = stripExeQuotes(getFastbootExecutable()) || 'fastboot';
+    const { stdout, stderr } = await execFilePromise(fbExe, ['devices'], { timeout: 1100 });
     const output = ((stdout || '') + (stderr || '')).trim();
     if (!output) return null;
 
@@ -197,31 +202,35 @@ async function checkFastbootDirect() {
           isUserspace = cached.isUserspace;
           manufacturer = cached.manufacturer;
         } else {
-          try {
-            const { stdout: pOut, stderr: pErr } = await execPromise(`${fbCmd} -s ${serial} getvar product`, { timeout: 1000 });
-            const m = ((pOut || '') + (pErr || '')).match(/product:\s*([^\r\n]+)/i);
-            if (m) product = m[1].trim();
-          } catch {}
-
-          try {
-            const { stdout: mOut, stderr: mErr } = await execPromise(`${fbCmd} -s ${serial} getvar manufacturer`, { timeout: 800 });
-            const m = ((mOut || '') + (mErr || '')).match(/manufacturer:\s*([^\r\n]+)/i);
-            if (m) manufacturer = m[1].trim();
-          } catch {}
-
-          try {
-            const { stdout: uOut, stderr: uErr } = await execPromise(`${fbCmd} -s ${serial} getvar unlocked`, { timeout: 1000 });
-            const m = ((uOut || '') + (uErr || '')).match(/unlocked:\s*([^\r\n]+)/i);
-            if (m) {
-              const v = m[1].trim().toLowerCase();
-              unlocked = (v === 'yes' || v === 'true' || v === '1') ? 'Unlocked 🟢' : 'Locked 🔒';
+          const queryVar = async (name) => {
+            try {
+              const { stdout: o, stderr: e } = await execFilePromise(fbExe, ['-s', serial, 'getvar', name], { timeout: 900 });
+              return (o || '') + '\n' + (e || '');
+            } catch (err) {
+              return (err?.stdout || '') + '\n' + (err?.stderr || '');
             }
-          } catch {}
+          };
 
-          try {
-            const { stdout: sOut } = await execPromise(`${fbCmd} -s ${serial} getvar is-userspace`, { timeout: 800 });
-            if ((sOut || '').includes('yes')) isUserspace = true;
-          } catch {}
+          const [pOut, mOut, uOut, sOut] = await Promise.all([
+            queryVar('product'),
+            queryVar('manufacturer'),
+            queryVar('unlocked'),
+            queryVar('is-userspace')
+          ]);
+
+          const pm = pOut.match(/product:\s*([^\r\n]+)/i);
+          if (pm) product = pm[1].trim();
+
+          const mm = mOut.match(/manufacturer:\s*([^\r\n]+)/i);
+          if (mm) manufacturer = mm[1].trim();
+
+          const um = uOut.match(/unlocked:\s*([^\r\n]+)/i);
+          if (um) {
+            const v = um[1].trim().toLowerCase();
+            unlocked = (v === 'yes' || v === 'true' || v === '1') ? 'Unlocked 🟢' : 'Locked 🔒';
+          }
+
+          if (sOut.includes('yes')) isUserspace = true;
 
           fastbootCache.set(serial, { product, unlocked, isUserspace, manufacturer });
         }
@@ -280,91 +289,125 @@ async function checkFastbootDirect() {
   return null;
 }
 
-// Ultra-fast direct ADB query (< 50ms)
+// Ultra-fast direct ADB query (< 50ms) without cmd.exe wrapper or multi-timeout stalls
 async function checkAdbDirect() {
   try {
-    const adbCmd = getAdbExecutable();
-    const { stdout } = await execPromise(`${adbCmd} devices -l`, { timeout: 1500 });
-    const lines = stdout.split('\n');
+    const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
+    const { stdout } = await execFilePromise(adbExe, ['devices', '-l'], { timeout: 1500 });
+    const lines = String(stdout || '').split('\n');
 
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith('List of') || trimmed.startsWith('*')) continue;
 
-      const parts = trimmed.split(/\s+/);
-      if (parts.length >= 2) {
-        const serial = parts[0];
-        const state = parts[1]; // 'device', 'unauthorized', 'offline'
+      const match = trimmed.match(/^(.+?)\s+(device|unauthorized|offline)(?:\s+(.*))?$/);
+      if (!match) continue;
 
-        if (state === 'device' || state === 'unauthorized') {
-          let rawModel = null;
-          const modelMatch = trimmed.match(/model:([^\s]+)/);
-          const productMatch = trimmed.match(/product:([^\s]+)/);
+      const rawSerial = match[1].trim();
+      const state = match[2];
+      const metaRest = match[3] || '';
 
-          if (modelMatch) {
-            rawModel = modelMatch[1].replace(/_/g, ' ');
-          } else if (productMatch) {
-            rawModel = productMatch[1].replace(/_/g, ' ');
+      // If adbd handshake stalled into "(no serial number) offline", let PnP Tier 2 identify the phone cleanly
+      if (state === 'offline' && rawSerial.startsWith('(')) {
+        continue;
+      }
+
+      const serial = rawSerial;
+      if (state === 'device' || state === 'unauthorized' || state === 'offline') {
+        let rawModel = null;
+        const modelMatch = metaRest.match(/model:([^\s]+)/);
+        const productMatch = metaRest.match(/product:([^\s]+)/);
+
+        if (modelMatch) {
+          rawModel = modelMatch[1].replace(/_/g, ' ');
+        } else if (productMatch) {
+          rawModel = productMatch[1].replace(/_/g, ' ');
+        }
+
+        let brand = null;
+        if (rawModel) {
+          if (/redmi|xiaomi|poco/i.test(rawModel)) brand = 'Xiaomi';
+          else if (/moto/i.test(rawModel)) brand = 'Motorola';
+          else if (/oneplus/i.test(rawModel)) brand = 'OnePlus';
+          else if (/galaxy|sm-/i.test(rawModel)) brand = 'Samsung';
+          else if (/pixel/i.test(rawModel)) brand = 'Google';
+        }
+
+        const resolved = resolveDevice(rawModel || serial, brand);
+
+        if (resolved.model && !resolved.model.includes('Device')) {
+          lastKnownPhysicalDevice = {
+            serial,
+            brand: resolved.brand,
+            model: resolved.model,
+            rawModel,
+            storage: null
+          };
+        }
+
+        let androidVersion = null;
+        let batteryInfo = { level: null, status: 'Charging', isCharging: true };
+        let bootloaderState = 'Locked';
+        let storageInfo = null;
+
+        if (state === 'device') {
+          const cachedStatic = adbStaticCache.get(serial);
+          const now = Date.now();
+          const dyn = adbDynamicCache.get(serial);
+          const needStatic = !cachedStatic;
+          const needDynamic = !dyn || now - dyn.lastChecked >= 15000;
+
+          if (cachedStatic) {
+            androidVersion = cachedStatic.androidVersion;
+            bootloaderState = cachedStatic.bootloaderState;
+          }
+          if (dyn) {
+            batteryInfo = dyn.batteryInfo;
+            storageInfo = dyn.storageInfo;
           }
 
-          let brand = null;
-          if (rawModel) {
-            if (/redmi|xiaomi|poco/i.test(rawModel)) brand = 'Xiaomi';
-            else if (/moto/i.test(rawModel)) brand = 'Motorola';
-            else if (/oneplus/i.test(rawModel)) brand = 'OnePlus';
-            else if (/galaxy|sm-/i.test(rawModel)) brand = 'Samsung';
-            else if (/pixel/i.test(rawModel)) brand = 'Google';
-          }
-
-          const resolved = resolveDevice(rawModel || serial, brand);
-
-          if (resolved.model && !resolved.model.includes('Device')) {
-            lastKnownPhysicalDevice = {
-              serial: serial,
-              brand: resolved.brand,
-              model: resolved.model,
-              rawModel: rawModel,
-              storage: null
-            };
-          }
-
-          let androidVersion = null;
-          let batteryInfo = { level: null, status: 'Charging', isCharging: true };
-          let bootloaderState = 'Locked';
-          let storageInfo = null;
-
-          if (state === 'device') {
-            // Check static cache first
-            if (adbStaticCache.has(serial)) {
-              const cached = adbStaticCache.get(serial);
-              androidVersion = cached.androidVersion;
-              bootloaderState = cached.bootloaderState;
-            } else {
-              try {
-                const { stdout: osRelease } = await execPromise(`${adbCmd} -s ${serial} shell getprop ro.build.version.release`, { timeout: 1200 });
-                if (osRelease.trim()) androidVersion = `Android ${osRelease.trim()}`;
-              } catch {}
-
-              try {
-                const { stdout: blProp } = await execPromise(`${adbCmd} -s ${serial} shell getprop ro.boot.flash.locked`, { timeout: 1000 });
-                if (blProp.trim() === '1') bootloaderState = 'Locked';
-                else if (blProp.trim() === '0') bootloaderState = 'Unlocked';
-              } catch {}
-
-              adbStaticCache.set(serial, { androidVersion, bootloaderState });
+          const cooldownUntil = adbShellCooldown.get(serial) || 0;
+          if ((needStatic || needDynamic) && now >= cooldownUntil) {
+            const shellParts = [];
+            if (needStatic) {
+              shellParts.push(
+                'echo __DH_REL__$(getprop ro.build.version.release)',
+                'echo __DH_LOCK__$(getprop ro.boot.flash.locked)'
+              );
+            }
+            if (needDynamic) {
+              shellParts.push('echo __DH_BATT__', 'dumpsys battery 2>/dev/null', 'echo __DH_DF__', 'df -h /data 2>/dev/null');
             }
 
-            // Check dynamic cache (refresh battery & storage at most once every 15 seconds)
-            const now = Date.now();
-            const dyn = adbDynamicCache.get(serial);
-            if (dyn && (now - dyn.lastChecked < 15000)) {
-              batteryInfo = dyn.batteryInfo;
-              storageInfo = dyn.storageInfo;
-            } else {
-              try {
-                const { stdout: bDump } = await execPromise(`${adbCmd} -s ${serial} shell dumpsys battery`, { timeout: 1200 });
-                const levelMatch = bDump.match(/level:\s*(\d+)/i);
-                const statusMatch = bDump.match(/status:\s*(\d+)/i);
+            try {
+              const { stdout: shOut } = await execFilePromise(
+                adbExe,
+                ['-s', serial, 'shell', shellParts.join('; ')],
+                { timeout: 1400 }
+              );
+              const text = String(shOut || '');
+              adbShellCooldown.delete(serial);
+
+              if (needStatic) {
+                const relMatch = text.match(/__DH_REL__([^\r\n]*)/);
+                if (relMatch && relMatch[1].trim()) {
+                  androidVersion = `Android ${relMatch[1].trim()}`;
+                }
+                const lockMatch = text.match(/__DH_LOCK__([^\r\n]*)/);
+                const lockVal = lockMatch ? lockMatch[1].trim() : '';
+                if (lockVal === '1') bootloaderState = 'Locked';
+                else if (lockVal === '0') bootloaderState = 'Unlocked';
+                adbStaticCache.set(serial, { androidVersion, bootloaderState });
+              }
+
+              if (needDynamic) {
+                const battSectionIdx = text.indexOf('__DH_BATT__');
+                const dfSectionIdx = text.indexOf('__DH_DF__');
+                const battBlock = battSectionIdx !== -1
+                  ? text.slice(battSectionIdx, dfSectionIdx !== -1 ? dfSectionIdx : undefined)
+                  : text;
+                const levelMatch = battBlock.match(/level:\s*(\d+)/i);
+                const statusMatch = battBlock.match(/status:\s*(\d+)/i);
                 const isCharging = statusMatch && (statusMatch[1] === '2' || statusMatch[1] === '5');
                 if (levelMatch) {
                   batteryInfo = {
@@ -373,59 +416,67 @@ async function checkAdbDirect() {
                     isCharging: Boolean(isCharging)
                   };
                 }
-              } catch {}
 
-              try {
-                const { stdout: dfOut } = await execPromise(`${adbCmd} -s ${serial} shell df -h /data`, { timeout: 1200 });
-                const dLines = dfOut.trim().split('\n');
-                if (dLines.length > 1) {
-                  const dParts = dLines[1].trim().split(/\s+/);
-                  if (dParts.length >= 5) {
-                    storageInfo = {
-                      total: dParts[1],
-                      used: dParts[2],
-                      free: dParts[3],
-                      percent: dParts[4]
-                    };
-                    if (lastKnownPhysicalDevice) {
-                      lastKnownPhysicalDevice.storage = storageInfo;
+                if (dfSectionIdx !== -1) {
+                  const dfBlock = text.slice(dfSectionIdx + '__DH_DF__'.length).trim();
+                  const dLines = dfBlock.split('\n');
+                  if (dLines.length > 1) {
+                    const dParts = dLines[1].trim().split(/\s+/);
+                    if (dParts.length >= 5) {
+                      storageInfo = {
+                        total: dParts[1],
+                        used: dParts[2],
+                        free: dParts[3],
+                        percent: dParts[4]
+                      };
+                      if (lastKnownPhysicalDevice) {
+                        lastKnownPhysicalDevice.storage = storageInfo;
+                      }
                     }
                   }
                 }
-              } catch {}
-
-              adbDynamicCache.set(serial, { batteryInfo, storageInfo, lastChecked: now });
+                adbDynamicCache.set(serial, { batteryInfo, storageInfo, lastChecked: now });
+              }
+            } catch {
+              // Back off briefly if locked device adbd does not reply to shell within 1.4s
+              adbShellCooldown.set(serial, now + 10000);
             }
           }
-
-          let batteryDisplay = 'Charging';
-          if (batteryInfo.level) {
-            batteryDisplay = `${batteryInfo.level} • ${batteryInfo.status}`;
-          }
-
-          return {
-            connected: true,
-            adb: true,
-            adbAuthorized: state === 'device',
-            fastboot: false,
-            mtk: false,
-            mtp: false,
-            mode: state === 'device' ? 'ADB Debugging' : 'ADB (Unauthorized)',
-            brand: resolved.brand || brand || 'Android',
-            model: resolved.model || rawModel || 'Android Device',
-            rawModel: rawModel || serial,
-            serial: serial,
-            androidVersion: androidVersion || 'Android',
-            battery: batteryDisplay,
-            bootloaderState: bootloaderState,
-            storage: storageInfo ? `${storageInfo.free} free of ${storageInfo.total}` : 'Internal Storage',
-            usbSpeed: 'USB 3.0',
-            driverName: 'Android Composite ADB Interface'
-          };
         }
+
+        let batteryDisplay = 'Charging';
+        if (batteryInfo.level) {
+          batteryDisplay = `${batteryInfo.level} • ${batteryInfo.status}`;
+        }
+
+        const modeLabel = state === 'device'
+          ? 'ADB Debugging'
+          : state === 'unauthorized'
+            ? 'ADB (Unauthorized)'
+            : 'ADB (Offline · Reconnect USB)';
+
+        return {
+          connected: true,
+          adb: true,
+          adbAuthorized: state === 'device',
+          fastboot: false,
+          mtk: false,
+          mtp: false,
+          mode: modeLabel,
+          brand: resolved.brand || brand || 'Android',
+          model: resolved.model || rawModel || 'Android Device',
+          rawModel: rawModel || serial,
+          serial,
+          androidVersion: androidVersion || 'Android',
+          battery: batteryDisplay,
+          bootloaderState,
+          storage: storageInfo ? `${storageInfo.free} free of ${storageInfo.total}` : 'Internal Storage',
+          usbSpeed: 'USB 3.0',
+          driverName: 'Android Composite ADB Interface'
+        };
       }
     }
-  } catch (err) {
+  } catch {
     // ADB command not found or no devices
   }
   return null;
@@ -473,8 +524,11 @@ async function doCheckConnectedDevices(options = {}) {
 
     // Tier 2: Query Windows USB PnP (For Fastboot, MTK BROM, Preloader, VCOM, MTP, Charging)
     const effectiveScript = getScriptPath();
-    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${effectiveScript}"`;
-    const { stdout } = await execPromise(cmd, { timeout: 8000 });
+    const { stdout } = await execFilePromise(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', effectiveScript],
+      { timeout: 8000 }
+    );
     
     const trimmed = stdout.trim();
     if (!trimmed) {
@@ -778,12 +832,11 @@ let consecutiveDisconnects = 0;
 let lastKnownDevice = null;
 
 export async function checkConnectedDevices(options = {}) {
-  if (isChecking) {
-    return null; // Avoid overlapping executions
+  if (inFlightCheckPromise) {
+    return await inFlightCheckPromise;
   }
-  isChecking = true;
 
-  try {
+  inFlightCheckPromise = (async () => {
     const rawResult = await doCheckConnectedDevices(options);
     if (rawResult && rawResult.connected) {
       consecutiveDisconnects = 0;
@@ -803,8 +856,13 @@ export async function checkConnectedDevices(options = {}) {
     fastbootCache.clear();
     adbStaticCache.clear();
     adbDynamicCache.clear();
+    adbShellCooldown.clear();
     return rawResult || { connected: false, adb: false, fastboot: false, mtk: false, mtp: false, brand: null, model: null, mode: null };
+  })();
+
+  try {
+    return await inFlightCheckPromise;
   } finally {
-    isChecking = false;
+    inFlightCheckPromise = null;
   }
 }
