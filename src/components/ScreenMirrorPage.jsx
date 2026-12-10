@@ -57,6 +57,22 @@ function extractAvcCodecFromAnnexB(data) {
   return 'avc1.42E01F';
 }
 
+function isAnnexBKeyframe(bytes) {
+  if (!bytes || bytes.length < 5) return false;
+  for (let i = 0; i < bytes.length - 4; i++) {
+    let scLen = 0;
+    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1) scLen = 3;
+    else if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 0 && bytes[i + 3] === 1) scLen = 4;
+    if (scLen === 0) continue;
+    const nalIdx = i + scLen;
+    if (nalIdx < bytes.length && (bytes[nalIdx] & 0x1f) === 5) {
+      return true;
+    }
+    i = nalIdx;
+  }
+  return false;
+}
+
 function concatUint8(a, b) {
   const out = new Uint8Array(a.length + b.length);
   out.set(a, 0);
@@ -113,6 +129,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const canvasCtxRef = useRef(null);
   const hasRenderedRef = useRef(false);
   const decoderRef = useRef(null);
+  const configuredCodecRef = useRef(null);
   const configChunkRef = useRef(null);
   const sentInitialKeyRef = useRef(false);
   const isPointerDownRef = useRef(false);
@@ -132,6 +149,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       }
     } catch {}
     decoderRef.current = null;
+    configuredCodecRef.current = null;
     canvasCtxRef.current = null;
     hasRenderedRef.current = false;
     configChunkRef.current = null;
@@ -149,11 +167,39 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const ensureConfiguredDecoder = useCallback((codecString) => {
     if (typeof window.VideoDecoder === 'undefined') return null;
 
+    const existing = decoderRef.current;
+    if (existing && existing.state === 'configured' && (!codecString || configuredCodecRef.current === codecString)) {
+      return existing;
+    }
+
+    if (existing && existing.state !== 'closed') {
+      try {
+        existing.reset();
+        const tryCodecs = [codecString, 'avc1.64002A', 'avc1.4D401F', 'avc1.42E01F'];
+        for (const c of tryCodecs) {
+          if (!c) continue;
+          for (const accel of ['prefer-hardware', 'no-preference']) {
+            try {
+              existing.configure({
+                codec: c,
+                optimizeForLatency: true,
+                hardwareAcceleration: accel
+              });
+              configuredCodecRef.current = c;
+              return existing;
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+
     try {
-      if (decoderRef.current && decoderRef.current.state !== 'closed') {
-        decoderRef.current.close();
+      if (existing && existing.state !== 'closed') {
+        existing.close();
       }
     } catch {}
+    decoderRef.current = null;
+    configuredCodecRef.current = null;
 
     const dec = new window.VideoDecoder({
       output: (frame) => {
@@ -210,6 +256,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       error: (err) => {
         console.warn('WebCodecs decoder warning:', err?.message || err);
         sentInitialKeyRef.current = false;
+        configuredCodecRef.current = null;
+        try {
+          if (decoderRef.current && decoderRef.current.state !== 'closed') {
+            decoderRef.current.close();
+          }
+        } catch {}
+        decoderRef.current = null;
       }
     });
 
@@ -224,6 +277,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             hardwareAcceleration: accel
           });
           decoderRef.current = dec;
+          configuredCodecRef.current = c;
           return dec;
         } catch {}
       }
@@ -285,13 +339,18 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           if (!dec) return;
         }
 
-        const isKey = Boolean(packet.isKey) || !sentInitialKeyRef.current;
+        const rawIsKey = Boolean(packet.isKey) || isAnnexBKeyframe(bytes);
+        if (!sentInitialKeyRef.current && !rawIsKey) {
+          // Ignore trailing delta P-frames until a real IDR keyframe arrives after start or rotation
+          return;
+        }
+        const isKey = rawIsKey;
         if (isKey && !configChunkRef.current) {
           return;
         }
 
         // Only discard frames on catastrophic backlog to avoid breaking H.264 P-frame prediction
-        if (!isKey && dec.decodeQueueSize > 45) {
+        if (!isKey && dec.decodeQueueSize > 30) {
           return;
         }
 
@@ -307,7 +366,17 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             data: chunkData
           });
           dec.decode(encChunk);
-        } catch {}
+        } catch (err) {
+          console.warn('VideoDecoder decode error, resetting to next IDR:', err?.message || err);
+          sentInitialKeyRef.current = false;
+          configuredCodecRef.current = null;
+          try {
+            if (decoderRef.current && decoderRef.current.state !== 'closed') {
+              decoderRef.current.close();
+            }
+          } catch {}
+          decoderRef.current = null;
+        }
       });
     }
     if (api?.onMirrorDownloadProgress) {

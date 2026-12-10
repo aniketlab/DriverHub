@@ -12,6 +12,9 @@ import {
   getScrcpyStatus,
   startMirrorSession,
   stopMirrorSession,
+  hasMirrorCleanupPending,
+  isEmbeddedMirrorActive,
+  recoverStaleMirrorPhoneState,
   sendMirrorKey,
   sendTouchInput,
   sendScrollInput,
@@ -73,6 +76,7 @@ let lastMonitorProbeAt = 0;
 let lastFullPnpProbeAt = 0;
 let tray = null;
 let isQuitting = false;
+let cleanupBeforeQuitDone = false;
 let lastConnectedState = false;
 let lastConnectedNeedsAdbWake = false;
 let lastConnectedModel = null;
@@ -177,6 +181,9 @@ function createWindow() {
     const settings = loadSettings();
     if (!isQuitting && settings.minimizeToTray) {
       event.preventDefault();
+      if (isEmbeddedMirrorActive()) {
+        stopMirrorSession(null).catch(() => {});
+      }
       mainWindow.hide();
     }
   });
@@ -275,7 +282,10 @@ async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = fals
     mainWindow.webContents.send('device-monitor-update', devices);
   }
 
-  // Check for device connection transitions for notifications
+  // Check for device connection transitions for notifications & auto-recover stale phone overrides
+  if (devices.adb && devices.serial) {
+    recoverStaleMirrorPhoneState(devices.serial).catch(() => {});
+  }
   if (devices.connected && !lastConnectedState) {
     showConnectionNotification(devices.model, true);
   } else if (!devices.connected && lastConnectedState) {
@@ -602,6 +612,12 @@ function setupIpc() {
   });
 
   ipcMain.handle('app:relaunch-admin', async () => {
+    if (hasMirrorCleanupPending()) {
+      await Promise.race([
+        stopMirrorSession(null).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 3000))
+      ]);
+    }
     return await relaunchAsAdminProcess();
   });
 
@@ -833,9 +849,22 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', async (event) => {
   isQuitting = true;
-  stopMirrorSession().catch(() => {});
+  if (!cleanupBeforeQuitDone && hasMirrorCleanupPending()) {
+    event.preventDefault();
+    cleanupBeforeQuitDone = true;
+    await Promise.race([
+      stopMirrorSession(null).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 4000))
+    ]);
+    if (tray) {
+      try { tray.destroy(); } catch {}
+      tray = null;
+    }
+    app.exit(0);
+    return;
+  }
   if (tray) {
     try { tray.destroy(); } catch {}
     tray = null;

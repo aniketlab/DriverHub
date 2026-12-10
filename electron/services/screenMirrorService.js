@@ -7,6 +7,7 @@ import { execFile, spawn } from 'child_process';
 import util from 'util';
 import { fileURLToPath } from 'url';
 import { getAdbExecutable } from './deviceActionService.js';
+import { setMonitorMirrorActive } from './monitorService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +16,7 @@ const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
 const SCRCPY_CACHE_DIR = path.join(APP_DATA_DIR, 'scrcpy');
 const CAPTURES_DIR = path.join(APP_DATA_DIR, 'captures');
+const MIRROR_STATE_FILE = path.join(APP_DATA_DIR, 'mirror_phone_state.json');
 const DRIVERHUB_MANIFEST_URL = 'https://raw.githubusercontent.com/aniketlab/DriverHub/master/electron/data/drivers_manifest.json';
 const GITHUB_SCRCPY_LATEST = 'https://api.github.com/repos/Genymobile/scrcpy/releases/latest';
 const FALLBACK_SCRCPY_URL = 'https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip';
@@ -45,6 +47,172 @@ const MSG_TYPE_SET_DISPLAY_POWER = 10;
 const MSG_TYPE_ROTATE_DEVICE = 11;
 
 let activeSession = null;
+let rotatePromiseLock = Promise.resolve();
+let recoveryAttemptedSerial = null;
+
+function readPendingPhoneState() {
+  try {
+    if (fs.existsSync(MIRROR_STATE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(MIRROR_STATE_FILE, 'utf8'));
+      if (parsed && parsed.serial) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function savePendingPhoneState(patch = {}) {
+  try {
+    if (!fs.existsSync(APP_DATA_DIR)) {
+      fs.mkdirSync(APP_DATA_DIR, { recursive: true });
+    }
+    const existing = readPendingPhoneState() || {};
+    const next = {
+      ...existing,
+      ...patch,
+      updatedAt: Date.now()
+    };
+    fs.writeFileSync(MIRROR_STATE_FILE, JSON.stringify(next, null, 2), 'utf8');
+  } catch {}
+}
+
+function clearPendingPhoneState() {
+  try {
+    if (fs.existsSync(MIRROR_STATE_FILE)) {
+      fs.unlinkSync(MIRROR_STATE_FILE);
+    }
+  } catch {}
+}
+
+export function hasMirrorCleanupPending() {
+  return Boolean(activeSession || readPendingPhoneState());
+}
+
+export function isEmbeddedMirrorActive() {
+  return Boolean(activeSession && mirrorSessionInfo.running && mirrorSessionInfo.mode === 'embedded');
+}
+
+export function buildRotationRestoreShellCmd(initialDisplayRotation) {
+  if (initialDisplayRotation?.acc === '1') {
+    return 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null; settings put system accelerometer_rotation 1 2>/dev/null; wm user-rotation free 2>/dev/null';
+  }
+  const initRot = ['0', '1', '2', '3'].includes(String(initialDisplayRotation?.urot))
+    ? String(initialDisplayRotation.urot)
+    : '0';
+  return `wm user-rotation lock ${initRot} 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null`;
+}
+
+async function restorePhoneDisplayState(serial, initialDisplayRotation, { wakeDisplay = false } = {}) {
+  if (!serial) {
+    clearPendingPhoneState();
+    return false;
+  }
+  const adb = getAdbPath();
+  const cmdParts = [buildRotationRestoreShellCmd(initialDisplayRotation)];
+  if (wakeDisplay) {
+    cmdParts.push('input keyevent 224 2>/dev/null || true');
+  }
+  try {
+    await execFilePromise(adb, ['-s', serial, 'shell', cmdParts.join('; ')], {
+      timeout: 3000,
+      windowsHide: true
+    });
+    clearPendingPhoneState();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function recoverStaleMirrorPhoneState(serial = null) {
+  if (activeSession) return false;
+  const pending = readPendingPhoneState();
+  if (!pending?.serial) return false;
+  if (serial && pending.serial !== serial) return false;
+  if (!serial) {
+    const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+    if (!adbCheck.ok || adbCheck.serial !== pending.serial) return false;
+  }
+  if (recoveryAttemptedSerial === pending.serial && Date.now() - (pending.lastRecoveryTryAt || 0) < 4000) {
+    return false;
+  }
+  recoveryAttemptedSerial = pending.serial;
+  savePendingPhoneState({ lastRecoveryTryAt: Date.now() });
+
+  const adb = getAdbPath();
+  await execFilePromise(adb, ['-s', pending.serial, 'shell', 'pkill -f com.genymobile.scrcpy.Server 2>/dev/null || true'], {
+    timeout: 1500,
+    windowsHide: true
+  }).catch(() => {});
+
+  const ok = await restorePhoneDisplayState(pending.serial, pending.initialDisplayRotation, {
+    wakeDisplay: Boolean(pending.turnScreenOff)
+  });
+  return ok;
+}
+
+export function formatFriendlyMirrorError(err) {
+  const raw = String(err?.stderr || err?.stdout || err?.message || 'Screen Mirror error').trim();
+  const lines = raw
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l && !/^Command failed:/i.test(l));
+  const detail = lines[lines.length - 1] || lines[0] || raw;
+  if (/error:\s*closed/i.test(raw)) {
+    return 'Phone USB ADB connection dropped (error: closed). Toggle USB Debugging off & on or reconnect cable.';
+  }
+  if (/offline/i.test(raw)) {
+    return 'Phone ADB went offline. Unlock phone and reconnect USB Debugging.';
+  }
+  if (/unauthorized/i.test(raw)) {
+    return 'USB Debugging authorization pending — tap Allow on your phone screen.';
+  }
+  if (/not found/i.test(raw)) {
+    return 'Phone disconnected from ADB. Reconnect USB cable and try again.';
+  }
+  if (/timed out|timeout/i.test(raw)) {
+    return 'ADB timed out responding on phone. Toggle USB Debugging or reconnect cable.';
+  }
+  return detail.length > 160 ? `${detail.slice(0, 157)}...` : detail;
+}
+
+async function pushScrcpyServerWithRecovery(adb, serial, serverPath) {
+  const remoteJar = '/data/local/tmp/scrcpy-server.jar';
+  await execFilePromise(
+    adb,
+    ['-s', serial, 'shell', 'pkill -f com.genymobile.scrcpy.Server 2>/dev/null || true'],
+    { timeout: 1500, windowsHide: true }
+  ).catch(() => {});
+
+  try {
+    await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
+      timeout: 7500,
+      windowsHide: true
+    });
+    return;
+  } catch (firstErr) {
+    const rawMsg = String(firstErr?.stderr || firstErr?.stdout || firstErr?.message || '');
+    const recoverable = /closed|offline|not found|busy|permission denied|timed out|protocol fault/i.test(rawMsg);
+    if (!recoverable) {
+      throw new Error(formatFriendlyMirrorError(firstErr));
+    }
+
+    await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2200, windowsHide: true }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 450));
+    await execFilePromise(adb, ['-s', serial, 'shell', `rm -f ${remoteJar} 2>/dev/null || true`], {
+      timeout: 1500,
+      windowsHide: true
+    }).catch(() => {});
+
+    try {
+      await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
+        timeout: 7500,
+        windowsHide: true
+      });
+    } catch (secondErr) {
+      throw new Error(formatFriendlyMirrorError(secondErr));
+    }
+  }
+}
 
 let mirrorSessionInfo = {
   running: false,
@@ -543,6 +711,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   const localPort = await getFreeTcpPort();
   const socketName = `scrcpy_${scid}`;
 
+  setMonitorMirrorActive(true);
   mirrorSessionInfo = {
     running: true,
     mode: 'embedded',
@@ -572,10 +741,12 @@ export async function startMirrorSession(options = {}, sender = null) {
   };
   activeSession = sessionObj;
 
+  if (options.turnScreenOff === true) {
+    savePendingPhoneState({ serial: adbCheck.serial, turnScreenOff: true });
+  }
+
   try {
-    await execFilePromise(adb, ['-s', adbCheck.serial, 'push', assets.serverPath, '/data/local/tmp/scrcpy-server.jar'], {
-      timeout: 8000
-    });
+    await pushScrcpyServerWithRecovery(adb, adbCheck.serial, assets.serverPath);
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
     await execFilePromise(adb, ['-s', adbCheck.serial, 'forward', `tcp:${localPort}`, `localabstract:${socketName}`], {
@@ -778,6 +949,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
   if (options.alwaysOnTop) args.push('--always-on-top');
   if (adbCheck.serial) args.push('--serial', adbCheck.serial);
 
+  setMonitorMirrorActive(true);
   mirrorSessionInfo = {
     running: true,
     mode: 'popout',
@@ -813,6 +985,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     child.stderr?.on('data', onData);
     child.on('exit', () => {
       if (activeSession === sessionObj) {
+        setMonitorMirrorActive(false);
         mirrorSessionInfo.running = false;
         mirrorSessionInfo.pid = null;
         activeSession = null;
@@ -822,6 +995,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {
+    setMonitorMirrorActive(false);
     activeSession = null;
     mirrorSessionInfo.running = false;
     mirrorSessionInfo.lastError = err.message;
@@ -831,47 +1005,91 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
 }
 
 /**
- * Stop active embedded or pop-out mirror session cleanly and restore phone screen if needed.
+ * Stop active embedded or pop-out mirror session cleanly and restore phone screen/orientation synchronously.
  */
 export async function stopMirrorSession(sender = null) {
   const session = activeSession;
   const targetSender = sender || session?.sender || null;
   activeSession = null;
+  setMonitorMirrorActive(false);
+
+  const pendingState = readPendingPhoneState();
+  const cleanupTasks = [];
+  let restoreAttempted = false;
 
   if (session) {
     if (session.audioTimer) {
       clearTimeout(session.audioTimer);
       session.audioTimer = null;
     }
-    if (session.controlSocket && !session.controlSocket.destroyed && mirrorSessionInfo.options?.turnScreenOff) {
-      try {
-        session.controlSocket.write(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, 1]));
-      } catch {}
-    }
     session.aborted = true;
-    try { session.controlSocket?.destroy(); } catch {}
-    try { session.videoSocket?.destroy(); } catch {}
+
+    const hadScreenOff = Boolean(mirrorSessionInfo.options?.turnScreenOff || pendingState?.turnScreenOff);
+    if (session.controlSocket && !session.controlSocket.destroyed && hadScreenOff) {
+      cleanupTasks.push(new Promise((resolve) => {
+        try {
+          session.controlSocket.write(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, 1]), () => {
+            setTimeout(resolve, 60);
+          });
+          setTimeout(resolve, 140);
+        } catch {
+          resolve();
+        }
+      }));
+    }
 
     for (const proc of [session.audioProc, session.serverProc]) {
       if (proc && proc.pid) {
         try { proc.kill(); } catch {}
         if (process.platform === 'win32') {
-          execFile('taskkill', ['/F', '/T', '/PID', String(proc.pid)], { timeout: 2500 }, () => {});
+          cleanupTasks.push(
+            execFilePromise('taskkill', ['/F', '/T', '/PID', String(proc.pid)], {
+              timeout: 2000,
+              windowsHide: true
+            }).catch(() => {})
+          );
         }
       }
     }
 
-    if (session.rotationOverrideActive && session.serial) {
-      const initRot = session.initialDisplayRotation;
-      const restoreCmd = initRot?.acc === '1'
-        ? 'wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null; wm user-rotation free 2>/dev/null'
-        : 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null';
-      execFile(getAdbPath(), ['-s', session.serial, 'shell', restoreCmd], { timeout: 3000 }, () => {});
+    const needRestoreRot = Boolean(session.rotationOverrideActive || pendingState?.rotationOverrideActive);
+    if (session.serial && (needRestoreRot || hadScreenOff)) {
+      restoreAttempted = true;
+      const initRot = session.initialDisplayRotation || pendingState?.initialDisplayRotation;
+      cleanupTasks.push(
+        restorePhoneDisplayState(session.serial, needRestoreRot ? initRot : null, {
+          wakeDisplay: hadScreenOff
+        })
+      );
     }
 
     if (session.localPort && session.serial) {
-      execFile(getAdbPath(), ['-s', session.serial, 'forward', '--remove', `tcp:${session.localPort}`], { timeout: 2500 }, () => {});
+      cleanupTasks.push(
+        execFilePromise(getAdbPath(), ['-s', session.serial, 'forward', '--remove', `tcp:${session.localPort}`], {
+          timeout: 2000,
+          windowsHide: true
+        }).catch(() => {})
+      );
     }
+  } else if (pendingState?.serial) {
+    restoreAttempted = true;
+    cleanupTasks.push(
+      restorePhoneDisplayState(
+        pendingState.serial,
+        pendingState.rotationOverrideActive ? pendingState.initialDisplayRotation : null,
+        { wakeDisplay: Boolean(pendingState.turnScreenOff) }
+      )
+    );
+  }
+
+  if (cleanupTasks.length > 0) {
+    await Promise.allSettled(cleanupTasks);
+  }
+
+  try { session?.controlSocket?.destroy(); } catch {}
+  try { session?.videoSocket?.destroy(); } catch {}
+  if (!restoreAttempted) {
+    clearPendingPhoneState();
   }
 
   mirrorSessionInfo.running = false;
@@ -1121,14 +1339,17 @@ export function sendDisplayPower(on) {
   if (mirrorSessionInfo.options) {
     mirrorSessionInfo.options.turnScreenOff = !on;
   }
+  if (activeSession?.serial) {
+    savePendingPhoneState({ serial: activeSession.serial, turnScreenOff: !on });
+  }
   return writeControlPacket(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, on ? 1 : 0]));
 }
 
 /**
- * Toggle screen orientation cleanly between Portrait and Landscape — overrides portrait-locked apps when forced to Landscape
- * and restores normal orientation behavior when toggled back or when Mirror closes.
+ * Toggle screen orientation cleanly between Portrait and Landscape — uses lightweight settings queries
+ * instead of heavy dumpsys window displays (preventing OEM adbd deadlocks) and persists pending state for exit recovery.
  */
-export async function sendRotateDevice() {
+async function performSendRotateDevice() {
   const adb = getAdbPath();
   let serial = activeSession?.serial || null;
   if (!serial) {
@@ -1145,56 +1366,70 @@ export async function sendRotateDevice() {
       adb,
       [
         '-s', serial, 'shell',
-        'echo rot=$(dumpsys window displays 2>/dev/null | grep -m1 -E "mRotation=[0-9]|mDisplayRotation=ROTATION_|mRotation=ROTATION_"); echo acc=$(settings get system accelerometer_rotation 2>/dev/null); echo urot=$(settings get system user_rotation 2>/dev/null)'
+        'echo acc=$(settings get system accelerometer_rotation 2>/dev/null); echo urot=$(settings get system user_rotation 2>/dev/null)'
       ],
-      { timeout: 2500 }
+      { timeout: 2200, windowsHide: true }
     );
     const out = String(stdout || '');
-    const rotMatch = out.match(/mRotation=(\d)\b/i) || out.match(/mDisplayRotation=ROTATION_(\d+)/i) || out.match(/mRotation=ROTATION_(\d+)/i);
-    const curRot = rotMatch ? parseInt(rotMatch[1], 10) : 0;
-    const isLandscapeNow = curRot === 1 || curRot === 3 || curRot === 90 || curRot === 270;
+    const acc = (out.match(/acc=([^\r\n]+)/) || [])[1]?.trim() || '0';
+    const urot = (out.match(/urot=([^\r\n]+)/) || [])[1]?.trim() || '0';
+
+    const hasStreamDims = Boolean(mirrorSessionInfo.running && mirrorSessionInfo.width > 0 && mirrorSessionInfo.height > 0);
+    const isLandscapeNow = hasStreamDims
+      ? mirrorSessionInfo.width > mirrorSessionInfo.height
+      : (urot === '1' || urot === '3');
 
     if (activeSession && !activeSession.initialDisplayRotation) {
-      const acc = (out.match(/acc=([^\r\n]+)/) || [])[1]?.trim() || '0';
-      const urot = (out.match(/urot=([^\r\n]+)/) || [])[1]?.trim() || '0';
       activeSession.initialDisplayRotation = { acc, urot };
     }
 
     if (!isLandscapeNow) {
       if (activeSession) activeSession.rotationOverrideActive = true;
+      savePendingPhoneState({
+        serial,
+        rotationOverrideActive: true,
+        initialDisplayRotation: activeSession?.initialDisplayRotation || { acc, urot },
+        turnScreenOff: Boolean(mirrorSessionInfo.options?.turnScreenOff)
+      });
       await execFilePromise(
         adb,
         [
           '-s', serial, 'shell',
           'wm fixed-to-user-rotation enabled 2>/dev/null; wm set-ignore-orientation-request true 2>/dev/null; wm user-rotation lock 1'
         ],
-        { timeout: 3000 }
+        { timeout: 2500, windowsHide: true }
       );
       return { success: true, landscape: true, rotation: 1, via: 'adb-wm-landscape' };
     }
 
     if (activeSession?.rotationOverrideActive) {
-      const restoreAccFree = activeSession?.initialDisplayRotation?.acc === '1';
+      const initRot = activeSession?.initialDisplayRotation;
       activeSession.rotationOverrideActive = false;
       await execFilePromise(
         adb,
-        [
-          '-s', serial, 'shell',
-          restoreAccFree
-            ? 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null; wm user-rotation free 2>/dev/null'
-            : 'wm user-rotation lock 0 2>/dev/null; wm fixed-to-user-rotation default 2>/dev/null; wm set-ignore-orientation-request false 2>/dev/null'
-        ],
-        { timeout: 3000 }
+        ['-s', serial, 'shell', buildRotationRestoreShellCmd(initRot)],
+        { timeout: 2500, windowsHide: true }
       );
+      if (mirrorSessionInfo.options?.turnScreenOff) {
+        savePendingPhoneState({ serial, rotationOverrideActive: false, turnScreenOff: true });
+      } else {
+        clearPendingPhoneState();
+      }
     } else {
       if (activeSession) activeSession.rotationOverrideActive = true;
+      savePendingPhoneState({
+        serial,
+        rotationOverrideActive: true,
+        initialDisplayRotation: activeSession?.initialDisplayRotation || { acc, urot },
+        turnScreenOff: Boolean(mirrorSessionInfo.options?.turnScreenOff)
+      });
       await execFilePromise(
         adb,
         [
           '-s', serial, 'shell',
           'wm fixed-to-user-rotation enabled 2>/dev/null; wm set-ignore-orientation-request true 2>/dev/null; wm user-rotation lock 0'
         ],
-        { timeout: 3000 }
+        { timeout: 2500, windowsHide: true }
       );
     }
     return { success: true, landscape: false, rotation: 0, via: 'adb-wm-portrait' };
@@ -1202,6 +1437,15 @@ export async function sendRotateDevice() {
     const ok = writeControlPacket(Buffer.from([MSG_TYPE_ROTATE_DEVICE]));
     return { success: ok, landscape: null, via: 'scrcpy-fallback' };
   }
+}
+
+export function sendRotateDevice() {
+  const next = rotatePromiseLock.then(
+    () => performSendRotateDevice(),
+    () => performSendRotateDevice()
+  );
+  rotatePromiseLock = next.catch(() => {});
+  return next;
 }
 
 /**

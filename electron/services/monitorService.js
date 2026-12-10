@@ -57,6 +57,7 @@ function getScriptPath() {
 let inFlightCheckPromise = null;
 let adbStartPromise = null;
 let onAdbDaemonWokeCallback = null;
+let isMirrorActive = false;
 let lastKnownPhysicalDevice = null;
 let cachedAdbExe = null;
 let cachedAdbExeAt = 0;
@@ -65,6 +66,10 @@ let cachedFastbootExeAt = 0;
 
 export function setOnAdbDaemonWoke(callback) {
   onAdbDaemonWokeCallback = typeof callback === 'function' ? callback : null;
+}
+
+export function setMonitorMirrorActive(active) {
+  isMirrorActive = Boolean(active);
 }
 
 function triggerBackgroundAdbWake() {
@@ -382,7 +387,7 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
           const now = Date.now();
           const dyn = adbDynamicCache.get(serial);
           const needStatic = !cachedStatic;
-          const needDynamic = !dyn || now - dyn.lastChecked >= 15000;
+          const needDynamic = !isMirrorActive && (!dyn || now - dyn.lastChecked >= 15000);
 
           if (cachedStatic) {
             androidVersion = cachedStatic.androidVersion;
