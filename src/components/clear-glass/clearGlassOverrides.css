@@ -1,0 +1,61 @@
+/* Desktop Clear Glass Refinement: eliminates dark-mode white flashes, tightens control scale, and tunes popups */
+
+html.dark,
+html.dark body,
+html.dark #root {
+  background-color: #141415;
+  color-scheme: dark;
+}
+
+html.dark[data-glass-mode="clear"]
+  [data-glass-host]:not([data-glass-ready]):not([class*="bg-emerald"]):not([class*="bg-rose"]):not([class*="bg-amber"]):not([class*="bg-sky"]):not([class*="bg-orange"]):not([class*="bg-purple"]) {
+  background-color: rgba(22, 28, 26, 0.84) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ededed !important;
+}
+
+html.dark[data-glass-mode="clear"] [data-glass-backdrop]:not([data-glass-ready]) {
+  background-color: rgba(22, 26, 25, 0.82) !important;
+}
+
+html.dark[data-glass-mode="clear"] [data-glass-highlight] {
+  background-color: #2a3330 !important;
+}
+
+/* Override Apple #3291FF Tailwind v4 focus ring inside Clear Liquid Glass controls */
+[data-glass-mode="clear"] [data-glass-host],
+[data-glass-mode="clear"] [data-glass-host] button,
+[data-glass-mode="clear"] [data-glass-popup] button,
+[data-glass-mode="clear"] [data-glass-popup] [role="option"],
+[data-glass-mode="clear"] [data-glass-popup] [role="menuitem"] {
+  --tw-ring-color: var(--dh-scene-accent, #10b981);
+}
+
+/* Compact Clear-Glass desktop input (replaces oversized WebGL pill inputs without DOM snapshot overhead) */
+[data-glass-mode="clear"] .dh-clear-input {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(0, 0, 0, 0.09);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+
+html.dark[data-glass-mode="clear"] .dh-clear-input {
+  background: rgba(22, 28, 26, 0.78);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Keep GlassSelect / GlassDropdownMenu / GlassPopover list items compact on Windows desktop */
+[data-glass-mode="clear"] [data-glass-popup] {
+  font-size: 12.5px !important;
+}
+
+[data-glass-mode="clear"] [data-glass-popup] [role="option"],
+[data-glass-mode="clear"] [data-glass-popup] [role="menuitem"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  font-size: 12px !important;
+  border-radius: 10px !important;
+  padding-inline: 10px !important;
+}

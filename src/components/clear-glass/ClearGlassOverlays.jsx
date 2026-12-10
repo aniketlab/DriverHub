@@ -25,7 +25,6 @@ import {
   GlassMenuCheckboxItem,
   GlassMenuSeparator
 } from '../liquid-glass/glass-menu';
-import { GlassInput } from '../liquid-glass/glass-input';
 import { GlassSearch } from '../liquid-glass/glass-search';
 import {
   GlassAccordion,
@@ -33,9 +32,8 @@ import {
   GlassAccordionTrigger,
   GlassAccordionContent
 } from '../liquid-glass/glass-accordion';
-import { useLiquidGlass } from '../../utils/liquidGlass';
 import { DROPLET_SPRING, GLASS_EXIT } from '../../utils/fluidMotion';
-import { cn } from './ClearGlassCore';
+import { cn, useAdaptiveGlass } from './ClearGlassCore';
 
 const FallbackMenuCtx = createContext(null);
 
@@ -73,7 +71,7 @@ export function AdaptiveSelect({
   className = '',
   clearClassName = ''
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
@@ -87,7 +85,7 @@ export function AdaptiveSelect({
         disabled={disabled}
         tempo="quick"
         className={cn(
-          '!w-44 [&>label:empty]:hidden [&_button]:!h-10 [&_button]:!text-[13px] [&_button]:!px-3.5',
+          '!w-44 [&>label:empty]:hidden [&_button]:!h-8 [&_button]:!rounded-lg [&_button]:!text-xs [&_button]:!px-3 [&_svg]:!size-3.5',
           clearClassName
         )}
       />
@@ -118,7 +116,7 @@ export function AdaptiveSelect({
  * Mode-aware Dropdown Menu (action list pouring from trigger on neck or unfolding over card).
  */
 export function AdaptiveDropdownMenu({ children, over, from = 'top', tempo = 'quick' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useOutsideEscapeClose(open && !isClearWebGL, setOpen, rootRef);
@@ -141,7 +139,7 @@ export function AdaptiveDropdownMenu({ children, over, from = 'top', tempo = 'qu
 }
 
 export function AdaptiveDropdownMenuTrigger({ children, className = '', clearClassName = '', asChild = false, ...rest }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -179,7 +177,7 @@ export function AdaptiveDropdownMenuTrigger({ children, className = '', clearCla
 }
 
 export function AdaptiveDropdownMenuContent({ children, className = '', align = 'end' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -211,7 +209,7 @@ export function AdaptiveDropdownMenuContent({ children, className = '', align = 
 }
 
 export function AdaptiveDropdownMenuItem({ children, onSelect, destructive = false, disabled = false, className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -244,7 +242,7 @@ export function AdaptiveDropdownMenuItem({ children, onSelect, destructive = fal
 }
 
 export function AdaptiveDropdownMenuSeparator() {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   if (isClearWebGL) return <GlassDropdownMenuSeparator />;
   return <div className="my-1 h-px bg-black/[0.06] dark:bg-white/[0.06]" />;
 }
@@ -254,7 +252,7 @@ export function AdaptiveDropdownMenuSeparator() {
  * clean dh-glass-popover panel in Frosted/Off.
  */
 export function AdaptivePopover({ children, from = 'bottom', tempo = 'quick' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useOutsideEscapeClose(open && !isClearWebGL, setOpen, rootRef);
@@ -277,12 +275,12 @@ export function AdaptivePopover({ children, from = 'bottom', tempo = 'quick' }) 
 }
 
 export function AdaptivePopoverTrigger({ children, className = '', clearClassName = '', ...rest }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
     return (
-      <GlassPopoverTrigger className={cn('!h-8 !px-3.5 !text-xs', clearClassName)} {...rest}>
+      <GlassPopoverTrigger className={cn('!h-8 !px-3 !text-xs', clearClassName)} {...rest}>
         {children}
       </GlassPopoverTrigger>
     );
@@ -305,7 +303,7 @@ export function AdaptivePopoverTrigger({ children, className = '', clearClassNam
 }
 
 export function AdaptivePopoverContent({ children, over = 'edge', side = 'bottom', align = 'end', className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -338,24 +336,24 @@ export function AdaptivePopoverContent({ children, over = 'edge', side = 'bottom
 }
 
 export function AdaptivePopoverTitle({ children, className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   if (isClearWebGL) return <GlassPopoverTitle className={className}>{children}</GlassPopoverTitle>;
   return <h4 className={cn('text-sm font-semibold text-neutral-900 dark:text-[#ededed]', className)}>{children}</h4>;
 }
 
 export function AdaptivePopoverDescription({ children, className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   if (isClearWebGL) return <GlassPopoverDescription className={className}>{children}</GlassPopoverDescription>;
   return <p className={cn('text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed', className)}>{children}</p>;
 }
 
 export function AdaptivePopoverClose({ children, variant = 'quiet', onClick, className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
     return (
-      <GlassPopoverClose variant={variant} onClick={onClick} className={cn('!h-9 !text-xs', className)}>
+      <GlassPopoverClose variant={variant} onClick={onClick} className={cn('!h-8 !px-3 !text-xs', className)}>
         {children}
       </GlassPopoverClose>
     );
@@ -385,7 +383,7 @@ export function AdaptivePopoverClose({ children, variant = 'quiet', onClick, cla
  * Mode-aware directional GlassMenu (checkbox items, groups, alignment) pouring out of trigger.
  */
 export function AdaptiveMenu({ children, tempo = 'quick' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useOutsideEscapeClose(open && !isClearWebGL, setOpen, rootRef);
@@ -404,12 +402,12 @@ export function AdaptiveMenu({ children, tempo = 'quick' }) {
 }
 
 export function AdaptiveMenuTrigger({ children, className = '', clearClassName = '', asChild = false, ...rest }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
     return (
-      <GlassMenuTrigger asChild={asChild} className={cn('!h-8 !px-3.5 !text-xs', clearClassName)} {...rest}>
+      <GlassMenuTrigger asChild={asChild} className={cn('!h-8 !px-3 !text-xs', clearClassName)} {...rest}>
         {children}
       </GlassMenuTrigger>
     );
@@ -442,7 +440,7 @@ export function AdaptiveMenuTrigger({ children, className = '', clearClassName =
 }
 
 export function AdaptiveMenuContent({ children, side = 'bottom', align = 'end', className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -475,7 +473,7 @@ export function AdaptiveMenuContent({ children, side = 'bottom', align = 'end', 
 }
 
 export function AdaptiveMenuItem({ children, onSelect, destructive = false, disabled = false }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const ctx = useContext(FallbackMenuCtx);
 
   if (isClearWebGL) {
@@ -507,7 +505,7 @@ export function AdaptiveMenuItem({ children, onSelect, destructive = false, disa
 }
 
 export function AdaptiveMenuCheckboxItem({ children, checked, onCheckedChange }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
@@ -532,13 +530,14 @@ export function AdaptiveMenuCheckboxItem({ children, checked, onCheckedChange })
 }
 
 export function AdaptiveMenuSeparator() {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   if (isClearWebGL) return <GlassMenuSeparator />;
   return <div className="my-1 h-px bg-black/[0.06] dark:bg-white/[0.06]" />;
 }
 
 /**
- * Mode-aware Input: frosted glass with pinching clear-droplet in Clear mode; standard search/text input otherwise.
+ * Mode-aware Input: compact CSS Clear Glass field in Clear mode (zero DOM-snapshot overhead);
+ * standard clean themed input in Frosted/Off.
  */
 export function AdaptiveInput({
   value,
@@ -548,29 +547,14 @@ export function AdaptiveInput({
   start,
   size = 'sm',
   clearable = true,
-  className = '',
-  clearClassName = ''
+  className = ''
 }) {
-  const { isClearWebGL } = useLiquidGlass();
-
-  if (isClearWebGL) {
-    return (
-      <GlassInput
-        aria-label={ariaLabel || placeholder || 'Text input'}
-        placeholder={placeholder}
-        value={value}
-        onValueChange={(next) => onChange?.(next)}
-        start={start || <Search className="w-3.5 h-3.5 opacity-60" />}
-        size={size === 'sm' ? 'md' : size}
-        clearable={clearable}
-        className={cn('!w-full', clearClassName)}
-      />
-    );
-  }
+  const { isClearTheme } = useAdaptiveGlass();
+  const heightCls = size === 'lg' ? 'h-9' : 'h-8';
 
   return (
     <div className={cn('relative flex items-center', className)}>
-      <span className="absolute left-3 text-neutral-400 pointer-events-none flex items-center">
+      <span className="absolute left-2.5 text-neutral-400 dark:text-[#85858b] pointer-events-none flex items-center z-10">
         {start || <Search className="w-3.5 h-3.5" />}
       </span>
       <input
@@ -579,14 +563,20 @@ export function AdaptiveInput({
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-9 pl-9 pr-8 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] text-xs text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 focus:outline-none focus:border-emerald-500/60 transition-colors"
+        className={cn(
+          'w-full pl-8 pr-7 rounded-lg border text-xs text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 dark:placeholder-[#85858b] focus:outline-none focus:border-emerald-500/60 transition-colors',
+          heightCls,
+          isClearTheme
+            ? 'dh-clear-input'
+            : 'bg-[#fafafa] dark:bg-[#0f0f10] border-black/[0.08] dark:border-white/[0.08]'
+        )}
       />
       {clearable && Boolean(value) && (
         <button
           type="button"
           aria-label="Clear"
           onClick={() => onChange?.('')}
-          className="absolute right-2.5 text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] cursor-pointer"
+          className="absolute right-2 text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] cursor-pointer z-10"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -609,7 +599,7 @@ export function AdaptiveSearch({
   onLayerChange,
   className = ''
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL && layers.length > 0) {
     return (
@@ -647,7 +637,7 @@ export function AdaptiveAccordion({
   multiple = false,
   className = ''
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [openIds, setOpenIds] = useState(defaultValue);
 
   if (isClearWebGL) {

@@ -46,8 +46,7 @@ import {
   normalizeGlassMode,
   normalizeGlassScene,
   clampFrost,
-  triggerGlassWaveSweep,
-  useLiquidGlass
+  triggerGlassWaveSweep
 } from '../utils/liquidGlass';
 
 function cn(...inputs) {
@@ -1036,7 +1035,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                 size="md"
                 onClick={handleResetToDefaults}
                 label={t('settings.resetDefaults')}
-                className="h-9 px-3.5 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
+                className="h-8 px-3.5 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
               />
             </div>
           </div>

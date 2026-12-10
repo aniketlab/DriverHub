@@ -31,9 +31,9 @@ import {
   AdaptiveButtonGroup,
   AdaptiveButtonGroupItem,
   AdaptiveButtonGroupSeparator,
-  AdaptiveSwitch
+  AdaptiveSwitch,
+  useAdaptiveGlass
 } from './clear-glass';
-import { useLiquidGlass } from '../utils/liquidGlass';
 import { haptic } from '../utils/soundEffects';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -111,7 +111,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   isActive = false
 }) {
   const { t } = useLanguage();
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [mirrorStatus, setMirrorStatus] = useState({
     ready: true,
     version: '5.0.1',
@@ -1008,40 +1008,46 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
           <div className="flex items-center gap-2 shrink-0">
             {isClearWebGL ? (
-              <AdaptiveButtonGroup ariaLabel="Mirror utilities" material="clear" size="md">
+              <AdaptiveButtonGroup ariaLabel="Mirror utilities" material="clear" size="sm">
                 {mirrorStatus.capturesDir && (
                   <>
-                    <AdaptiveButtonGroupItem
-                      reveal="Captures"
-                      title="Open screenshots folder"
-                      onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
-                    >
-                      <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
-                    </AdaptiveButtonGroupItem>
+                    <CleanTooltip content="Open screenshots folder" placement="below">
+                      <AdaptiveButtonGroupItem
+                        ariaLabel="Open screenshots folder"
+                        onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                      </AdaptiveButtonGroupItem>
+                    </CleanTooltip>
                     <AdaptiveButtonGroupSeparator />
                   </>
                 )}
-                <AdaptiveButtonGroupItem
-                  reveal={isPickingFiles || dropStatus?.active ? 'Sending' : 'Send APK'}
-                  title={isAdmin
+                <CleanTooltip
+                  content={isAdmin
                     ? 'Install .apk apps or push files to phone (recommended in Administrator mode)'
                     : 'Select .apk packages to install or files to send to Downloads'}
-                  disabled={isPickingFiles || Boolean(dropStatus?.active)}
-                  onClick={handlePickFiles}
+                  placement="below"
                 >
-                  {isPickingFiles || dropStatus?.active
-                    ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
-                    : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
-                </AdaptiveButtonGroupItem>
+                  <AdaptiveButtonGroupItem
+                    ariaLabel={isPickingFiles || dropStatus?.active ? 'Sending files' : 'Send APK or file'}
+                    disabled={isPickingFiles || Boolean(dropStatus?.active)}
+                    onClick={handlePickFiles}
+                  >
+                    {isPickingFiles || dropStatus?.active
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
+                      : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
                 <AdaptiveButtonGroupSeparator />
-                <AdaptiveButtonGroupItem
-                  reveal="Pop Out"
-                  title="Launch in separate external scrcpy window"
-                  disabled={isBusy || !mirrorStatus.ready}
-                  onClick={() => handleToggleMirror(true)}
-                >
-                  <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
-                </AdaptiveButtonGroupItem>
+                <CleanTooltip content="Launch in separate external scrcpy window" placement="below">
+                  <AdaptiveButtonGroupItem
+                    ariaLabel="Pop Out window"
+                    disabled={isBusy || !mirrorStatus.ready}
+                    onClick={() => handleToggleMirror(true)}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
               </AdaptiveButtonGroup>
             ) : (
               <>
@@ -1132,7 +1138,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 : 'col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden relative'
             )}
           >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
+            <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0 overflow-visible">
               <span className="truncate">{leftStageSummary}</span>
               <div className="flex items-center gap-2 shrink-0">
                 <span
@@ -1147,25 +1153,23 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
                 </span>
                 <CleanTooltip content={isExpandedStage ? 'Exit full view (Esc)' : 'Expand full view'} placement="below">
-                  <AdaptiveButton
-                    variant={isExpandedStage ? 'primary' : 'secondary'}
-                    size="sm"
+                  <button
+                    type="button"
                     onClick={() => {
                       haptic.tick();
                       setIsExpandedStage(v => !v);
                     }}
                     aria-label={isExpandedStage ? 'Exit full view' : 'Expand full view'}
-                    icon={isExpandedStage ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                     className={cn(
-                      'h-6 px-2 rounded-md border text-[10.5px] font-sans font-medium',
+                      'h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 text-[11px] font-sans font-medium transition-colors cursor-pointer active:scale-[0.97]',
                       isExpandedStage
-                        ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed]'
+                        ? 'bg-emerald-600/15 dark:bg-emerald-500/20 border-emerald-600/40 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        : 'bg-white/85 dark:bg-[#19191b]/85 border-black/[0.08] dark:border-white/[0.1] text-neutral-700 dark:text-[#d4d4d8] hover:text-neutral-900 dark:hover:text-[#ededed]'
                     )}
-                    clearClassName="!h-6 !px-2.5 !text-[11px]"
                   >
-                    {isExpandedStage ? 'Exit' : 'Full'}
-                  </AdaptiveButton>
+                    {isExpandedStage ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                    <span>{isExpandedStage ? 'Exit' : 'Full'}</span>
+                  </button>
                 </CleanTooltip>
               </div>
             </div>
@@ -1285,67 +1289,75 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     { id: 'back', label: 'Back', Icon: ArrowLeft },
                     { id: 'home', label: 'Home', Icon: Home },
                     { id: 'recents', label: 'Recents', Icon: Layers },
-                    { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
-                    { id: 'volume_up', label: 'Vol+', Icon: Volume2 }
+                    { id: 'volume_down', label: 'Volume Down', Icon: Volume1 },
+                    { id: 'volume_up', label: 'Volume Up', Icon: Volume2 }
                   ].map((btn) => (
-                    <AdaptiveButtonGroupItem
-                      key={btn.id}
-                      reveal={btn.label}
-                      disabled={!isAdbReady}
-                      onClick={() => handleSendKey(btn.id, btn.label)}
-                    >
-                      <btn.Icon className="w-3.5 h-3.5 stroke-[1.75]" />
-                    </AdaptiveButtonGroupItem>
+                    <CleanTooltip key={btn.id} content={btn.label} placement="above">
+                      <AdaptiveButtonGroupItem
+                        ariaLabel={btn.label}
+                        disabled={!isAdbReady}
+                        onClick={() => handleSendKey(btn.id, btn.label)}
+                      >
+                        <btn.Icon className="w-3.5 h-3.5 stroke-[1.75]" />
+                      </AdaptiveButtonGroupItem>
+                    </CleanTooltip>
                   ))}
 
                   <AdaptiveButtonGroupSeparator />
 
-                  <AdaptiveButtonGroupItem
-                    reveal={isPowerHolding ? 'Hold...' : 'Power'}
-                    title="Click: lock/wake · Hold: Power menu"
-                    active={isPowerHolding}
-                    disabled={!isAdbReady}
-                    onPointerDown={handlePowerPointerDown}
-                    onPointerUp={handlePowerPointerUp}
-                    onPointerLeave={clearPowerHoldTimer}
-                    onPointerCancel={clearPowerHoldTimer}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSendKey('power', 'Power');
-                      }
-                    }}
-                  >
-                    <Power className={cn('w-3.5 h-3.5 stroke-[1.75]', isPowerHolding && 'text-emerald-600 dark:text-emerald-400')} />
-                  </AdaptiveButtonGroupItem>
+                  <CleanTooltip content="Click: lock/wake · Hold: Power menu" placement="above">
+                    <AdaptiveButtonGroupItem
+                      ariaLabel={isPowerHolding ? 'Holding power' : 'Power'}
+                      active={isPowerHolding}
+                      disabled={!isAdbReady}
+                      onPointerDown={handlePowerPointerDown}
+                      onPointerUp={handlePowerPointerUp}
+                      onPointerLeave={clearPowerHoldTimer}
+                      onPointerCancel={clearPowerHoldTimer}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSendKey('power', 'Power');
+                        }
+                      }}
+                    >
+                      <Power className={cn('w-3.5 h-3.5 stroke-[1.75]', isPowerHolding && 'text-emerald-600 dark:text-emerald-400')} />
+                    </AdaptiveButtonGroupItem>
+                  </CleanTooltip>
 
                   {embeddedLive && (
-                    <AdaptiveButtonGroupItem
-                      reveal="Rotate"
-                      active={isRotateHighlighted}
-                      onClick={handleRotate}
-                    >
-                      <DeviceRotate className={cn('w-3.5 h-3.5 stroke-[1.75]', isRotateHighlighted && 'text-emerald-600 dark:text-emerald-400')} />
-                    </AdaptiveButtonGroupItem>
+                    <CleanTooltip content="Rotate screen" placement="above">
+                      <AdaptiveButtonGroupItem
+                        ariaLabel="Rotate screen"
+                        active={isRotateHighlighted}
+                        onClick={handleRotate}
+                      >
+                        <DeviceRotate className={cn('w-3.5 h-3.5 stroke-[1.75]', isRotateHighlighted && 'text-emerald-600 dark:text-emerald-400')} />
+                      </AdaptiveButtonGroupItem>
+                    </CleanTooltip>
                   )}
 
-                  <AdaptiveButtonGroupItem
-                    reveal="Shot"
-                    disabled={!isAdbReady || isCapturing}
-                    onClick={handleCaptureScreenshot}
-                  >
-                    {isCapturing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5 stroke-[1.75]" />}
-                  </AdaptiveButtonGroupItem>
+                  <CleanTooltip content="Take phone screenshot" placement="above">
+                    <AdaptiveButtonGroupItem
+                      ariaLabel="Take screenshot"
+                      disabled={!isAdbReady || isCapturing}
+                      onClick={handleCaptureScreenshot}
+                    >
+                      {isCapturing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5 stroke-[1.75]" />}
+                    </AdaptiveButtonGroupItem>
+                  </CleanTooltip>
 
                   {isExpandedStage && mirrorStatus.running && (
                     <>
                       <AdaptiveButtonGroupSeparator />
-                      <AdaptiveButtonGroupItem
-                        reveal="Stop"
-                        onClick={() => handleToggleMirror(false)}
-                      >
-                        <Square className="w-3 h-3 text-rose-500" />
-                      </AdaptiveButtonGroupItem>
+                      <CleanTooltip content="Stop mirroring" placement="above">
+                        <AdaptiveButtonGroupItem
+                          ariaLabel="Stop mirroring"
+                          onClick={() => handleToggleMirror(false)}
+                        >
+                          <Square className="w-3 h-3 text-rose-500" />
+                        </AdaptiveButtonGroupItem>
+                      </CleanTooltip>
                     </>
                   )}
                 </AdaptiveButtonGroup>

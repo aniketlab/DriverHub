@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Check, Loader2 } from 'pulsoicon-react';
@@ -18,8 +18,36 @@ import {
 } from '../liquid-glass';
 import { Switch as WebGLSwitch } from '../liquid-glass/controls/Switch';
 import { RangeSlider as WebGLSlider } from '../liquid-glass/controls/RangeSlider';
-import { Checkbox as WebGLCheckbox } from '../liquid-glass/controls/Checkbox';
 import { useLiquidGlass } from '../../utils/liquidGlass';
+import './clearGlassOverrides.css';
+
+const GlassScopeContext = createContext(true);
+
+/**
+ * Limits active WebGL2 Liquid Glass canvases to only visible views/tabs so background
+ * hidden tabs do not keep dozens of extra WebGL2/DOM-snapshot buffers allocated.
+ */
+export function ClearGlassScope({ active = true, children }) {
+  const parentActive = useContext(GlassScopeContext);
+  return (
+    <GlassScopeContext.Provider value={Boolean(parentActive && active)}>
+      {children}
+    </GlassScopeContext.Provider>
+  );
+}
+
+/**
+ * Scoped Clear Glass state: `isClearWebGL` is true ONLY when Clear WebGL2 is enabled AND this tab/view is active.
+ */
+export function useAdaptiveGlass() {
+  const glass = useLiquidGlass();
+  const scopeActive = useContext(GlassScopeContext);
+  return {
+    ...glass,
+    isClearWebGL: glass.isClearWebGL && scopeActive,
+    isClearTheme: glass.glassMode === 'clear'
+  };
+}
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -67,7 +95,7 @@ export function AdaptiveButton({
   type = 'button',
   ...rest
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
+  const { isClearWebGL, sceneMeta } = useAdaptiveGlass();
   const contentLabel = children ?? label;
 
   if (isClearWebGL) {
@@ -79,20 +107,31 @@ export function AdaptiveButton({
       : isPrimary
         ? sceneMeta.accentBgClass
         : '';
+    const compactClasses = {
+      xs: '!h-7 !px-2.5 !text-[11.5px] !gap-1 [&_svg]:!size-3',
+      sm: '!h-7 !px-2.5 !text-xs !gap-1.5 [&_svg]:!size-3.5',
+      md: '!h-8 !px-3.5 !text-xs !gap-1.5 [&_svg]:!size-3.5',
+      lg: '!h-9 !px-4 !text-xs !gap-2 [&_svg]:!size-3.5'
+    }[size] || '!h-8 !px-3.5 !text-xs !gap-1.5 [&_svg]:!size-3.5';
 
     return (
       <GlassButton
         type={type}
         material={material}
-        size={size === 'xs' ? 'sm' : size}
+        size="sm"
         icon={icon}
         iconPosition={iconPosition}
-        pull={pull}
+        pull={isPrimary || isDanger ? pull : false}
         tint={tint}
         disabled={disabled}
         onClick={onClick}
         title={title}
-        className={cn('focus-visible:!ring-[var(--dh-scene-accent,#10b981)]', matClasses, clearClassName)}
+        className={cn(
+          'focus-visible:!ring-[var(--dh-scene-accent,#10b981)]',
+          compactClasses,
+          matClasses,
+          clearClassName
+        )}
         {...rest}
       >
         {contentLabel}
@@ -142,14 +181,14 @@ export function AdaptiveActionButton({
   disabled = false,
   ...rest
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
+  const { isClearWebGL, sceneMeta } = useAdaptiveGlass();
 
   if (isClearWebGL && typeof onAction === 'function') {
     const tintClasses = material === 'tinted' ? sceneMeta.accentBgClass : '';
     return (
       <GlassActionButton
         material={material}
-        size={size}
+        size="sm"
         pendingLabel={pendingLabel}
         successLabel={successLabel}
         errorLabel={errorLabel}
@@ -158,7 +197,7 @@ export function AdaptiveActionButton({
         resetKey={resetKey}
         icon={icon}
         disabled={disabled}
-        className={cn(tintClasses, clearClassName)}
+        className={cn('!h-8 !px-3.5 !text-xs [&_svg]:!size-3.5', tintClasses, clearClassName)}
         {...rest}
       >
         {children}
@@ -196,7 +235,7 @@ export function AdaptiveTabs({
   className = '',
   clearClassName = ''
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
@@ -204,9 +243,12 @@ export function AdaptiveTabs({
         aria-label={ariaLabel || 'Options'}
         value={value}
         onValueChange={(next) => next != null && onChange?.(next)}
-        size={size}
-        highlightClassName="bg-white/95 dark:bg-white/[0.20] shadow-sm"
-        className={cn('!bg-black/[0.06] dark:!bg-white/[0.08] w-fit [&_button]:focus-visible:!ring-[var(--dh-scene-accent,#10b981)]', clearClassName)}
+        size="sm"
+        highlightClassName="bg-white dark:bg-[#2a3330] shadow-sm"
+        className={cn(
+          '!bg-black/[0.06] dark:!bg-[#141a18]/90 w-fit !p-0.5 [&_button]:!h-7 [&_button]:!px-2.5 [&_button]:!text-[11.5px] [&_button_svg]:!size-3.5 [&_button]:focus-visible:!ring-[var(--dh-scene-accent,#10b981)]',
+          clearClassName
+        )}
         options={options.map((opt) => ({
           value: opt.value,
           label: opt.label,
@@ -251,16 +293,20 @@ export function AdaptiveButtonGroup({
   clearClassName = '',
   disabled = false
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
       <GlassButtonGroup
         aria-label={ariaLabel}
-        size={size}
+        size="sm"
         material={material}
+        swell={false}
         disabled={disabled}
-        className={clearClassName}
+        className={cn(
+          '!p-0.5 [&_button]:!h-7 [&_button]:!min-w-7 [&_button]:!px-2 [&_button]:!text-xs [&_svg]:!size-3.5',
+          clearClassName
+        )}
       >
         {children}
       </GlassButtonGroup>
@@ -290,7 +336,7 @@ export function AdaptiveButtonGroupItem({
   active = false,
   ...rest
 }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
@@ -298,7 +344,7 @@ export function AdaptiveButtonGroupItem({
         reveal={reveal}
         onClick={onClick}
         disabled={disabled}
-        aria-label={ariaLabel || reveal}
+        aria-label={ariaLabel || reveal || title}
         title={title}
         className={cn('focus-visible:!ring-[var(--dh-scene-accent,#10b981)]', active ? 'bg-black/[0.08] dark:bg-white/[0.16]' : '', clearClassName)}
         {...rest}
@@ -330,7 +376,7 @@ export function AdaptiveButtonGroupItem({
 }
 
 export function AdaptiveButtonGroupSeparator() {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   if (isClearWebGL) return <GlassButtonGroupSeparator />;
   return <span className="h-4 w-px bg-black/10 dark:bg-white/10 mx-0.5 shrink-0" aria-hidden="true" />;
 }
@@ -348,7 +394,7 @@ export function AdaptiveSwitch({
   disabled = false,
   color
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
+  const { isClearWebGL, sceneMeta } = useAdaptiveGlass();
   const isChecked = typeof checked === 'boolean' ? checked : Boolean(value);
 
   if (isClearWebGL) {
@@ -394,7 +440,7 @@ export function AdaptiveSlider({
   className = '',
   style
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
+  const { isClearWebGL, sceneMeta } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (
@@ -445,22 +491,7 @@ export function AdaptiveCheckbox({
   size = 'sm',
   color
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
-
-  if (isClearWebGL) {
-    return (
-      <span className="inline-flex items-center overflow-visible" onClick={(e) => e.stopPropagation()}>
-        <WebGLCheckbox
-          checked={checked}
-          onChange={onChange}
-          label=""
-          color={color || sceneMeta.swatch}
-          size={size}
-          disabled={disabled}
-        />
-      </span>
-    );
-  }
+  const { isClearTheme } = useAdaptiveGlass();
 
   return (
     <button
@@ -473,11 +504,15 @@ export function AdaptiveCheckbox({
         e.stopPropagation();
         onChange?.(!checked);
       }}
+      style={checked && color ? { backgroundColor: color, borderColor: color } : undefined}
       className={cn(
-        'w-4.5 h-4.5 rounded-md border flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40',
+        'rounded-[5px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 active:scale-[0.94]',
+        size === 'md' ? 'w-[18px] h-[18px]' : 'w-4 h-4',
         checked
-          ? 'bg-emerald-600 border-emerald-600 text-white'
-          : 'bg-white dark:bg-[#19191b] border-black/20 dark:border-white/25 hover:border-emerald-500/60'
+          ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+          : isClearTheme
+            ? 'bg-white/60 dark:bg-white/[0.08] border-black/20 dark:border-white/25 hover:border-emerald-500/70'
+            : 'bg-white dark:bg-[#19191b] border-black/20 dark:border-white/25 hover:border-emerald-500/60'
       )}
     >
       {checked && <Check className="w-3 h-3 stroke-[2.5]" />}
@@ -489,7 +524,7 @@ export function AdaptiveCheckbox({
  * Mode-aware Badge: GlassBadge flowing lens for short single-word status in Clear mode.
  */
 export function AdaptiveBadge({ children, className = '' }) {
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const label = typeof children === 'string' ? children : '';
 
   if (isClearWebGL && label.length > 0 && label.length <= 8 && !label.includes(' ')) {
@@ -515,7 +550,7 @@ export function AdaptiveSlideToConfirm({
   className = '',
   disabled = false
 }) {
-  const { isClearWebGL, sceneMeta } = useLiquidGlass();
+  const { isClearWebGL, sceneMeta } = useAdaptiveGlass();
 
   if (isClearWebGL) {
     return (

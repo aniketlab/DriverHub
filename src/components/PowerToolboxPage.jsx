@@ -22,11 +22,11 @@ import {
   AdaptiveButton,
   AdaptiveInput,
   AdaptiveSlideToConfirm,
-  AdaptiveTabs
+  AdaptiveTabs,
+  useAdaptiveGlass
 } from './clear-glass';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
-import { useLiquidGlass } from '../utils/liquidGlass';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -41,7 +41,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
   isActive = false
 }) {
   const { t } = useLanguage();
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [subTab, setSubTab] = useState('health');
   const [pendingUninstallTargets, setPendingUninstallTargets] = useState(null);
   const [diagnostics, setDiagnostics] = useState(null);

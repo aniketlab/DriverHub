@@ -14,6 +14,7 @@ import {
   triggerLiquidSheen
 } from '../utils/fluidMotion';
 import { useLiquidGlass } from '../utils/liquidGlass';
+import { ClearGlassScope } from './clear-glass';
 import {
   GlassDialog,
   GlassDialogContent,
@@ -465,9 +466,9 @@ export function FluidDialog({
     return (
       <GlassDialog open={Boolean(isOpen)} onOpenChange={(nextOpen) => onOpenChange?.(Boolean(nextOpen))}>
         <GlassDialogContent
-          dim={0.34}
-          tint={0.62}
-          blur={11}
+          dim={0.42}
+          tint={0.8}
+          blur={12}
           data-fluid-modal="true"
           style={{ maxWidth: width }}
           className="!w-[calc(100%-2rem)] !p-0 !gap-0 !rounded-[28px] max-h-[82vh] flex flex-col overflow-hidden text-neutral-900 dark:text-[#ededed] z-[120]"
@@ -496,17 +497,19 @@ export function FluidDialog({
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar-slim px-5 py-4">
-            <div data-scroll-spring className="min-w-0">
-              {children}
+          <ClearGlassScope active={false}>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar-slim px-5 py-4">
+              <div data-scroll-spring className="min-w-0">
+                {children}
+              </div>
             </div>
-          </div>
 
-          {footer && (
-            <div className="px-5 py-3.5 border-t border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.04] shrink-0">
-              {footer}
-            </div>
-          )}
+            {footer && (
+              <div className="px-5 py-3.5 border-t border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.04] shrink-0">
+                {footer}
+              </div>
+            )}
+          </ClearGlassScope>
         </GlassDialogContent>
       </GlassDialog>
     );

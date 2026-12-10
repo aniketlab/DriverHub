@@ -161,12 +161,13 @@ export function GlassButtonGroup({
   size = 'md',
   material = 'tinted',
   tint,
+  swell = true,
   disabled,
   loop,
   tempo,
   className = '',
   ...rest
-}: GlassButtonGroupProps) {
+}: GlassButtonGroupProps & { swell?: boolean }) {
   const vertical = orientation === 'vertical'
   // Under a GlassDropdownMenu the group is the menu's anchor: the list swells out of its body.
   const popup = useContext(GlassPopupContext)
@@ -194,7 +195,7 @@ export function GlassButtonGroup({
       {...rest}
     >
       {/* The glass layer must be the host's first child. */}
-      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} optics={vertical ? STACKED : undefined} />}
+      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} swell={swell} optics={vertical ? STACKED : undefined} />}
       <GroupContext.Provider value={{ size, vertical }}>{children}</GroupContext.Provider>
     </Frame>
   )

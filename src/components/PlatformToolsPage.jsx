@@ -21,11 +21,11 @@ import {
   AdaptiveButtonGroup,
   AdaptiveButtonGroupItem,
   AdaptiveButtonGroupSeparator,
-  AdaptiveSwitch
+  AdaptiveSwitch,
+  useAdaptiveGlass
 } from './clear-glass';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
-import { useLiquidGlass } from '../utils/liquidGlass';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -45,7 +45,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
   isActive = false
 }) {
   const { t } = useLanguage();
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [serverBusy, setServerBusy] = useState(false);
   const [terminalRunning, setTerminalRunning] = useState(false);
@@ -433,29 +433,32 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
             {isClearWebGL ? (
               <div className="pt-1 overflow-visible">
                 <AdaptiveButtonGroup ariaLabel="Platform tools actions" material="clear" size="sm">
-                  <AdaptiveButtonGroupItem
-                    reveal="Open folder"
-                    title="Open platform-tools folder in Windows File Explorer"
-                    onClick={handleOpenFolder}
-                  >
-                    <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
-                  </AdaptiveButtonGroupItem>
+                  <CleanTooltip content="Open platform-tools folder in Windows File Explorer" placement="above">
+                    <AdaptiveButtonGroupItem
+                      ariaLabel="Open folder"
+                      onClick={handleOpenFolder}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                    </AdaptiveButtonGroupItem>
+                  </CleanTooltip>
                   <AdaptiveButtonGroupSeparator />
-                  <AdaptiveButtonGroupItem
-                    title="Select a custom platform-tools directory"
-                    onClick={handleChangeLocation}
-                  >
-                    <span>{t('tools.change')}</span>
-                  </AdaptiveButtonGroupItem>
+                  <CleanTooltip content="Select a custom platform-tools directory" placement="above">
+                    <AdaptiveButtonGroupItem
+                      onClick={handleChangeLocation}
+                    >
+                      <span>{t('tools.change')}</span>
+                    </AdaptiveButtonGroupItem>
+                  </CleanTooltip>
                   <AdaptiveButtonGroupSeparator />
-                  <AdaptiveButtonGroupItem
-                    title="Re-extract and verify official platform-tools binaries"
-                    disabled={isInstallingAdb}
-                    onClick={handleReinstall}
-                  >
-                    {isInstallingAdb && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />}
-                    <span>{isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}</span>
-                  </AdaptiveButtonGroupItem>
+                  <CleanTooltip content="Re-extract and verify official platform-tools binaries" placement="above">
+                    <AdaptiveButtonGroupItem
+                      disabled={isInstallingAdb}
+                      onClick={handleReinstall}
+                    >
+                      {isInstallingAdb && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />}
+                      <span>{isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}</span>
+                    </AdaptiveButtonGroupItem>
+                  </CleanTooltip>
                 </AdaptiveButtonGroup>
               </div>
             ) : (

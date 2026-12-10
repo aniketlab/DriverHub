@@ -1,5 +1,7 @@
 export {
   ClearGlassProvider,
+  ClearGlassScope,
+  useAdaptiveGlass,
   AdaptiveButton,
   AdaptiveActionButton,
   AdaptiveTabs,

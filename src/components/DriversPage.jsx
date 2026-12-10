@@ -29,9 +29,9 @@ import {
   AdaptiveButtonGroupSeparator,
   AdaptiveInput,
   AdaptiveSwitch,
-  AdaptiveTabs
+  AdaptiveTabs,
+  useAdaptiveGlass
 } from './clear-glass';
-import { useLiquidGlass } from '../utils/liquidGlass';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -147,7 +147,7 @@ export const DriversPage = React.memo(function DriversPage({
   onInstallDrivers,
 }) {
   const { t } = useLanguage();
-  const { isClearWebGL } = useLiquidGlass();
+  const { isClearWebGL } = useAdaptiveGlass();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'installed' | 'updates' | 'not_installed'
   const [soundEnabled, setSoundEnabled] = useState(() => haptic.isEnabled());
@@ -445,47 +445,53 @@ export const DriversPage = React.memo(function DriversPage({
             </div>
 
             {isClearWebGL ? (
-              <AdaptiveButtonGroup ariaLabel="Driver catalog actions" material="clear" size="md">
-                <AdaptiveButtonGroupItem
-                  reveal={isCheckingUpdates ? 'Checking' : 'Updates'}
-                  disabled={isCheckingUpdates || isScanning || isInstalling}
-                  onClick={() => {
-                    haptic.tick();
-                    onCheckDriverUpdates?.();
-                  }}
-                >
-                  {isCheckingUpdates ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
-                  )}
-                </AdaptiveButtonGroupItem>
+              <AdaptiveButtonGroup ariaLabel="Driver catalog actions" material="clear" size="sm">
+                <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
+                  <AdaptiveButtonGroupItem
+                    ariaLabel="Check driver updates"
+                    disabled={isCheckingUpdates || isScanning || isInstalling}
+                    onClick={() => {
+                      haptic.tick();
+                      onCheckDriverUpdates?.();
+                    }}
+                  >
+                    {isCheckingUpdates ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                    )}
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
                 <AdaptiveButtonGroupSeparator />
-                <AdaptiveButtonGroupItem
-                  reveal="Rescan"
-                  disabled={isScanning || isInstalling}
-                  onClick={() => {
-                    haptic.tick();
-                    onScan?.();
-                  }}
-                >
-                  <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
-                </AdaptiveButtonGroupItem>
+                <CleanTooltip content="Re-scan DriverStore" placement="above">
+                  <AdaptiveButtonGroupItem
+                    ariaLabel="Rescan DriverStore"
+                    disabled={isScanning || isInstalling}
+                    onClick={() => {
+                      haptic.tick();
+                      onScan?.();
+                    }}
+                  >
+                    <RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
                 <AdaptiveButtonGroupSeparator />
-                <AdaptiveButtonGroupItem
-                  reveal={soundEnabled ? 'Mute' : 'Audio'}
-                  active={soundEnabled}
-                  onClick={() => {
-                    const next = haptic.toggle();
-                    setSoundEnabled(next);
-                  }}
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-4 h-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 stroke-[1.75]" />
-                  )}
-                </AdaptiveButtonGroupItem>
+                <CleanTooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
+                  <AdaptiveButtonGroupItem
+                    ariaLabel={soundEnabled ? "Mute audio cues" : "Enable audio cues"}
+                    active={soundEnabled}
+                    onClick={() => {
+                      const next = haptic.toggle();
+                      setSoundEnabled(next);
+                    }}
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5 stroke-[1.75]" />
+                    )}
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
               </AdaptiveButtonGroup>
             ) : (
               <>
@@ -955,7 +961,7 @@ export const DriversPage = React.memo(function DriversPage({
               size="md"
               onClick={handleToggleSelectAll}
               label={isAllVisibleSelected ? 'Deselect all' : 'Select all'}
-              className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+              className="h-8 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
             />
 
             <CleanTooltip content={selectedIds.size === 0 ? 'Select at least one package to install' : 'Install selected driver packages'} placement="above">
@@ -972,7 +978,7 @@ export const DriversPage = React.memo(function DriversPage({
                   </span>
                 ) : null}
                 className={cn(
-                  "h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm",
+                  "h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm",
                   isInstalling && "min-w-[168px]"
                 )}
                 clearClassName={isInstalling ? "min-w-[168px]" : ""}

@@ -47,9 +47,10 @@ import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './
 import { resetScrollContainerImmediate } from './utils/originScrollEngine';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
-import { applyLiquidGlass, useLiquidGlass } from './utils/liquidGlass';
+import { useLiquidGlass } from './utils/liquidGlass';
 import {
   ClearGlassProvider,
+  ClearGlassScope,
   AdaptiveButton,
   AdaptiveActionButton,
   AdaptiveCheckbox,
@@ -58,14 +59,7 @@ import {
   AdaptivePopoverContent,
   AdaptivePopoverTitle,
   AdaptivePopoverDescription,
-  AdaptivePopoverClose,
-  AdaptiveButtonGroup,
-  AdaptiveButtonGroupItem,
-  AdaptiveDropdownMenu,
-  AdaptiveDropdownMenuTrigger,
-  AdaptiveDropdownMenuContent,
-  AdaptiveDropdownMenuItem,
-  AdaptiveDropdownMenuSeparator
+  AdaptivePopoverClose
 } from './components/clear-glass';
 import { initPowerIdleManager, setPowerIdleLock, wakePowerIdle } from './utils/powerIdleManager';
 
@@ -1578,50 +1572,6 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         </div>
 
         <div className="flex items-stretch h-full no-drag-region shrink-0">
-          {isClearWebGL && (
-            <div className="flex items-center gap-2 pr-2 my-auto">
-              <AdaptiveDropdownMenu over="edge" from="top">
-                <AdaptiveButtonGroup ariaLabel="Quick actions" size="sm" material="clear">
-                  <AdaptiveButtonGroupItem
-                    reveal="Scan"
-                    ariaLabel="Scan drivers"
-                    onClick={() => handleScan()}
-                  >
-                    <RefreshCw className={cn("w-3.5 h-3.5", isScanning && "animate-spin")} />
-                  </AdaptiveButtonGroupItem>
-                  <AdaptiveDropdownMenuTrigger asChild>
-                    <AdaptiveButtonGroupItem reveal="Quick Menu" ariaLabel="Quick tools menu">
-                      <Zap className="w-3.5 h-3.5" />
-                    </AdaptiveButtonGroupItem>
-                  </AdaptiveDropdownMenuTrigger>
-                </AdaptiveButtonGroup>
-                <AdaptiveDropdownMenuContent align="end">
-                  <AdaptiveDropdownMenuItem onSelect={() => handleScan()}>
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Scan System Drivers</span>
-                  </AdaptiveDropdownMenuItem>
-                  <AdaptiveDropdownMenuItem onSelect={() => setIsCommandPaletteOpen(true)}>
-                    <Search className="w-3.5 h-3.5" />
-                    <span>Quick Search (Ctrl+K)</span>
-                  </AdaptiveDropdownMenuItem>
-                  <AdaptiveDropdownMenuItem onSelect={() => window.electronAPI?.openDeviceManager?.()}>
-                    <Cpu className="w-3.5 h-3.5" />
-                    <span>Windows Device Manager</span>
-                  </AdaptiveDropdownMenuItem>
-                  <AdaptiveDropdownMenuSeparator />
-                  <AdaptiveDropdownMenuItem onSelect={() => {
-                    const next = glassMode === 'clear' ? 'frosted' : 'clear';
-                    applyLiquidGlass({ glassMode: next, glassScene });
-                    window.electronAPI?.saveSettings?.({ glassMode: next })?.catch(() => {});
-                  }}>
-                    <Settings className="w-3.5 h-3.5" />
-                    <span>Switch to {glassMode === 'clear' ? 'Frosted Glass' : 'Clear Glass'}</span>
-                  </AdaptiveDropdownMenuItem>
-                </AdaptiveDropdownMenuContent>
-              </AdaptiveDropdownMenu>
-            </div>
-          )}
-
         {/* Custom Seamless Windows Caption Controls (Zero broken titleBarOverlay step) */}
         <div className="flex items-stretch h-full no-drag-region shrink-0">
           <button
@@ -1789,135 +1739,150 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         <div ref={viewsContainerRef} className="flex-1 h-full min-w-0 flex overflow-hidden relative">
           {/* VIEW 1: Device Monitor */}
           {(visitedTabs.has('Device Monitor') || activeTab === 'Device Monitor') && (
-            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Monitor' ? "animate-motion-tab-enter" : "hidden")}>
-              <Suspense fallback={null}>
-                <DeviceMonitorPage
-                  deviceStatus={deviceStatus}
-                  onRefresh={stableCallbacks.onRefreshMonitor}
-                  onNavigateToDrivers={stableCallbacks.navDrivers}
-                  onOpenPhoneStorage={stableCallbacks.onOpenPhoneStorage}
-                  onRebootBootloader={stableCallbacks.onRebootBootloader}
-                  onRebootRecovery={stableCallbacks.onRebootRecovery}
-                  onRebootSystem={stableCallbacks.onRebootSystem}
-                  onOpenShell={stableCallbacks.onOpenAdbShell}
-                  activityLogs={activityLogs}
-                  isRefreshing={isScanning}
-                />
-              </Suspense>
-            </div>
+            <ClearGlassScope active={activeTab === 'Device Monitor'}>
+              <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Monitor' ? "animate-motion-tab-enter" : "hidden")}>
+                <Suspense fallback={null}>
+                  <DeviceMonitorPage
+                    deviceStatus={deviceStatus}
+                    onRefresh={stableCallbacks.onRefreshMonitor}
+                    onNavigateToDrivers={stableCallbacks.navDrivers}
+                    onOpenPhoneStorage={stableCallbacks.onOpenPhoneStorage}
+                    onRebootBootloader={stableCallbacks.onRebootBootloader}
+                    onRebootRecovery={stableCallbacks.onRebootRecovery}
+                    onRebootSystem={stableCallbacks.onRebootSystem}
+                    onOpenShell={stableCallbacks.onOpenAdbShell}
+                    activityLogs={activityLogs}
+                    isRefreshing={isScanning}
+                  />
+                </Suspense>
+              </div>
+            </ClearGlassScope>
           )}
 
         {/* VIEW 2: Drivers */}
         {(visitedTabs.has('Drivers') || activeTab === 'Drivers') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Drivers' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <DriversPage
-                packageStates={packageStates}
-                deviceStatus={deviceStatus}
-                isScanning={isScanning}
-                isInstalling={isInstalling}
-                installingTarget={installingTarget}
-                installProgress={installProgress}
-                driverUpdateMeta={driverUpdateMeta}
-                isCheckingUpdates={isCheckingDriverUpdates}
-                onScan={stableCallbacks.onScan}
-                onCheckDriverUpdates={stableCallbacks.onCheckDriverUpdates}
-                onInstallDrivers={stableCallbacks.onInstallDrivers}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Drivers'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Drivers' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <DriversPage
+                  packageStates={packageStates}
+                  deviceStatus={deviceStatus}
+                  isScanning={isScanning}
+                  isInstalling={isInstalling}
+                  installingTarget={installingTarget}
+                  installProgress={installProgress}
+                  driverUpdateMeta={driverUpdateMeta}
+                  isCheckingUpdates={isCheckingDriverUpdates}
+                  onScan={stableCallbacks.onScan}
+                  onCheckDriverUpdates={stableCallbacks.onCheckDriverUpdates}
+                  onInstallDrivers={stableCallbacks.onInstallDrivers}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 2B: Device Explorer (17,074+ MFDL Offline + Cloud Sync Catalog) */}
         {(visitedTabs.has('Device Explorer') || activeTab === 'Device Explorer') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Explorer' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <DeviceExplorerPage
-                packageStates={packageStates}
-                isInstalling={isInstalling}
-                onInstallDrivers={stableCallbacks.onInstallDrivers}
-                onNavigateToMonitor={stableCallbacks.navMonitor}
-                onNotifyToast={notifyToast}
-                addLog={addLog}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Device Explorer'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Device Explorer' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <DeviceExplorerPage
+                  packageStates={packageStates}
+                  isInstalling={isInstalling}
+                  onInstallDrivers={stableCallbacks.onInstallDrivers}
+                  onNavigateToMonitor={stableCallbacks.navMonitor}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 2C: Screen Mirror (scrcpy Display & Input Engine) */}
         {(visitedTabs.has('Screen Mirror') || activeTab === 'Screen Mirror') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Screen Mirror' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <ScreenMirrorPage
-                deviceStatus={deviceStatus}
-                isAdmin={isAdmin}
-                onNavigateToMonitor={stableCallbacks.navMonitor}
-                onNotifyToast={notifyToast}
-                addLog={addLog}
-                isActive={activeTab === 'Screen Mirror'}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Screen Mirror'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Screen Mirror' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <ScreenMirrorPage
+                  deviceStatus={deviceStatus}
+                  isAdmin={isAdmin}
+                  onNavigateToMonitor={stableCallbacks.navMonitor}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
+                  isActive={activeTab === 'Screen Mirror'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 2D: Power Toolbox (Hardware Diagnostics & 1-Click ADB Debloater) */}
         {(visitedTabs.has('Power Toolbox') || activeTab === 'Power Toolbox') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Power Toolbox' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <PowerToolboxPage
-                deviceStatus={deviceStatus}
-                onNavigateToMonitor={stableCallbacks.navMonitor}
-                onNotifyToast={notifyToast}
-                addLog={addLog}
-                isActive={activeTab === 'Power Toolbox'}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Power Toolbox'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Power Toolbox' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <PowerToolboxPage
+                  deviceStatus={deviceStatus}
+                  onNavigateToMonitor={stableCallbacks.navMonitor}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
+                  isActive={activeTab === 'Power Toolbox'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 3: Platform Tools */}
         {(visitedTabs.has('Platform Tools') || activeTab === 'Platform Tools') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Platform Tools' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <PlatformToolsPage 
-                deviceStatus={deviceStatus}
-                isInstalling={isInstalling}
-                installingTarget={installingTarget}
-                installProgress={installProgress}
-                onInstallDrivers={stableCallbacks.onInstallDrivers}
-                onScan={stableCallbacks.onScan}
-                onNavigateToDashboard={stableCallbacks.navDashboard}
-                onNavigateToDeviceMonitor={stableCallbacks.navMonitor}
-                addLog={addLog}
-                isActive={activeTab === 'Platform Tools'}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Platform Tools'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Platform Tools' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <PlatformToolsPage 
+                  deviceStatus={deviceStatus}
+                  isInstalling={isInstalling}
+                  installingTarget={installingTarget}
+                  installProgress={installProgress}
+                  onInstallDrivers={stableCallbacks.onInstallDrivers}
+                  onScan={stableCallbacks.onScan}
+                  onNavigateToDashboard={stableCallbacks.navDashboard}
+                  onNavigateToDeviceMonitor={stableCallbacks.navMonitor}
+                  addLog={addLog}
+                  isActive={activeTab === 'Platform Tools'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 4: Settings */}
         {(visitedTabs.has('Settings') || activeTab === 'Settings') && (
-          <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Settings' ? "animate-motion-tab-enter" : "hidden")}>
-            <Suspense fallback={null}>
-              <SettingsPage 
-                theme={theme}
-                onThemeChange={stableCallbacks.onThemeChange}
-                isAdmin={isAdmin}
-                onElevateAdmin={stableCallbacks.onElevateAdmin}
-                addLog={addLog}
-                appBuildInfo={appBuildInfo}
-                updateState={updateState}
-                onCheckForUpdates={stableCallbacks.onCheckForUpdates}
-                onDownloadUpdate={stableCallbacks.onDownloadUpdate}
-                onInstallUpdate={stableCallbacks.onInstallUpdate}
-                navRequest={settingsNavRequest}
-                isActive={activeTab === 'Settings'}
-              />
-            </Suspense>
-          </div>
+          <ClearGlassScope active={activeTab === 'Settings'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Settings' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <SettingsPage 
+                  theme={theme}
+                  onThemeChange={stableCallbacks.onThemeChange}
+                  isAdmin={isAdmin}
+                  onElevateAdmin={stableCallbacks.onElevateAdmin}
+                  addLog={addLog}
+                  appBuildInfo={appBuildInfo}
+                  updateState={updateState}
+                  onCheckForUpdates={stableCallbacks.onCheckForUpdates}
+                  onDownloadUpdate={stableCallbacks.onDownloadUpdate}
+                  onInstallUpdate={stableCallbacks.onInstallUpdate}
+                  navRequest={settingsNavRequest}
+                  isActive={activeTab === 'Settings'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
         )}
 
         {/* VIEW 5: Dashboard */}
+        <ClearGlassScope active={activeTab === 'Dashboard'}>
         <div className={cn("flex-1 h-full min-w-0 flex select-none", activeTab === 'Dashboard' ? "animate-motion-tab-enter" : "hidden")}>
             {/* MAIN CONTENT AREA */}
             <motion.div layoutScroll className="flex-1 flex flex-col h-full bg-transparent relative px-5 pt-5 pb-6 no-drag-region overflow-y-auto min-w-[380px] select-none">
@@ -1948,14 +1913,13 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     <RefreshCw className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                   )}
                   className="h-9 px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
-                  clearClassName="!h-10"
                 />
               </CleanTooltip>
 
               <CleanTooltip content={selectedCount === 0 ? 'Select at least one driver to install' : 'Install selected drivers'} placement="above">
                 <AdaptiveButton
                   variant="primary"
-                  size="sm"
+                  size="md"
                   disabled={isInstalling || isScanning || selectedCount === 0}
                   onClick={handleInstall}
                   label={isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}
@@ -1970,7 +1934,6 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     </span>
                   ) : null}
                   className="h-9 px-3.5 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                  clearClassName="!h-10"
                 />
               </CleanTooltip>
             </div>
@@ -2588,6 +2551,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         </div>
       </aside>
     </div>
+    </ClearGlassScope>
   </div>
 </div>
 
