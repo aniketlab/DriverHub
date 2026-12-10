@@ -184,7 +184,10 @@ export function formatFriendlyMirrorError(err) {
   return detail.length > 160 ? `${detail.slice(0, 157)}...` : detail;
 }
 
-async function pushScrcpyServerWithRecovery(adb, serial, serverPath) {
+async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCached = null) {
+  if (alreadyCached === true) {
+    return;
+  }
   const remoteJar = '/data/local/tmp/scrcpy-server.jar';
   let localSize = 0;
   try {
@@ -192,7 +195,7 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath) {
   } catch {}
 
   // Skip redundant USB push if exact same server binary is already cached on device (prevents Custom ROM adbd bulk-pipe stalls)
-  if (localSize > 0) {
+  if (alreadyCached === null && localSize > 0) {
     try {
       const { stdout } = await execFilePromise(
         adb,
@@ -316,7 +319,7 @@ function readLocalScrcpyVersion(dirPath) {
 async function queryAuthorizedAdbDevice({ allowReconnect = false } = {}) {
   const adb = getAdbPath();
   const checkOnce = async () => {
-    const { stdout } = await execFilePromise(adb, ['devices', '-l'], { timeout: 4000, windowsHide: true });
+    const { stdout } = await execFilePromise(adb, ['devices', '-l'], { timeout: 7500, windowsHide: true });
     const lines = String(stdout || '')
       .split(/\r?\n/)
       .map(l => l.trim())
@@ -351,32 +354,6 @@ async function queryAuthorizedAdbDevice({ allowReconnect = false } = {}) {
   return await checkOnce();
 }
 
-async function cleanupStaleScrcpyServerOnDevice(adb, serial) {
-  if (!serial) return;
-  try {
-    const { stdout } = await execFilePromise(
-      adb,
-      ['-s', serial, 'shell', 'ps -A -o PID,ARGS 2>/dev/null || ps'],
-      { timeout: 1500, windowsHide: true }
-    );
-    const pids = String(stdout || '')
-      .split(/\r?\n/)
-      .filter((line) => line.includes('com.genymobile.scrcpy.Server'))
-      .map((line) => {
-        const match = line.trim().match(/^(\d+)\s+/) || line.trim().match(/^\S+\s+(\d+)\s+/);
-        return match ? match[1] : null;
-      })
-      .filter((pid) => pid && /^\d+$/.test(pid));
-    if (pids.length > 0) {
-      await execFilePromise(adb, ['-s', serial, 'shell', 'kill', '-9', ...pids], {
-        timeout: 1500,
-        windowsHide: true
-      }).catch(() => {});
-      await new Promise((r) => setTimeout(r, 140));
-    }
-  } catch {}
-}
-
 let cachedRefreshRate = { serial: null, hz: null, ts: 0 };
 
 async function queryDeviceRefreshRateHz(serial = null) {
@@ -405,6 +382,92 @@ async function queryDeviceRefreshRateHz(serial = null) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Single lightweight pre-flight ADB shell probe (runs after monitor polling is paused):
+ * verifies responsive shell pipe before touching adb push, checks cached scrcpy-server byte size,
+ * reads display refresh rate, and cleans up any stale scrcpy-server processes.
+ */
+async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
+  let localSize = 0;
+  if (serverPath) {
+    try {
+      localSize = fs.statSync(serverPath).size;
+    } catch {}
+  }
+
+  const jarCheck = serverPath ? 'ls -ln /data/local/tmp/scrcpy-server.jar 2>/dev/null; ' : '';
+  const cmd =
+    `echo __DH_OK__; ${jarCheck}` +
+    'echo __DH_HZ__; settings get system peak_refresh_rate; settings get system user_refresh_rate; settings get system min_refresh_rate; ' +
+    'echo __DH_PIDS__; pgrep -f "[c]om.genymobile.scrcpy.Server" 2>/dev/null || true';
+
+  let stdout = '';
+  try {
+    const res = await execFilePromise(adb, ['-s', serial, 'shell', cmd], {
+      maxBuffer: 64 * 1024,
+      timeout: 2400,
+      windowsHide: true
+    });
+    stdout = String(res.stdout || '');
+  } catch {
+    // Recover once before aborting so we never slam heavy adb push into a wedged USB adbd pipe
+    await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2200, windowsHide: true }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 550));
+    try {
+      const retryRes = await execFilePromise(adb, ['-s', serial, 'shell', cmd], {
+        maxBuffer: 64 * 1024,
+        timeout: 2200,
+        windowsHide: true
+      });
+      stdout = String(retryRes.stdout || '');
+    } catch {
+      throw new Error('Phone USB ADB shell timed out (adbd session stalled on device). Toggle USB Debugging off & on or reconnect USB cable.');
+    }
+  }
+
+  if (!stdout.includes('__DH_OK__')) {
+    throw new Error('Phone USB ADB shell did not respond cleanly. Toggle USB Debugging off & on or reconnect USB cable.');
+  }
+
+  const jarSection = stdout.split('__DH_OK__')[1]?.split('__DH_HZ__')[0] || '';
+  let serverCachedOnDevice = false;
+  if (localSize > 0) {
+    const sizeMatch = jarSection.match(/\s(\d+)\s+\d{4}-\d{2}-\d{2}\s/);
+    const remoteSize = sizeMatch ? parseInt(sizeMatch[1], 10) : parseInt(jarSection.trim().split(/\s+/)[4] || '0', 10);
+    serverCachedOnDevice = remoteSize === localSize;
+  }
+
+  const hzSection = stdout.split('__DH_HZ__')[1]?.split('__DH_PIDS__')[0] || '';
+  let hz = null;
+  for (const line of hzSection.split(/\r?\n/)) {
+    const val = Math.round(parseFloat(line.trim()));
+    if (Number.isFinite(val) && val >= 48 && val <= 240) {
+      hz = Math.max(hz || 0, val);
+    }
+  }
+  if (hz && serial) {
+    cachedRefreshRate = { serial, hz, ts: Date.now() };
+  }
+
+  const pidsSection = stdout.split('__DH_PIDS__')[1] || '';
+  const stalePids = pidsSection
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((pid) => /^\d+$/.test(pid));
+  if (stalePids.length > 0) {
+    await execFilePromise(adb, ['-s', serial, 'shell', 'kill', '-9', ...stalePids], {
+      timeout: 1500,
+      windowsHide: true
+    }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 140));
+  }
+
+  return {
+    refreshRateHz: hz || (cachedRefreshRate.serial === serial ? cachedRefreshRate.hz : null),
+    serverCachedOnDevice
+  };
 }
 
 function getFreeTcpPort() {
@@ -748,47 +811,25 @@ export async function startMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy-server binary is missing. Click Check for scrcpy updates to fetch it.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: err.message }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
 
   await stopMirrorSession(sender);
+  setMirrorActiveState(true);
 
-  const adb = getAdbPath();
-  await cleanupStaleScrcpyServerOnDevice(adb, adbCheck.serial);
   const serverVersion = readLocalScrcpyVersion(assets.dir);
-  const refreshRateHz = await queryDeviceRefreshRateHz(adbCheck.serial);
   const preset = options.preset || 'hd';
   const maxSize = preset === 'fast' ? 1024 : preset === 'original' ? 0 : 1440;
   const bitRate = preset === 'fast' ? 4_000_000 : preset === 'original' ? 20_000_000 : 8_000_000;
-  const maxFps = Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60);
   const scid = crypto.randomInt(1, 0x7fffffff).toString(16).padStart(8, '0');
-  const localPort = await getFreeTcpPort();
   const socketName = `scrcpy_${scid}`;
-
-  setMirrorActiveState(true);
-  mirrorSessionInfo = {
-    running: true,
-    mode: 'embedded',
-    pid: null,
-    startedAt: Date.now(),
-    options: { ...options, preset },
-    resolution: null,
-    width: 0,
-    height: 0,
-    refreshRateHz,
-    audioActive: false,
-    deviceName: adbCheck.serial,
-    lastError: null,
-    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
-  };
-  emitMirrorState(sender);
 
   const sessionObj = {
     aborted: false,
     serial: adbCheck.serial,
-    localPort,
+    localPort: null,
     serverProc: null,
     audioProc: null,
     videoSocket: null,
@@ -798,13 +839,62 @@ export async function startMirrorSession(options = {}, sender = null) {
     sender
   };
   activeSession = sessionObj;
+  mirrorSessionInfo = {
+    running: true,
+    mode: 'embedded',
+    pid: null,
+    startedAt: Date.now(),
+    options: { ...options, preset },
+    resolution: null,
+    width: 0,
+    height: 0,
+    refreshRateHz: null,
+    audioActive: false,
+    deviceName: adbCheck.serial,
+    lastError: null,
+    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
+  };
+  emitMirrorState(sender);
+
+  const adb = getAdbPath();
+  let prep;
+  try {
+    prep = await prepareMirrorDeviceSession(adb, adbCheck.serial, assets.serverPath);
+  } catch (prepErr) {
+    if (sessionObj.aborted || activeSession !== sessionObj) {
+      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    }
+    const msg = formatFriendlyMirrorError(prepErr);
+    mirrorSessionInfo.lastError = msg;
+    appendLog(`Mirror pre-flight failed: ${msg}`);
+    await stopMirrorSession(sender);
+    return { success: false, error: msg };
+  }
+  if (sessionObj.aborted || activeSession !== sessionObj) {
+    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+  }
+
+  const refreshRateHz = prep.refreshRateHz;
+  const maxFps = Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60);
+  mirrorSessionInfo.refreshRateHz = refreshRateHz;
+  let localPort;
+  try {
+    localPort = await getFreeTcpPort();
+  } catch (portErr) {
+    await stopMirrorSession(sender);
+    return { success: false, error: portErr.message };
+  }
+  if (sessionObj.aborted || activeSession !== sessionObj) {
+    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+  }
+  sessionObj.localPort = localPort;
 
   if (options.turnScreenOff === true) {
     savePendingPhoneState({ serial: adbCheck.serial, turnScreenOff: true });
   }
 
   try {
-    await pushScrcpyServerWithRecovery(adb, adbCheck.serial, assets.serverPath);
+    await pushScrcpyServerWithRecovery(adb, adbCheck.serial, assets.serverPath, prep.serverCachedOnDevice);
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
     await execFilePromise(adb, ['-s', adbCheck.serial, 'forward', `tcp:${localPort}`, `localabstract:${socketName}`], {
@@ -968,6 +1058,9 @@ export async function startMirrorSession(options = {}, sender = null) {
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {
+    if (sessionObj.aborted || activeSession !== sessionObj) {
+      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    }
     const friendly = formatFriendlyMirrorError(err);
     mirrorSessionInfo.lastError = friendly;
     appendLog(`Mirror failed: ${friendly}`);
@@ -985,29 +1078,67 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy.exe is missing.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: err.message }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
 
   const hadActive = Boolean(activeSession);
   await stopMirrorSession(sender);
-  await cleanupStaleScrcpyServerOnDevice(getAdbPath(), adbCheck.serial);
+  setMirrorActiveState(true);
+  const preset = options.preset || 'hd';
+  const preflightSession = { aborted: false, serial: adbCheck.serial, serverProc: null, sender };
+  activeSession = preflightSession;
+  mirrorSessionInfo = {
+    running: true,
+    mode: 'popout',
+    pid: null,
+    startedAt: Date.now(),
+    options: { ...options, preset },
+    resolution: null,
+    width: 0,
+    height: 0,
+    audioActive: false,
+    deviceName: adbCheck.serial,
+    lastError: null,
+    logs: [`Preparing Pop-Out scrcpy session on ${adbCheck.serial}...`]
+  };
+  emitMirrorState(sender);
+
+  let popoutRefreshHz = null;
+  try {
+    const prep = await prepareMirrorDeviceSession(getAdbPath(), adbCheck.serial, null);
+    popoutRefreshHz = prep.refreshRateHz;
+  } catch (prepErr) {
+    if (preflightSession.aborted || activeSession !== preflightSession) {
+      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    }
+    const msg = formatFriendlyMirrorError(prepErr);
+    mirrorSessionInfo.lastError = msg;
+    appendLog(`Pop-Out pre-flight failed: ${msg}`);
+    await stopMirrorSession(sender);
+    return { success: false, error: msg };
+  }
+  if (preflightSession.aborted || activeSession !== preflightSession) {
+    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+  }
   if (hadActive) {
     await new Promise((r) => setTimeout(r, 220));
+    if (preflightSession.aborted || activeSession !== preflightSession) {
+      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    }
   }
-
-  const preset = options.preset || 'hd';
   const buildArgs = (allowAudio, maxFpsOverride = null) => {
     const args = [
       '--window-title',
       'Driver Hub — Screen Mirror (Pop-Out)',
       '--shortcut-mod=lctrl,rctrl'
     ];
+    const autoFps = popoutRefreshHz && popoutRefreshHz >= 90 ? Math.min(120, popoutRefreshHz) : 60;
     if (preset === 'fast') {
       args.push('--max-size=1024', '--video-bit-rate=4M', `--max-fps=${maxFpsOverride || 60}`);
     } else if (preset === 'original') {
-      args.push('--video-bit-rate=20M', `--max-fps=${maxFpsOverride || 90}`);
+      args.push('--video-bit-rate=20M', `--max-fps=${maxFpsOverride || autoFps}`);
     } else {
       args.push('--max-size=1440', '--video-bit-rate=8M', `--max-fps=${maxFpsOverride || 60}`);
     }
@@ -1797,10 +1928,11 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
       if (!serial) {
         throw new Error('No authorized ADB device detected.');
       }
+      const hasCanvasFallback = typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,');
       const { stdout } = await execFilePromise(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], {
         encoding: 'buffer',
         maxBuffer: 25 * 1024 * 1024,
-        timeout: 5500,
+        timeout: activeSession && hasCanvasFallback ? 3600 : 5500,
         windowsHide: true
       });
       if (!stdout || stdout.length < 100) {

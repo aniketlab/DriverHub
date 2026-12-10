@@ -673,7 +673,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const range = document.createRange()
 
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
-    if (skip?.(element)) return
+    if (skip?.(element) || element.hasAttribute('data-glass-skip')) return
     if (style.display === 'none' || style.visibility === 'hidden') return
     const opacity = parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return

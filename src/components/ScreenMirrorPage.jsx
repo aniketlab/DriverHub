@@ -519,11 +519,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   };
 
   const handleToggleMirror = async (usePopout = false) => {
-    if (isBusy) return;
+    const wantStop = Boolean(mirrorStatus.running && !usePopout);
+    if (!wantStop && isBusy) return;
     haptic.tick();
     setIsBusy(true);
     try {
-      if (mirrorStatus.running && !usePopout) {
+      if (wantStop) {
+        isStartingRef.current = false;
         const res = await window.electronAPI?.stopScreenMirror?.();
         if (res) setMirrorStatus((prev) => ({ ...prev, ...res }));
         resetDecoder();
@@ -1043,7 +1045,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   <AdaptiveButtonGroupItem
                     ariaLabel="Pop Out window"
                     disabled={isBusy || !mirrorStatus.ready}
-                    onClick={() => handleToggleMirror(true)}
+                    onClick={() => { void handleToggleMirror(true); }}
                   >
                     <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
                   </AdaptiveButtonGroupItem>
@@ -1100,11 +1102,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             <AdaptiveButton
               variant={mirrorStatus.running ? 'danger' : 'primary'}
               size="md"
-              disabled={isBusy || (!mirrorStatus.ready && !mirrorStatus.running)}
-              onClick={() => handleToggleMirror(false)}
+              disabled={(!mirrorStatus.running && isBusy) || (!mirrorStatus.ready && !mirrorStatus.running)}
+              onClick={() => { void handleToggleMirror(false); }}
               label={mirrorStatus.running ? 'Stop Mirror' : 'Start Mirror'}
               icon={
-                isBusy ? (
+                isBusy && !mirrorStatus.running ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : mirrorStatus.running ? (
                   <Square className={cn('w-3.5 h-3.5', !isClearWebGL && 'text-rose-500')} />
@@ -1187,6 +1189,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 <canvas
                   ref={canvasRef}
                   tabIndex={0}
+                  data-glass-skip=""
                   data-native-wheel="true"
                   onPointerDown={handleCanvasPointerDown}
                   onPointerMove={handleCanvasPointerMove}
@@ -1353,7 +1356,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                       <CleanTooltip content="Stop mirroring" placement="above">
                         <AdaptiveButtonGroupItem
                           ariaLabel="Stop mirroring"
-                          onClick={() => handleToggleMirror(false)}
+                          onClick={() => { void handleToggleMirror(false); }}
                         >
                           <Square className="w-3 h-3 text-rose-500" />
                         </AdaptiveButtonGroupItem>
@@ -1625,7 +1628,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               <AdaptiveButton
                 variant="secondary"
                 size="sm"
-                onClick={handleSyncEngine}
+                onClick={() => { void handleSyncEngine(); }}
                 disabled={isSyncingEngine}
                 className="h-8 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-neutral-700 dark:text-[#ededed]"
                 clearClassName="!w-full justify-center"
