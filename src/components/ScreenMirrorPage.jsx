@@ -137,6 +137,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const fpsTimestampsRef = useRef([]);
   const lastFpsUpdateRef = useRef(0);
   const prevLandscapeRef = useRef(false);
+  const lastToastedErrRef = useRef(null);
+  const onNotifyToastRef = useRef(onNotifyToast);
+  useEffect(() => {
+    onNotifyToastRef.current = onNotifyToast;
+  }, [onNotifyToast]);
   const powerHoldTimerRef = useRef(null);
   const powerHoldTriggeredRef = useRef(false);
 
@@ -164,11 +169,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     streamSizeRef.current = { width: 0, height: 0 };
   }, []);
 
-  const ensureConfiguredDecoder = useCallback((codecString) => {
+  const ensureConfiguredDecoder = useCallback((codecString, forceReconfigure = false) => {
     if (typeof window.VideoDecoder === 'undefined') return null;
 
     const existing = decoderRef.current;
-    if (existing && existing.state === 'configured' && (!codecString || configuredCodecRef.current === codecString)) {
+    if (!forceReconfigure && existing && existing.state === 'configured' && (!codecString || configuredCodecRef.current === codecString)) {
       return existing;
     }
 
@@ -301,8 +306,19 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       api.onMirrorStateChanged((next) => {
         if (!next) return;
         setMirrorStatus((prev) => ({ ...prev, ...next }));
+        if (next.running && !next.lastError) {
+          lastToastedErrRef.current = null;
+        }
         if (!next.running) {
           resetDecoder();
+          if (next.lastError && lastToastedErrRef.current !== next.lastError) {
+            lastToastedErrRef.current = next.lastError;
+            onNotifyToastRef.current?.({
+              uniqueID: 'mirror-error',
+              type: 'warning',
+              body: next.lastError
+            });
+          }
         }
       });
     }
@@ -328,7 +344,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           configChunkRef.current = bytes;
           sentInitialKeyRef.current = false;
           const codecStr = extractAvcCodecFromAnnexB(bytes);
-          ensureConfiguredDecoder(codecStr);
+          // Force VideoDecoder reset + configure so mid-stream orientation changes re-arm D3D11VA cleanly
+          ensureConfiguredDecoder(codecStr, true);
           return;
         }
 
@@ -470,6 +487,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         resetDecoder();
         addLog?.('info', 'Screen Mirror session stopped.');
       } else {
+        lastToastedErrRef.current = null;
         setCapturedPreview(null);
         resetDecoder();
         const res = await window.electronAPI?.startScreenMirror?.({
@@ -484,6 +502,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           addLog?.('success', usePopout ? `Opened external scrcpy window (${preset.toUpperCase()}).` : `Live Screen Mirror active inside Driver Hub (${preset.toUpperCase()}).`);
         } else {
           const msg = res?.error || 'Could not start Screen Mirror.';
+          lastToastedErrRef.current = msg;
           addLog?.('warning', msg);
           onNotifyToast?.({
             uniqueID: 'mirror-error',

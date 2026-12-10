@@ -415,7 +415,7 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
               const { stdout: shOut } = await execFilePromise(
                 adbExe,
                 ['-s', serial, 'shell', shellParts.join('; ')],
-                { timeout: 1400 }
+                { timeout: 3500 }
               );
               const text = String(shOut || '');
               adbShellCooldown.delete(serial);

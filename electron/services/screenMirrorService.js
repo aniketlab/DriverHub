@@ -138,12 +138,6 @@ export async function recoverStaleMirrorPhoneState(serial = null) {
   recoveryAttemptedSerial = pending.serial;
   savePendingPhoneState({ lastRecoveryTryAt: Date.now() });
 
-  const adb = getAdbPath();
-  await execFilePromise(adb, ['-s', pending.serial, 'shell', 'pkill -f com.genymobile.scrcpy.Server 2>/dev/null || true'], {
-    timeout: 1500,
-    windowsHide: true
-  }).catch(() => {});
-
   const ok = await restorePhoneDisplayState(pending.serial, pending.initialDisplayRotation, {
     wakeDisplay: Boolean(pending.turnScreenOff)
   });
@@ -156,7 +150,8 @@ export function formatFriendlyMirrorError(err) {
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(l => l && !/^Command failed:/i.test(l));
-  const detail = lines[lines.length - 1] || lines[0] || raw;
+  const rawWithoutCmd = raw.replace(/^Command failed:[^\r\n]*/i, '').trim();
+  const detail = lines[lines.length - 1] || lines[0] || rawWithoutCmd || 'Phone USB ADB connection failed.';
   if (/error:\s*closed/i.test(raw)) {
     return 'Phone USB ADB connection dropped (error: closed). Toggle USB Debugging off & on or reconnect cable.';
   }
@@ -169,43 +164,59 @@ export function formatFriendlyMirrorError(err) {
   if (/not found/i.test(raw)) {
     return 'Phone disconnected from ADB. Reconnect USB cable and try again.';
   }
-  if (/timed out|timeout/i.test(raw)) {
-    return 'ADB timed out responding on phone. Toggle USB Debugging or reconnect cable.';
+  if (err?.killed || err?.signal === 'SIGTERM' || /timed out|timeout|ETIMEDOUT/i.test(raw)) {
+    return 'Phone USB ADB connection timed out. Unlock phone, check cable, or toggle USB Debugging off & on.';
   }
   return detail.length > 160 ? `${detail.slice(0, 157)}...` : detail;
 }
 
 async function pushScrcpyServerWithRecovery(adb, serial, serverPath) {
   const remoteJar = '/data/local/tmp/scrcpy-server.jar';
-  await execFilePromise(
-    adb,
-    ['-s', serial, 'shell', 'pkill -f com.genymobile.scrcpy.Server 2>/dev/null || true'],
-    { timeout: 1500, windowsHide: true }
-  ).catch(() => {});
+  let localSize = 0;
+  try {
+    localSize = fs.statSync(serverPath).size;
+  } catch {}
+
+  // Skip redundant USB push if exact same server binary is already cached on device (prevents Custom ROM adbd bulk-pipe stalls)
+  if (localSize > 0) {
+    try {
+      const { stdout } = await execFilePromise(
+        adb,
+        ['-s', serial, 'shell', 'ls', '-ln', remoteJar],
+        { timeout: 2200, windowsHide: true }
+      );
+      const sizeMatch = String(stdout || '').match(/\s(\d+)\s+\d{4}-\d{2}-\d{2}\s/);
+      const sizeAlt = sizeMatch ? parseInt(sizeMatch[1], 10) : parseInt(String(stdout || '').trim().split(/\s+/)[4] || '0', 10);
+      if (sizeAlt === localSize) {
+        return;
+      }
+    } catch {}
+  }
 
   try {
     await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
-      timeout: 7500,
+      timeout: 15000,
       windowsHide: true
     });
     return;
   } catch (firstErr) {
     const rawMsg = String(firstErr?.stderr || firstErr?.stdout || firstErr?.message || '');
-    const recoverable = /closed|offline|not found|busy|permission denied|timed out|protocol fault/i.test(rawMsg);
+    const recoverable = Boolean(firstErr?.killed || firstErr?.signal === 'SIGTERM') ||
+      /closed|offline|not found|busy|permission denied|timed out|protocol fault/i.test(rawMsg);
     if (!recoverable) {
       throw new Error(formatFriendlyMirrorError(firstErr));
     }
 
-    await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2200, windowsHide: true }).catch(() => {});
+    await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2500, windowsHide: true }).catch(() => {});
     await new Promise((r) => setTimeout(r, 450));
     await execFilePromise(adb, ['-s', serial, 'shell', `rm -f ${remoteJar} 2>/dev/null || true`], {
-      timeout: 1500,
+      timeout: 1800,
       windowsHide: true
     }).catch(() => {});
 
     try {
       await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
-        timeout: 7500,
+        timeout: 15000,
         windowsHide: true
       });
     } catch (secondErr) {
@@ -312,36 +323,21 @@ let cachedRefreshRate = { serial: null, hz: null, ts: 0 };
 
 async function queryDeviceRefreshRateHz(serial = null) {
   const now = Date.now();
-  if (serial && cachedRefreshRate.serial === serial && now - cachedRefreshRate.ts < 3000 && cachedRefreshRate.hz) {
+  if (serial && cachedRefreshRate.serial === serial && now - cachedRefreshRate.ts < 45000 && cachedRefreshRate.hz) {
     return cachedRefreshRate.hz;
   }
   try {
     const adb = getAdbPath();
-    const args = serial ? ['-s', serial, 'shell', 'dumpsys display'] : ['shell', 'dumpsys display'];
-    const { stdout } = await execFilePromise(adb, args, { maxBuffer: 4 * 1024 * 1024, timeout: 3500 });
-    const txt = String(stdout || '');
+    // Lightweight settings query (<30ms, avoids piping heavy dumpsys display through head/SIGPIPE on Android 16 ROMs)
+    const args = serial
+      ? ['-s', serial, 'shell', 'settings get system peak_refresh_rate; settings get system user_refresh_rate; settings get system min_refresh_rate']
+      : ['shell', 'settings get system peak_refresh_rate; settings get system user_refresh_rate; settings get system min_refresh_rate'];
+    const { stdout } = await execFilePromise(adb, args, { maxBuffer: 64 * 1024, timeout: 1800, windowsHide: true });
     let hz = null;
-    const renderMatch = txt.match(/renderFrameRate\s+([0-9]+(?:\.[0-9]+)?)/i);
-    if (renderMatch) {
-      const val = Math.round(parseFloat(renderMatch[1]));
-      if (val >= 30 && val <= 240) hz = val;
-    }
-    if (!hz) {
-      const modeIdMatch = txt.match(/mActiveModeId=(\d+)/);
-      if (modeIdMatch) {
-        const modeRegex = new RegExp(`DisplayModeRecord\\{mMode=\\{id=${modeIdMatch[1]},[^}]*?fps=([0-9]+(?:\\.[0-9]+)?)`, 'i');
-        const fpsMatch = txt.match(modeRegex);
-        if (fpsMatch) {
-          const val = Math.round(parseFloat(fpsMatch[1]));
-          if (val >= 30 && val <= 240) hz = val;
-        }
-      }
-    }
-    if (!hz) {
-      const baseFps = txt.match(/vsync=([0-9]+(?:\.[0-9]+)?)/i);
-      if (baseFps) {
-        const val = Math.round(parseFloat(baseFps[1]));
-        if (val >= 30 && val <= 240) hz = val;
+    for (const line of String(stdout || '').split(/\r?\n/)) {
+      const val = Math.round(parseFloat(line.trim()));
+      if (Number.isFinite(val) && val >= 48 && val <= 240) {
+        hz = Math.max(hz || 0, val);
       }
     }
     if (hz && serial) {
@@ -598,7 +594,8 @@ function stopAudioForwardProc(sessionObj, sender = null) {
     sessionObj.audioProc = null;
     try { proc.kill(); } catch {}
     if (process.platform === 'win32' && proc.pid) {
-      execFile('taskkill', ['/F', '/T', '/PID', String(proc.pid)], { timeout: 2500 }, () => {});
+      // Kill only the child process itself (never /T) so a child-spawned adb.exe server is never terminated mid-USB
+      execFile('taskkill', ['/F', '/PID', String(proc.pid)], { timeout: 2500, windowsHide: true }, () => {});
     }
   }
   if (mirrorSessionInfo.audioActive) {
@@ -904,10 +901,11 @@ export async function startMirrorSession(options = {}, sender = null) {
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {
-    mirrorSessionInfo.lastError = err.message;
-    appendLog(`Mirror failed: ${err.message}`);
+    const friendly = formatFriendlyMirrorError(err);
+    mirrorSessionInfo.lastError = friendly;
+    appendLog(`Mirror failed: ${friendly}`);
     await stopMirrorSession(sender);
-    return { success: false, error: err.message };
+    return { success: false, error: friendly };
   }
 }
 
@@ -925,83 +923,173 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: adbCheck.reason };
   }
 
+  const hadActive = Boolean(activeSession);
   await stopMirrorSession(sender);
-
-  const preset = options.preset || 'hd';
-  const args = [
-    '--window-title',
-    'Driver Hub — Screen Mirror (Pop-Out)',
-    '--shortcut-mod=lctrl,rctrl'
-  ];
-
-  if (preset === 'fast') {
-    args.push('--max-size=1024', '--video-bit-rate=4M', '--max-fps=90');
-  } else if (preset === 'original') {
-    args.push('--video-bit-rate=20M', '--max-fps=120');
-  } else {
-    args.push('--max-size=1440', '--video-bit-rate=8M', '--max-fps=90');
+  if (hadActive) {
+    await new Promise((r) => setTimeout(r, 220));
   }
 
-  if (options.turnScreenOff) args.push('--turn-screen-off');
-  if (options.stayAwake !== false) args.push('--stay-awake');
-  if (!options.audioForward) args.push('--no-audio');
-  else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=35');
-  if (options.alwaysOnTop) args.push('--always-on-top');
-  if (adbCheck.serial) args.push('--serial', adbCheck.serial);
-
-  setMonitorMirrorActive(true);
-  mirrorSessionInfo = {
-    running: true,
-    mode: 'popout',
-    pid: null,
-    startedAt: Date.now(),
-    options: { ...options, preset },
-    resolution: null,
-    width: 0,
-    height: 0,
-    deviceName: adbCheck.serial,
-    lastError: null,
-    logs: [`Launched Pop-Out scrcpy window (${preset}) on ${adbCheck.serial}...`]
+  const preset = options.preset || 'hd';
+  const buildArgs = (allowAudio, maxFpsOverride = null) => {
+    const args = [
+      '--window-title',
+      'Driver Hub — Screen Mirror (Pop-Out)',
+      '--shortcut-mod=lctrl,rctrl'
+    ];
+    if (preset === 'fast') {
+      args.push('--max-size=1024', '--video-bit-rate=4M', `--max-fps=${maxFpsOverride || 60}`);
+    } else if (preset === 'original') {
+      args.push('--video-bit-rate=20M', `--max-fps=${maxFpsOverride || 90}`);
+    } else {
+      args.push('--max-size=1440', '--video-bit-rate=8M', `--max-fps=${maxFpsOverride || 60}`);
+    }
+    if (options.turnScreenOff) args.push('--turn-screen-off');
+    if (options.stayAwake !== false) args.push('--stay-awake');
+    if (!allowAudio) args.push('--no-audio');
+    else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=35');
+    if (options.alwaysOnTop) args.push('--always-on-top');
+    if (adbCheck.serial) args.push('--serial', adbCheck.serial);
+    return args;
   };
 
-  const sessionObj = { aborted: false, serial: adbCheck.serial, serverProc: null, sender };
-  activeSession = sessionObj;
+  const launchAttempt = (allowAudio, maxFpsOverride = null) => new Promise((resolve) => {
+    const args = buildArgs(allowAudio, maxFpsOverride);
+    setMonitorMirrorActive(true);
+    mirrorSessionInfo = {
+      running: true,
+      mode: 'popout',
+      pid: null,
+      startedAt: Date.now(),
+      options: { ...options, preset, audioForward: allowAudio },
+      resolution: null,
+      width: 0,
+      height: 0,
+      audioActive: Boolean(allowAudio),
+      deviceName: adbCheck.serial,
+      lastError: null,
+      logs: [`Launched Pop-Out scrcpy window (${preset}${allowAudio ? '' : ', no-audio'}) on ${adbCheck.serial}...`]
+    };
 
-  try {
-    const child = spawn(assets.exePath, args, {
-      cwd: assets.dir,
-      windowsHide: true,
-      env: { ...process.env, ADB: getAdbPath() }
-    });
+    const sessionObj = { aborted: false, serial: adbCheck.serial, serverProc: null, sender };
+    activeSession = sessionObj;
+
+    let child;
+    try {
+      child = spawn(assets.exePath, args, {
+        cwd: assets.dir,
+        windowsHide: true,
+        env: { ...process.env, ADB: getAdbPath() }
+      });
+    } catch (spawnErr) {
+      setMonitorMirrorActive(false);
+      activeSession = null;
+      mirrorSessionInfo.running = false;
+      mirrorSessionInfo.lastError = spawnErr.message;
+      emitMirrorState(sender);
+      resolve({ started: false, error: spawnErr.message, rawLogs: spawnErr.message });
+      return;
+    }
+
     sessionObj.serverProc = child;
     mirrorSessionInfo.pid = child.pid || null;
     emitMirrorState(sender);
 
+    let settled = false;
+    const startupLogs = [];
+    const finishStartup = (outcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(aliveTimer);
+      resolve(outcome);
+    };
+
     const onData = (chunk) => {
-      String(chunk).split(/\r?\n/).forEach(appendLog);
+      const txt = String(chunk || '');
+      txt.split(/\r?\n/).forEach((line) => {
+        const clean = line.trim();
+        if (!clean) return;
+        startupLogs.push(clean);
+        appendLog(clean);
+        if (/Renderer:|Initial texture:|Texture:/i.test(clean)) {
+          finishStartup({ started: true });
+        }
+      });
       emitMirrorState(sender);
     };
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);
-    child.on('exit', () => {
+
+    const aliveTimer = setTimeout(() => {
+      finishStartup({ started: true });
+    }, 1500);
+
+    child.on('error', (err) => {
+      const friendly = formatFriendlyMirrorError(err);
       if (activeSession === sessionObj) {
         setMonitorMirrorActive(false);
         mirrorSessionInfo.running = false;
+        mirrorSessionInfo.audioActive = false;
         mirrorSessionInfo.pid = null;
+        mirrorSessionInfo.lastError = friendly;
+        activeSession = null;
+        emitMirrorState(sender);
+      }
+      finishStartup({ started: false, error: friendly, rawLogs: startupLogs.join('\n') });
+    });
+
+    child.on('exit', (code) => {
+      const rawOutput = startupLogs.join('\n');
+      const errLine = startupLogs.find((l) => /ERROR:|WARN:|adb:|Exception|failed/i.test(l)) || startupLogs[startupLogs.length - 1] || '';
+      const friendly = (code && code !== 0 && !sessionObj.aborted)
+        ? (errLine ? formatFriendlyMirrorError({ message: errLine }) : `Pop-Out window closed unexpectedly (exit ${code}).`)
+        : null;
+
+      if (!settled) {
+        if (activeSession === sessionObj) {
+          setMonitorMirrorActive(false);
+          mirrorSessionInfo.running = false;
+          mirrorSessionInfo.audioActive = false;
+          mirrorSessionInfo.pid = null;
+          mirrorSessionInfo.lastError = friendly || (sessionObj.aborted ? null : 'Pop-Out scrcpy exited before opening window.');
+          activeSession = null;
+          emitMirrorState(sender);
+        }
+        finishStartup({
+          started: false,
+          code,
+          error: mirrorSessionInfo.lastError,
+          rawLogs: rawOutput
+        });
+        return;
+      }
+
+      if (activeSession === sessionObj) {
+        setMonitorMirrorActive(false);
+        mirrorSessionInfo.running = false;
+        mirrorSessionInfo.audioActive = false;
+        mirrorSessionInfo.pid = null;
+        if (friendly) {
+          mirrorSessionInfo.lastError = friendly;
+        }
         activeSession = null;
         emitMirrorState(sender);
       }
     });
+  });
 
-    return { success: true, ...mirrorSessionInfo };
-  } catch (err) {
-    setMonitorMirrorActive(false);
-    activeSession = null;
-    mirrorSessionInfo.running = false;
-    mirrorSessionInfo.lastError = err.message;
-    emitMirrorState(sender);
-    return { success: false, error: err.message };
+  const wantAudio = options.audioForward !== false;
+  let result = await launchAttempt(wantAudio);
+  if (!result.started && wantAudio && !/unauthorized|not found|offline/i.test(result.rawLogs || '')) {
+    appendLog('Retrying Pop-Out without audio forwarding for device compatibility...');
+    result = await launchAttempt(false, 60);
   }
+  if (!result.started) {
+    return {
+      success: false,
+      error: result.error || 'Could not launch Pop-Out scrcpy window on this device.'
+    };
+  }
+  return { success: true, ...mirrorSessionInfo };
 }
 
 /**
@@ -1038,12 +1126,16 @@ export async function stopMirrorSession(sender = null) {
       }));
     }
 
+    // Destroy sockets first so scrcpy-server / scrcpy.exe can begin clean socket EOF shutdown before process termination
+    try { session?.controlSocket?.destroy(); } catch {}
+    try { session?.videoSocket?.destroy(); } catch {}
+
     for (const proc of [session.audioProc, session.serverProc]) {
       if (proc && proc.pid) {
         try { proc.kill(); } catch {}
         if (process.platform === 'win32') {
           cleanupTasks.push(
-            execFilePromise('taskkill', ['/F', '/T', '/PID', String(proc.pid)], {
+            execFilePromise('taskkill', ['/F', '/PID', String(proc.pid)], {
               timeout: 2000,
               windowsHide: true
             }).catch(() => {})
@@ -1374,17 +1466,23 @@ async function performSendRotateDevice() {
     const acc = (out.match(/acc=([^\r\n]+)/) || [])[1]?.trim() || '0';
     const urot = (out.match(/urot=([^\r\n]+)/) || [])[1]?.trim() || '0';
 
+    const hasSessionOrientation = typeof activeSession?.lastLandscape === 'boolean';
     const hasStreamDims = Boolean(mirrorSessionInfo.running && mirrorSessionInfo.width > 0 && mirrorSessionInfo.height > 0);
-    const isLandscapeNow = hasStreamDims
-      ? mirrorSessionInfo.width > mirrorSessionInfo.height
-      : (urot === '1' || urot === '3');
+    const isLandscapeNow = hasSessionOrientation
+      ? activeSession.lastLandscape
+      : hasStreamDims
+        ? mirrorSessionInfo.width > mirrorSessionInfo.height
+        : (urot === '1' || urot === '3');
 
     if (activeSession && !activeSession.initialDisplayRotation) {
       activeSession.initialDisplayRotation = { acc, urot };
     }
 
     if (!isLandscapeNow) {
-      if (activeSession) activeSession.rotationOverrideActive = true;
+      if (activeSession) {
+        activeSession.rotationOverrideActive = true;
+        activeSession.lastLandscape = true;
+      }
       savePendingPhoneState({
         serial,
         rotationOverrideActive: true,
@@ -1402,6 +1500,7 @@ async function performSendRotateDevice() {
       return { success: true, landscape: true, rotation: 1, via: 'adb-wm-landscape' };
     }
 
+    if (activeSession) activeSession.lastLandscape = false;
     if (activeSession?.rotationOverrideActive) {
       const initRot = activeSession?.initialDisplayRotation;
       activeSession.rotationOverrideActive = false;
