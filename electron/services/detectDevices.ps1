@@ -115,10 +115,11 @@ if ($activeDevices.Count -gt 0) {
     }
 }
 
-# Probe MTP Storage info (Name, Total, Free, Path) only when a WPD (MTP) interface is attached
+# Probe MTP Storage info only when pure MTP (no AndroidUsbDeviceClass ADB/Fastboot present; avoids COM hangs when ADB USB stalls)
 $storageData = $null
 $hasWpdDevice = $activeDevices | Where-Object { $_.PNPClass -eq 'WPD' }
-if ($hasWpdDevice) {
+$hasAdbUsb = $activeDevices | Where-Object { $_.PNPClass -eq 'AndroidUsbDeviceClass' }
+if ($hasWpdDevice -and -not $hasAdbUsb) {
     try {
         $shell = New-Object -ComObject Shell.Application
         $thisPC = $shell.Namespace(17)

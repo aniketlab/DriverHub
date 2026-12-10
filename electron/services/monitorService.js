@@ -550,6 +550,7 @@ async function doCheckConnectedDevices(options = {}) {
   } = options;
 
   let adbOfflineDetected = false;
+  let adbConfirmedNotOnline = false;
   let adbStartingInBackground = false;
   try {
     // Tier 1: Only query adb.exe directly when port 5037 daemon is already awake (< 95ms).
@@ -562,6 +563,7 @@ async function doCheckConnectedDevices(options = {}) {
       if (directAdbResult) {
         return directAdbResult;
       }
+      adbConfirmedNotOnline = true;
       if (allowPnpFallback) {
         adbOfflineDetected = await checkAdbStatusInternal();
       }
@@ -917,8 +919,18 @@ async function doCheckConnectedDevices(options = {}) {
     };
   } catch (err) {
     console.warn('Device monitor probe delayed/warning:', err.message);
-    // Retain previous connected state during transient OS query latency so we don't cause false drops
+    // Retain previous connected state during transient OS query latency, unless ADB explicitly confirmed no online device
     if (lastKnownDevice && lastKnownDevice.connected) {
+      if (adbConfirmedNotOnline && lastKnownDevice.adb) {
+        return {
+          ...lastKnownDevice,
+          adb: false,
+          adbAuthorized: false,
+          adbOffline: true,
+          mode: 'ADB (Offline · Reconnect USB)',
+          androidVersion: 'ADB Offline (Authorize Phone)'
+        };
+      }
       return lastKnownDevice;
     }
     return { connected: false, adb: false, fastboot: false, mtk: false, mtp: false, brand: null, model: null, mode: null };

@@ -764,8 +764,8 @@ function setupIpc() {
     return await handleDroppedMirrorFiles(res.filePaths, event.sender);
   });
 
-  ipcMain.handle('mirror:screenshot', async () => {
-    return await captureMirrorScreenshot();
+  ipcMain.handle('mirror:screenshot', async (_event, canvasDataUrl) => {
+    return await captureMirrorScreenshot(canvasDataUrl || null);
   });
 
   ipcMain.handle('mirror:sync-engine', async (event) => {

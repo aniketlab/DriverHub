@@ -734,6 +734,8 @@ export async function startMirrorSession(options = {}, sender = null) {
     audioProc: null,
     videoSocket: null,
     controlSocket: null,
+    healthTimer: null,
+    lastVideoDataAt: Date.now(),
     sender
   };
   activeSession = sessionObj;
@@ -868,6 +870,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     );
 
     videoSocket.on('data', (chunk) => {
+      sessionObj.lastVideoDataAt = Date.now();
       try {
         parseStream(chunk);
       } catch (err) {
@@ -895,9 +898,13 @@ export async function startMirrorSession(options = {}, sender = null) {
 
     // Feed initial chunk (0x00 dummy byte + any concatenated headers) before resuming live socket stream
     if (firstChunk && firstChunk.length > 0) {
+      sessionObj.lastVideoDataAt = Date.now();
       parseStream(firstChunk);
     }
     videoSocket.resume();
+
+    // Non-invasive ADB session watchdog: polls local adb server (0 USB traffic) and only probes USB if video silent >= 12s
+    attachSessionHealthWatchdog(sessionObj, sender, true);
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {
@@ -1089,7 +1096,70 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
       error: result.error || 'Could not launch Pop-Out scrcpy window on this device.'
     };
   }
+  if (activeSession && !activeSession.aborted) {
+    attachSessionHealthWatchdog(activeSession, sender, false);
+  }
   return { success: true, ...mirrorSessionInfo };
+}
+
+function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = false) {
+  if (!sessionObj || sessionObj.healthTimer) return;
+  let probing = false;
+  let lastQuietProbeAt = 0;
+
+  sessionObj.healthTimer = setInterval(async () => {
+    if (probing || activeSession !== sessionObj || sessionObj.aborted) return;
+    probing = true;
+    try {
+      const check1 = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+      if (activeSession !== sessionObj || sessionObj.aborted) return;
+
+      if (!check1.ok || (sessionObj.serial && check1.serial !== sessionObj.serial)) {
+        await new Promise((r) => setTimeout(r, 650));
+        if (activeSession !== sessionObj || sessionObj.aborted) return;
+        const check2 = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+        if (!check2.ok || (sessionObj.serial && check2.serial !== sessionObj.serial)) {
+          const dropReason = check2.reason || 'Phone USB ADB connection dropped. Unplug/replug USB cable or toggle USB Debugging.';
+          mirrorSessionInfo.lastError = dropReason;
+          appendLog(dropReason);
+          await stopMirrorSession(sender);
+          return;
+        }
+      }
+
+      // Only probe over USB if video socket received zero bytes for >=12s (static screens reply in ~18ms; wedged adbd fails)
+      if (checkVideoSilence && sessionObj.serial) {
+        const now = Date.now();
+        const silentMs = now - (sessionObj.lastVideoDataAt || now);
+        if (silentMs >= 12000 && now - lastQuietProbeAt >= 12000) {
+          lastQuietProbeAt = now;
+          const adb = getAdbPath();
+          let alive = false;
+          for (let attempt = 0; attempt < 2 && !alive; attempt++) {
+            try {
+              await execFilePromise(adb, ['-s', sessionObj.serial, 'shell', 'true'], { timeout: 2200, windowsHide: true });
+              alive = true;
+            } catch {
+              if (attempt === 0) {
+                await new Promise((r) => setTimeout(r, 450));
+              }
+            }
+          }
+          if (activeSession !== sessionObj || sessionObj.aborted) return;
+          if (alive) {
+            sessionObj.lastVideoDataAt = Date.now();
+          } else {
+            const stallMsg = 'Phone USB ADB stopped responding (adbd stalled). Toggle USB Debugging off & on or reconnect cable.';
+            mirrorSessionInfo.lastError = stallMsg;
+            appendLog(stallMsg);
+            await stopMirrorSession(sender);
+          }
+        }
+      }
+    } finally {
+      probing = false;
+    }
+  }, 4000);
 }
 
 /**
@@ -1106,6 +1176,10 @@ export async function stopMirrorSession(sender = null) {
   let restoreAttempted = false;
 
   if (session) {
+    if (session.healthTimer) {
+      clearInterval(session.healthTimer);
+      session.healthTimer = null;
+    }
     if (session.audioTimer) {
       clearTimeout(session.audioTimer);
       session.audioTimer = null;
@@ -1630,19 +1704,42 @@ export async function sendMirrorKey(keyName) {
 }
 
 /**
- * Capture a crisp PNG frame from connected Android display and save to captures folder.
+ * Capture a crisp PNG frame from live embedded canvas when mirroring (0 USB/ADB overhead),
+ * or fall back to ADB screencap when idle / Pop-Out mode.
  */
-export async function captureMirrorScreenshot() {
+export async function captureMirrorScreenshot(canvasDataUrl = null) {
   try {
-    const adb = getAdbPath();
-    const { stdout } = await execFilePromise(adb, ['exec-out', 'screencap', '-p'], {
-      encoding: 'buffer',
-      maxBuffer: 25 * 1024 * 1024,
-      timeout: 8000
-    });
+    let pngBuffer = null;
+    let outputDataUrl = null;
 
-    if (!stdout || stdout.length < 100) {
-      throw new Error('Empty screenshot buffer returned by device.');
+    if (typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,')) {
+      const b64 = canvasDataUrl.slice('data:image/png;base64,'.length);
+      const decoded = Buffer.from(b64, 'base64');
+      if (decoded.length > 100) {
+        pngBuffer = decoded;
+        outputDataUrl = canvasDataUrl;
+      }
+    }
+
+    if (!pngBuffer) {
+      const adb = getAdbPath();
+      let serial = activeSession?.serial || null;
+      if (!serial) {
+        const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+        if (adbCheck.ok) serial = adbCheck.serial;
+      }
+      const adbArgs = serial ? ['-s', serial, 'exec-out', 'screencap', '-p'] : ['exec-out', 'screencap', '-p'];
+      const { stdout } = await execFilePromise(adb, adbArgs, {
+        encoding: 'buffer',
+        maxBuffer: 25 * 1024 * 1024,
+        timeout: 8000,
+        windowsHide: true
+      });
+      if (!stdout || stdout.length < 100) {
+        throw new Error('Empty screenshot buffer returned by device.');
+      }
+      pngBuffer = stdout;
+      outputDataUrl = `data:image/png;base64,${stdout.toString('base64')}`;
     }
 
     if (!fs.existsSync(CAPTURES_DIR)) {
@@ -1650,16 +1747,16 @@ export async function captureMirrorScreenshot() {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const filePath = path.join(CAPTURES_DIR, `driverhub-capture-${stamp}.png`);
-    fs.writeFileSync(filePath, stdout);
+    fs.writeFileSync(filePath, pngBuffer);
 
     return {
       success: true,
       filePath,
-      sizeBytes: stdout.length,
-      dataUrl: `data:image/png;base64,${stdout.toString('base64')}`
+      sizeBytes: pngBuffer.length,
+      dataUrl: outputDataUrl
     };
   } catch (err) {
-    return { success: false, error: err.message };
+    return { success: false, error: formatFriendlyMirrorError(err) };
   }
 }
 

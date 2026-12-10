@@ -136,6 +136,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const streamSizeRef = useRef({ width: 0, height: 0 });
   const fpsTimestampsRef = useRef([]);
   const lastFpsUpdateRef = useRef(0);
+  const lastFrameAtRef = useRef(0);
   const prevLandscapeRef = useRef(false);
   const lastToastedErrRef = useRef(null);
   const onNotifyToastRef = useRef(onNotifyToast);
@@ -161,6 +162,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     sentInitialKeyRef.current = false;
     fpsTimestampsRef.current = [];
     lastFpsUpdateRef.current = 0;
+    lastFrameAtRef.current = 0;
     prevLandscapeRef.current = false;
     setLiveFps(0);
     setRotateToggled(false);
@@ -245,6 +247,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             }
           }
           const now = performance.now();
+          lastFrameAtRef.current = now;
           const list = fpsTimestampsRef.current;
           list.push(now);
           while (list.length > 0 && list[0] < now - 1000) {
@@ -466,6 +469,10 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     }
     const timer = setInterval(() => {
       setElapsedSeconds(Math.max(0, Math.floor((Date.now() - mirrorStatus.startedAt) / 1000)));
+      if (lastFrameAtRef.current > 0 && performance.now() - lastFrameAtRef.current > 1500) {
+        fpsTimestampsRef.current = [];
+        setLiveFps((prev) => (prev === 0 ? prev : 0));
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, [mirrorStatus.running, mirrorStatus.startedAt]);
@@ -744,7 +751,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     haptic.tick();
     setIsCapturing(true);
     try {
-      const res = await window.electronAPI?.captureMirrorScreenshot?.();
+      let canvasDataUrl = null;
+      if (mirrorStatus.running && mirrorStatus.mode === 'embedded' && hasRenderedRef.current && canvasRef.current) {
+        try {
+          canvasDataUrl = canvasRef.current.toDataURL('image/png');
+        } catch {}
+      }
+      const res = await window.electronAPI?.captureMirrorScreenshot?.(canvasDataUrl);
       if (res?.success) {
         if (!mirrorStatus.running) {
           setCapturedPreview(res);
