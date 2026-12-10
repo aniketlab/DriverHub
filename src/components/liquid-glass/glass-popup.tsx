@@ -337,6 +337,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
   let lightTone = true
   let panelRadius = 24
+  let triggerRadius = 999
 
   const isOpen = () => !!content && content.hasAttribute('data-open') && !content.hasAttribute('data-ending-style')
   // The closing popup leaves the moment the glass is back inside the trigger.
@@ -362,9 +363,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       out = !still && !goal && MORPH.closeSoft > 0.5 ? Math.min(follows, Math.max(0, out - dt / Math.max(MORPH.closeFade, 0.01))) : follows
       reveal = out > 0 ? 99 : 0
     } else if (fixed !== undefined) {
-      // Rewinding: the list is wherever it was at that moment of the opening, and fades ahead of the glass.
+      // Rewinding: keep options gracefully coupled to panel height so the sheet never empties to a blank white box mid-close.
       reveal = fixed
-      out = Math.max(0, out - dt / LIST_OUT)
+      out = Math.min(Math.max(out, 0.001), smooth(0.16, 0.72, clamp(open.x)))
     } else if (still) {
       reveal = goal ? 99 : 0
       out = goal
@@ -372,7 +373,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       out = 1
       if (open.x > TUNE.itemsAt) reveal = Math.min(reveal + dt, 99)
     } else {
-      out = Math.max(0, out - dt / LIST_OUT)
+      out = Math.min(Math.max(0, out - dt / Math.max(LIST_OUT * 2, 0.14)), smooth(0.16, 0.72, clamp(open.x)))
       if (!out) reveal = 0
     }
     // Written only when a value changes: each write restyles the whole list.
@@ -382,20 +383,25 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     const items = content.querySelectorAll<HTMLElement>(ITEMS)
     const count = items.length
-    // The last place in the queue (--glass-i), read once per opening: past it the list is all
-    // in, and the value stops changing. Every change of it restyles the whole list.
+    // The last place in the queue (--glass-i), capped to visible viewport items so large 150+ lists never stall for seconds.
     if (reveal === 0) lastPlace = -1
     else if (lastPlace < 0 || count !== placed) {
       lastPlace = 0
       placed = count
-      for (const el of items) lastPlace = Math.max(lastPlace, parseFloat(el.style.getPropertyValue('--glass-i') || getComputedStyle(el).getPropertyValue('--glass-i')) || 0)
+      const scanLimit = Math.min(items.length, 16)
+      for (let idx = 0; idx < scanLimit; idx++) {
+        const el = items[idx]
+        lastPlace = Math.max(lastPlace, parseFloat(el.style.getPropertyValue('--glass-i') || getComputedStyle(el).getPropertyValue('--glass-i')) || 0)
+      }
+      lastPlace = Math.min(lastPlace, 8)
     }
     const fade = Math.max(TUNE.itemsFade, 0.01)
-    put('--glass-items', (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count) * TUNE.itemsGap + fade)).toFixed(3))
+    const maxItems = Math.max(lastPlace, Math.min(count, 8))
+    put('--glass-items', (lastPlace < 0 ? reveal : Math.min(reveal, maxItems * TUNE.itemsGap + fade)).toFixed(3))
     put('--glass-out', out.toFixed(3))
     put('--glass-gap', String(TUNE.itemsGap))
     put('--glass-fade', String(fade))
-    const arriving = !morphs && !grows && (!!goal || fixed !== undefined) && reveal < count * TUNE.itemsGap + TUNE.itemsFade
+    const arriving = !morphs && !grows && (!!goal || fixed !== undefined) && reveal < maxItems * TUNE.itemsGap + TUNE.itemsFade
     // Options rise into place: until they have, their offset must not count as scrollable overflow.
     if (arriving !== 'glassArriving' in content.dataset) {
       if (arriving) content.dataset.glassArriving = ''
@@ -843,7 +849,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       cy: s.body.cy - box.T,
       hx: s.body.hx,
       hy: s.body.hy,
-      radius: 999,
+      radius: triggerRadius,
       bodyX: 0,
       blob: s.blob,
       bevel: DESIGN_HEIGHT * 0.42,
@@ -1017,6 +1023,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     lightTone = light
     const tone = light ? 'light' : 'dark'
     if (host.dataset.glassTone !== tone) host.dataset.glassTone = tone
+    const triggerCssRadius = parseFloat(getComputedStyle(host).borderTopLeftRadius)
+    triggerRadius = Number.isFinite(triggerCssRadius) && triggerCssRadius < 900 ? Math.max(4, triggerCssRadius) : 999
     if (content) {
       if (content.dataset.glassTone !== tone) content.dataset.glassTone = tone
       panelRadius = parseFloat(getComputedStyle(content).borderTopLeftRadius) || 24
@@ -1095,12 +1103,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // (MORPH.closeSoft: a morphing surface goes back in on a spring of its own instead, below.)
       const soft = morphs && MORPH.closeSoft > 0.5
       if (!goal && rewind === null && rec.length > 1 && open.x > 0.004 && !soft) {
-        // Skip the settled tail, where nothing visible is left to undo.
-        const shown = (content?.querySelectorAll(ITEMS).length ?? 0) * TUNE.itemsGap + TUNE.itemsFade
+        // Skip settled tail frames cleanly; never replay seconds of flat open=1 state on long lists.
         let i = rec.length - 1
         // (A morph landed past the surface and came back: that swell is undone too, only its rest is skipped.)
         const rested = (f: (typeof rec)[number]) =>
-          morphs ? Math.abs(f.open - 1) < 0.012 && Math.abs(f.cross - 1) < 0.012 && f.calm > 0.95 && Math.abs(f.rc) < 0.01 && f.drop > 0.995 : f.open >= 0.995 && f.bridge <= 0.02 && f.reveal >= shown
+          morphs ? Math.abs(f.open - 1) < 0.012 && Math.abs(f.cross - 1) < 0.012 && f.calm > 0.95 && Math.abs(f.rc) < 0.01 && f.drop > 0.995 : f.open >= 0.992 && f.bridge <= 0.02
         while (i > 0 && rested(rec[i])) i--
         rewind = rec[Math.min(i + 1, rec.length - 1)].t
       }

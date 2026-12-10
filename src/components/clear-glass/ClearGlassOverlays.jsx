@@ -85,7 +85,7 @@ export function AdaptiveSelect({
         disabled={disabled}
         tempo="quick"
         className={cn(
-          '!w-44 [&>label:empty]:hidden [&_button]:!h-8 [&_button]:!rounded-lg [&_button]:!text-xs [&_button]:!px-3 [&_svg]:!size-3.5',
+          '!w-44 [&_button]:!h-8 [&_button]:!rounded-lg [&_button]:!text-xs [&_button]:!px-3 [&_button]:!gap-2 [&_svg]:!size-3.5',
           clearClassName
         )}
       />
