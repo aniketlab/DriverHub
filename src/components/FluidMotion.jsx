@@ -13,6 +13,13 @@ import {
   prefersReducedMotion,
   triggerLiquidSheen
 } from '../utils/fluidMotion';
+import { useLiquidGlass } from '../utils/liquidGlass';
+import {
+  GlassDialog,
+  GlassDialogContent,
+  GlassDialogTitle,
+  GlassDialogDescription
+} from './liquid-glass/glass-dialog';
 import {
   consumeScrollRevealDelay,
   findNearestOverflowYBox,
@@ -437,6 +444,8 @@ export function FluidDialog({
   footer = null,
   children
 }) {
+  const { isClearWebGL } = useLiquidGlass();
+
   useEffect(() => {
     if (!isOpen) return undefined;
     haltBackgroundScrolls();
@@ -451,6 +460,57 @@ export function FluidDialog({
   }, [isOpen, onOpenChange]);
 
   if (typeof document === 'undefined') return null;
+
+  if (isClearWebGL) {
+    return (
+      <GlassDialog open={Boolean(isOpen)} onOpenChange={(nextOpen) => onOpenChange?.(Boolean(nextOpen))}>
+        <GlassDialogContent
+          dim={0.34}
+          tint={0.62}
+          blur={11}
+          data-fluid-modal="true"
+          style={{ maxWidth: width }}
+          className="!w-[calc(100%-2rem)] !p-0 !gap-0 !rounded-[28px] max-h-[82vh] flex flex-col overflow-hidden text-neutral-900 dark:text-[#ededed] z-[120]"
+        >
+          <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-black/[0.08] dark:border-white/[0.10] shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              {startContent}
+              <div className="min-w-0">
+                <GlassDialogTitle className="!text-[15px] tracking-tight leading-snug">
+                  {title}
+                </GlassDialogTitle>
+                {subtitle && (
+                  <GlassDialogDescription className="!mt-0.5 !text-xs leading-snug">
+                    {subtitle}
+                  </GlassDialogDescription>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenChange?.(false)}
+              aria-label={closeLabel}
+              className="w-8 h-8 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-colors cursor-pointer active:scale-95 shrink-0"
+            >
+              <X className="w-4 h-4 stroke-[1.75]" />
+            </button>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar-slim px-5 py-4">
+            <div data-scroll-spring className="min-w-0">
+              {children}
+            </div>
+          </div>
+
+          {footer && (
+            <div className="px-5 py-3.5 border-t border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.04] shrink-0">
+              {footer}
+            </div>
+          )}
+        </GlassDialogContent>
+      </GlassDialog>
+    );
+  }
 
   return createPortal(
     <AnimatePresence>

@@ -10,12 +10,12 @@ import {
   Laptop,
   FolderOpen
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidDialog, FluidDropletItem, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
+import { AdaptiveButton } from './clear-glass';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -128,14 +128,14 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
 
             {/* Refresh Button */}
             <CleanTooltip content="Refresh live hardware and driver status" placement="below">
-              <Button
+              <AdaptiveButton
                 variant="secondary"
-                size="lg"
-                isDisabled={isRefreshing}
+                size="md"
+                disabled={isRefreshing}
                 onClick={onRefresh}
                 label={t('monitor.refresh')}
                 icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
-                className="px-3.5 rounded-lg text-xs"
+                className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
               />
             </CleanTooltip>
           </div>
@@ -145,7 +145,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
         <div className="grid grid-cols-12 gap-5 items-start w-full min-w-0">
           
           {/* LEFT COLUMN: HERO DEVICE SHOWCASE & CONTROLS (Cols 1-7) */}
-          <FluidScrollCard className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors overflow-hidden">
+          <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[480px] min-w-0 transition-colors overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={isConnected ? 'connected' : 'disconnected'}
@@ -721,150 +721,150 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                 {isMtp ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <CleanTooltip content="Open phone storage folder in Windows File Explorer" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="primary"
-                        size="lg"
+                        size="md"
                         onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
                         label="Browse phone in Explorer"
                         icon={<FolderOpen className="w-3.5 h-3.5" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Learn how to turn on USB debugging" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={() => setShowUsbGuide(true)}
                         label="Enable USB debugging"
                         icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Refresh hardware status" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
-                        isDisabled={isRefreshing}
+                        size="md"
+                        disabled={isRefreshing}
                         onClick={onRefresh}
                         label="Refresh"
                         icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
                   </div>
                 ) : isAdb ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <CleanTooltip content="Execute: adb reboot bootloader" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="primary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootBootloader}
                         label={t('monitor.rebootBootloader')}
                         icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Execute: adb reboot recovery" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootRecovery}
                         label={t('monitor.rebootRecovery')}
                         icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Open interactive cmd.exe adb shell terminal" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={onOpenShell}
                         label={t('monitor.openShell')}
                         icon={<Terminal className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Execute: adb reboot" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootSystem}
                         label={t('monitor.rebootSystem')}
                         icon={<RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
                   </div>
                 ) : isFastboot ? (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
                     <CleanTooltip content="Execute: fastboot reboot" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="primary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootSystem}
                         label={t('monitor.rebootSystem')}
                         icon={<RefreshCw className="w-3.5 h-3.5" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Execute: fastboot reboot-bootloader" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootBootloader}
                         label={t('monitor.rebootBootloader')}
                         icon={<ArrowDownToLine className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Execute: fastboot reboot recovery" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
+                        size="md"
                         onClick={onRebootRecovery}
                         label={t('monitor.rebootRecovery')}
                         icon={<ShieldCheck className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
 
                     <CleanTooltip content="Refresh hardware status" placement="above">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="lg"
-                        isDisabled={isRefreshing}
+                        size="md"
+                        disabled={isRefreshing}
                         onClick={onRefresh}
                         label={t('monitor.refresh')}
                         icon={<RefreshCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")} />}
-                        className="px-3.5 rounded-lg text-xs"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
                     </CleanTooltip>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
-                    <Button
+                    <AdaptiveButton
                       variant="primary"
-                      size="lg"
+                      size="md"
                       onClick={() => onOpenPhoneStorage?.(storageObj?.path)}
                       label={t('monitor.openStorage')}
                       icon={<FolderOpen className="w-3.5 h-3.5" />}
-                      className="px-3.5 rounded-lg text-xs"
+                      className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                     />
-                    <Button
+                    <AdaptiveButton
                       variant="secondary"
-                      size="lg"
-                      isDisabled={isRefreshing}
+                      size="md"
+                      disabled={isRefreshing}
                       onClick={onRefresh}
                       label={t('monitor.refresh')}
                       icon={<RefreshCw className={cn("w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]", isRefreshing && "animate-spin")} />}
-                      className="px-3.5 rounded-lg text-xs"
+                      className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                     />
                   </div>
                 )}
@@ -943,12 +943,15 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
               {/* When Disconnected: CTA Button */}
               {!isConnected ? (
                 <FluidDropletItem key="monitor-cta" index={1} sheen={false}>
-                  <button
+                  <AdaptiveButton
+                    variant="primary"
+                    size="md"
                     onClick={onNavigateToDrivers}
-                    className="w-full h-10 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] active:scale-[0.98] text-white dark:text-[#092018] font-medium px-4 rounded-lg text-sm transition-colors cursor-pointer"
+                    className="w-full h-10 bg-[#16a34a] dark:bg-[#10b981] hover:bg-[#15803d] dark:hover:bg-[#059669] text-white dark:text-[#092018] font-medium px-4 rounded-lg text-sm"
+                    clearClassName="!w-full justify-center"
                   >
                     {t('drivers.install')}
-                  </button>
+                  </AdaptiveButton>
                 </FluidDropletItem>
               ) : (
                 /* When Connected: Activity Log Card */
@@ -960,7 +963,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                     <span className="text-[11px] text-neutral-400 dark:text-[#85858b] font-mono">live events</span>
                   </div>
                   
-                  <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 font-mono text-[11px] flex flex-col gap-2 min-h-[156px] min-w-0 overflow-hidden transition-colors">
+                  <div className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 font-mono text-[11px] flex flex-col gap-2 min-h-[156px] min-w-0 overflow-hidden transition-colors">
                     {activityLogs.length > 0 ? (
                       <AnimatePresence initial={false}>
                         {activityLogs.slice(-6).map((item, idx) => (
@@ -1010,16 +1013,16 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
           </div>
         }
         footer={
-          <Button
+          <AdaptiveButton
             variant="primary"
-            size="lg"
-            width="100%"
+            size="md"
             onClick={() => {
               setShowUsbGuide(false);
               onRefresh?.();
             }}
             label="Done"
-            className="rounded-lg text-xs"
+            className="w-full h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
+            clearClassName="!w-full justify-center"
           />
         }
       >

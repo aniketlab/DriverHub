@@ -11,15 +11,21 @@ import {
   AlertCircle,
   Smartphone
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
-import { Switch } from '@astryxdesign/core/Switch';
 import { LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSwitchContent } from './FluidMotion';
+import {
+  AdaptiveButton,
+  AdaptiveButtonGroup,
+  AdaptiveButtonGroupItem,
+  AdaptiveButtonGroupSeparator,
+  AdaptiveSwitch
+} from './clear-glass';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
+import { useLiquidGlass } from '../utils/liquidGlass';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -39,6 +45,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
   isActive = false
 }) {
   const { t } = useLanguage();
+  const { isClearWebGL } = useLiquidGlass();
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [serverBusy, setServerBusy] = useState(false);
   const [terminalRunning, setTerminalRunning] = useState(false);
@@ -321,14 +328,15 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
           </div>
 
           <CleanTooltip content="Check Google repository for Platform-Tools updates" placement="below">
-            <Button
+            <AdaptiveButton
               variant="secondary"
-              size="lg"
-              isDisabled={checkingUpdates || isInstallingAdb}
+              size="md"
+              disabled={checkingUpdates || isInstallingAdb}
               onClick={handleCheckUpdates}
               label={checkingUpdates ? t('about.checkingUpdates') : t('about.checkForUpdates')}
               icon={<RefreshCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", checkingUpdates && "animate-spin text-emerald-600 dark:text-emerald-400")} />}
-              className="px-3.5 rounded-lg text-xs shrink-0"
+              className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs shrink-0"
+              clearClassName="shrink-0"
             />
           </CleanTooltip>
         </div>
@@ -337,7 +345,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
         <div className="grid grid-cols-12 gap-4 items-stretch w-full min-w-0">
           
           {/* LEFT CARD: Platform-Tools Info (Cols 1-7) */}
-          <FluidScrollCard className="col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
+          <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 min-w-0 transition-colors">
             
             {/* Header */}
             <div className="flex items-center gap-3 min-w-0" data-icon-trigger>
@@ -385,12 +393,13 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
             </FluidAccordion>
 
             {/* 2 Switch Toggles */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-              <div className="flex items-center gap-2.5 group">
-                <Switch
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 overflow-visible">
+              <div className="flex items-center gap-2.5 group overflow-visible">
+                <AdaptiveSwitch
                   label={t('tools.systemPath')}
                   isLabelHidden
                   size="sm"
+                  checked={status.inPath}
                   value={status.inPath}
                   onChange={() => handleTogglePath()}
                 />
@@ -402,11 +411,12 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2.5 group">
-                <Switch
+              <div className="flex items-center gap-2.5 group overflow-visible">
+                <AdaptiveSwitch
                   label={t('tools.autoUpdate')}
                   isLabelHidden
                   size="sm"
+                  checked={status.autoUpdate}
                   value={status.autoUpdate}
                   onChange={() => handleToggleAutoUpdate()}
                 />
@@ -420,45 +430,75 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
             </div>
 
             {/* Bottom 3 Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <CleanTooltip content="Open platform-tools folder in Windows File Explorer" placement="above">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={handleOpenFolder}
-                  label="Open folder"
-                  icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
-                  className="px-3.5 rounded-lg text-xs"
-                />
-              </CleanTooltip>
+            {isClearWebGL ? (
+              <div className="pt-1 overflow-visible">
+                <AdaptiveButtonGroup ariaLabel="Platform tools actions" material="clear" size="sm">
+                  <AdaptiveButtonGroupItem
+                    reveal="Open folder"
+                    title="Open platform-tools folder in Windows File Explorer"
+                    onClick={handleOpenFolder}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                  </AdaptiveButtonGroupItem>
+                  <AdaptiveButtonGroupSeparator />
+                  <AdaptiveButtonGroupItem
+                    title="Select a custom platform-tools directory"
+                    onClick={handleChangeLocation}
+                  >
+                    <span>{t('tools.change')}</span>
+                  </AdaptiveButtonGroupItem>
+                  <AdaptiveButtonGroupSeparator />
+                  <AdaptiveButtonGroupItem
+                    title="Re-extract and verify official platform-tools binaries"
+                    disabled={isInstallingAdb}
+                    onClick={handleReinstall}
+                  >
+                    {isInstallingAdb && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />}
+                    <span>{isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}</span>
+                  </AdaptiveButtonGroupItem>
+                </AdaptiveButtonGroup>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <CleanTooltip content="Open platform-tools folder in Windows File Explorer" placement="above">
+                  <AdaptiveButton
+                    variant="secondary"
+                    size="md"
+                    onClick={handleOpenFolder}
+                    label="Open folder"
+                    icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
+                    className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+                  />
+                </CleanTooltip>
 
-              <CleanTooltip content="Select a custom platform-tools directory" placement="above">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={handleChangeLocation}
-                  label={t('tools.change')}
-                  className="px-3.5 rounded-lg text-xs"
-                />
-              </CleanTooltip>
+                <CleanTooltip content="Select a custom platform-tools directory" placement="above">
+                  <AdaptiveButton
+                    variant="secondary"
+                    size="md"
+                    onClick={handleChangeLocation}
+                    label={t('tools.change')}
+                    className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+                  />
+                </CleanTooltip>
 
-              <CleanTooltip content="Re-extract and verify official platform-tools binaries" placement="above">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  isDisabled={isInstallingAdb}
-                  onClick={handleReinstall}
-                  label={isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}
-                  icon={isInstallingAdb ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" /> : null}
-                  className="px-3.5 rounded-lg text-xs"
-                />
-              </CleanTooltip>
-            </div>
+                <CleanTooltip content="Re-extract and verify official platform-tools binaries" placement="above">
+                  <AdaptiveButton
+                    variant="secondary"
+                    size="md"
+                    disabled={isInstallingAdb}
+                    onClick={handleReinstall}
+                    label={isInstallingAdb ? 'Reinstalling' : t('tools.reinstall')}
+                    icon={isInstallingAdb ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" /> : null}
+                    className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+                  />
+                </CleanTooltip>
+              </div>
+            )}
 
           </FluidScrollCard>
 
           {/* RIGHT CARD: ADB SERVER (Cols 8-12) */}
-          <FluidScrollCard className="col-span-12 lg:col-span-5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
+          <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between min-h-[200px] min-w-0 transition-colors">
             
             {/* Top Label & Server State */}
             <div>
@@ -525,24 +565,23 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
             {/* Bottom 2 Buttons */}
             <div className="flex items-center gap-2 mt-4">
               <CleanTooltip content="Restart ADB daemon" placement="above" className="flex-1 flex">
-                <Button
+                <AdaptiveButton
                   variant="secondary"
-                  size="lg"
-                  width="100%"
-                  isDisabled={serverBusy}
+                  size="md"
+                  disabled={serverBusy}
                   onClick={() => handleServerAction('restart')}
                   label={t('tools.restartServer')}
                   icon={<RotateCw className={cn("w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]", serverBusy && "animate-spin")} />}
-                  className="flex-1 rounded-lg text-xs"
+                  className="flex-1 h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+                  clearClassName="!w-full justify-center"
                 />
               </CleanTooltip>
 
               <CleanTooltip content={status.serverRunning ? "Stop ADB background daemon" : "Start ADB daemon"} placement="above" className="flex-1 flex">
-                <Button
+                <AdaptiveButton
                   variant="secondary"
-                  size="lg"
-                  width="100%"
-                  isDisabled={serverBusy}
+                  size="md"
+                  disabled={serverBusy}
                   onClick={() => handleServerAction(status.serverRunning ? 'stop' : 'start')}
                   label={status.serverRunning ? t('tools.killServer') : t('tools.startServer')}
                   icon={status.serverRunning ? (
@@ -550,7 +589,8 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
                   ) : (
                     <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   )}
-                  className="flex-1 rounded-lg text-xs"
+                  className="flex-1 h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+                  clearClassName="!w-full justify-center"
                 />
               </CleanTooltip>
             </div>
@@ -620,36 +660,60 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
             </div>
 
             {/* Quick Command Chips */}
-            <LayoutGroup id="pt-command-chips">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {presetChips.map((chip) => {
-                  const isSelected = command === chip;
-                  return (
-                    <button
-                      key={chip}
-                      onClick={() => {
-                        setCommand(chip);
-                        handleRunCommand(chip);
-                      }}
-                      className={cn(
-                        "relative px-2.5 py-1 rounded-md font-mono text-xs border transition-colors cursor-pointer",
-                        isSelected
-                          ? "text-emerald-700 dark:text-emerald-300 border-transparent font-medium"
-                          : "bg-[#fafafa] dark:bg-[#232325] hover:bg-neutral-100 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
-                      )}
-                    >
-                      {isSelected && (
-                        <FluidMorphPill
-                          layoutId="pt-active-chip"
-                          className="absolute inset-0 rounded-md bg-emerald-600/10 border border-emerald-600/25 pointer-events-none"
-                        />
-                      )}
-                      <span className="relative z-10">{chip}</span>
-                    </button>
-                  );
-                })}
+            {isClearWebGL ? (
+              <div className="overflow-visible">
+                <AdaptiveButtonGroup ariaLabel="Quick ADB commands" material="clear" size="sm">
+                  {presetChips.map((chip) => {
+                    const isSelected = command === chip;
+                    return (
+                      <AdaptiveButtonGroupItem
+                        key={chip}
+                        active={isSelected}
+                        onClick={() => {
+                          setCommand(chip);
+                          handleRunCommand(chip);
+                        }}
+                      >
+                        <span className={cn('font-mono text-[11.5px]', isSelected && 'text-emerald-600 dark:text-emerald-400 font-semibold')}>
+                          {chip}
+                        </span>
+                      </AdaptiveButtonGroupItem>
+                    );
+                  })}
+                </AdaptiveButtonGroup>
               </div>
-            </LayoutGroup>
+            ) : (
+              <LayoutGroup id="pt-command-chips">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {presetChips.map((chip) => {
+                    const isSelected = command === chip;
+                    return (
+                      <button
+                        key={chip}
+                        onClick={() => {
+                          setCommand(chip);
+                          handleRunCommand(chip);
+                        }}
+                        className={cn(
+                          "relative px-2.5 py-1 rounded-md font-mono text-xs border transition-colors cursor-pointer",
+                          isSelected
+                            ? "text-emerald-700 dark:text-emerald-300 border-transparent font-medium"
+                            : "bg-[#fafafa] dark:bg-[#232325] hover:bg-neutral-100 dark:hover:bg-[#2c2c30] text-neutral-700 dark:text-[#a1a1a6] border-black/[0.06] dark:border-white/[0.06]"
+                        )}
+                      >
+                        {isSelected && (
+                          <FluidMorphPill
+                            layoutId="pt-active-chip"
+                            className="absolute inset-0 rounded-md bg-emerald-600/10 border border-emerald-600/25 pointer-events-none"
+                          />
+                        )}
+                        <span className="relative z-10">{chip}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
+            )}
           </div>
 
           {/* Interactive Command Input Box */}
@@ -670,14 +734,15 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
               />
             </div>
 
-            <Button
+            <AdaptiveButton
               variant="primary"
-              size="lg"
-              isDisabled={terminalRunning || !command.trim()}
+              size="md"
+              disabled={terminalRunning || !command.trim()}
               onClick={() => handleRunCommand()}
               label={terminalRunning ? 'Running' : t('tools.terminalRun')}
               icon={terminalRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-              className="px-5 rounded-lg text-xs shrink-0"
+              className="h-9 px-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shrink-0 shadow-sm"
+              clearClassName="shrink-0"
             />
           </div>
 

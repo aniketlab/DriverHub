@@ -14,13 +14,12 @@ import {
   ExternalLink,
   AlertCircle
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidScrollCard } from './FluidMotion';
+import { AdaptiveButton, AdaptiveInput, AdaptiveSelect, AdaptiveTabs } from './clear-glass';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
@@ -401,14 +400,14 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
               </div>
 
               <CleanTooltip content="Check GitHub & MFDL feed for newly added smartphones" placement="below">
-                <Button
+                <AdaptiveButton
                   variant="secondary"
-                  size="md"
-                  isDisabled={isSyncing}
+                  size="sm"
+                  disabled={isSyncing}
                   onClick={handleSyncCatalog}
                   label={isSyncing ? t('explorer.syncing', 'Syncing') : t('explorer.syncBtn', 'Sync catalog')}
                   icon={<RefreshCw className={cn('w-3.5 h-3.5', isSyncing && 'animate-spin text-emerald-600 dark:text-emerald-400')} />}
-                  className="px-3 rounded-lg text-xs"
+                  className="h-8 px-3 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
                 />
               </CleanTooltip>
             </div>
@@ -416,51 +415,37 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
 
           {/* Search Input + Brand Dropdown + SoC Segmented Filter */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
+            <div className="flex-1 min-w-[240px]">
+              <AdaptiveInput
                 value={query}
-                onChange={(e) => {
+                onChange={(val) => {
                   setLimit(60);
-                  setQuery(e.target.value);
+                  setQuery(val);
                 }}
                 placeholder={t('explorer.searchPlaceholder', 'Search phone, model code (SM-A276E, 26067PC09G), or SoC...')}
-                className="w-full h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] focus:border-emerald-600/60 dark:focus:border-emerald-500/60 rounded-lg pl-9 pr-8 text-xs text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 dark:placeholder:text-[#85858b] focus:outline-none transition-colors"
+                size="sm"
               />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                  className="w-5 h-5 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
-            <div className="relative shrink-0">
-              <select
-                value={brandFilter}
-                onChange={(e) => {
-                  setLimit(60);
-                  setBrandFilter(e.target.value);
-                }}
-                className="appearance-none h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-neutral-800 dark:text-[#ededed] text-xs font-medium rounded-lg pl-3 pr-8 focus:outline-none focus:border-emerald-600/60 cursor-pointer max-w-[165px] truncate"
-              >
-                <option value="all">All brands ({stats.totalBrands || 153})</option>
-                {(stats.brands || []).map(b => (
-                  <option key={b.slug} value={b.slug}>
-                    {b.name} ({b.count})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <AdaptiveSelect
+              ariaLabel="Filter by brand"
+              value={brandFilter}
+              onChange={(val) => {
+                setLimit(60);
+                setBrandFilter(val);
+              }}
+              clearClassName="!w-44"
+              options={[
+                { value: 'all', label: `All brands (${stats.totalBrands || 153})` },
+                ...(stats.brands || []).map((b) => ({
+                  value: b.slug,
+                  label: `${b.name} (${b.count})`
+                }))
+              ]}
+            />
 
-            <SegmentedControl
-              label="Filter by SoC vendor"
+            <AdaptiveTabs
+              ariaLabel="Filter by SoC vendor"
               value={vendorFilter}
               onChange={(val) => {
                 haptic.tick();
@@ -469,18 +454,15 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
               }}
               size="sm"
               className="shrink-0"
-            >
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'qualcomm', label: 'Snapdragon' },
-                { id: 'mediatek', label: 'MediaTek' },
-                { id: 'unisoc', label: 'Unisoc' },
-                { id: 'samsung', label: 'Exynos' },
-                { id: 'google', label: 'Tensor' }
-              ].map(v => (
-                <SegmentedControlItem key={v.id} value={v.id} label={v.label} />
-              ))}
-            </SegmentedControl>
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'qualcomm', label: 'Snapdragon' },
+                { value: 'mediatek', label: 'MediaTek' },
+                { value: 'unisoc', label: 'Unisoc' },
+                { value: 'samsung', label: 'Exynos' },
+                { value: 'google', label: 'Tensor' }
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -542,12 +524,12 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
 
             {hasMore && (
               <div className="pt-2 flex justify-center">
-                <Button
+                <AdaptiveButton
                   variant="secondary"
                   size="md"
                   onClick={() => setLimit(prev => prev + 60)}
                   label={`Show more (${(totalMatches - items.length).toLocaleString()} remaining)`}
-                  className="px-4 rounded-lg text-xs"
+                  className="h-9 px-4 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                 />
               </div>
             )}
@@ -644,14 +626,14 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
                               <span>Installed</span>
                             </span>
                           ) : (
-                            <Button
+                            <AdaptiveButton
                               variant="primary"
                               size="sm"
-                              isDisabled={isInstalling}
+                              disabled={isInstalling}
                               onClick={() => handleInstallPackages([drv.id])}
                               label={isInstalling ? 'Working' : 'Install'}
                               icon={isInstalling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                              className="px-2.5 rounded-md text-[11px] shrink-0"
+                              className="h-7 px-2.5 rounded-md text-[11px] shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
                             />
                           )}
                         </FluidScrollCard>
@@ -661,15 +643,15 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
                 </div>
 
                 {activeMissingDriverIds.length > 0 && (
-                  <Button
+                  <AdaptiveButton
                     variant="primary"
-                    size="lg"
-                    width="100%"
-                    isDisabled={isInstalling}
+                    size="md"
+                    disabled={isInstalling}
                     onClick={() => handleInstallPackages(activeMissingDriverIds)}
                     label={isInstalling ? 'Installing drivers' : `Install missing for device (${activeMissingDriverIds.length})`}
                     icon={isInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                    className="rounded-lg text-xs"
+                    className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    clearClassName="w-full"
                   />
                 )}
 

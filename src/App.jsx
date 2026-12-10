@@ -29,7 +29,6 @@ import {
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { LayerProvider } from '@astryxdesign/core/Layer';
-import { Button } from '@astryxdesign/core/Button';
 import { createStaticSource } from '@astryxdesign/core/Typeahead';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
@@ -48,7 +47,26 @@ import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './
 import { resetScrollContainerImmediate } from './utils/originScrollEngine';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
-import { applyLiquidGlass } from './utils/liquidGlass';
+import { applyLiquidGlass, useLiquidGlass } from './utils/liquidGlass';
+import {
+  ClearGlassProvider,
+  AdaptiveButton,
+  AdaptiveActionButton,
+  AdaptiveCheckbox,
+  AdaptivePopover,
+  AdaptivePopoverTrigger,
+  AdaptivePopoverContent,
+  AdaptivePopoverTitle,
+  AdaptivePopoverDescription,
+  AdaptivePopoverClose,
+  AdaptiveButtonGroup,
+  AdaptiveButtonGroupItem,
+  AdaptiveDropdownMenu,
+  AdaptiveDropdownMenuTrigger,
+  AdaptiveDropdownMenuContent,
+  AdaptiveDropdownMenuItem,
+  AdaptiveDropdownMenuSeparator
+} from './components/clear-glass';
 import { initPowerIdleManager, setPowerIdleLock, wakePowerIdle } from './utils/powerIdleManager';
 
 const loadDeviceMonitorPage = () => import('./components/DeviceMonitorPage').then(m => ({ default: m.DeviceMonitorPage }));
@@ -88,6 +106,7 @@ function formatLogTime() {
 
 function App({ theme, setTheme, activeTab, setActiveTab }) {
   const { t } = useLanguage();
+  const { isClearWebGL, glassMode, glassScene } = useLiquidGlass();
   const [toasts, setToasts] = useState([]);
 
   const dismissToast = useCallback((id) => {
@@ -1530,8 +1549,9 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 opacity-100 dark:opacity-95 transition-[background-image] duration-300"
         style={{
-          backgroundImage:
-            'radial-gradient(64% 48% at 14% 6%, var(--dh-ambient-a, rgba(16, 185, 129, 0.14)), transparent 72%), radial-gradient(52% 45% at 88% 92%, var(--dh-ambient-b, rgba(14, 165, 233, 0.095)), transparent 74%)'
+          backgroundImage: isClearWebGL
+            ? 'radial-gradient(66% 52% at 14% 8%, var(--dh-ambient-a, rgba(16, 185, 129, 0.28)), transparent 70%), radial-gradient(54% 48% at 86% 90%, var(--dh-ambient-b, rgba(14, 165, 233, 0.22)), transparent 72%), radial-gradient(40% 38% at 58% 18%, var(--dh-ambient-c, rgba(52, 211, 153, 0.18)), transparent 70%)'
+            : 'radial-gradient(64% 48% at 14% 6%, var(--dh-ambient-a, rgba(16, 185, 129, 0.14)), transparent 72%), radial-gradient(52% 45% at 88% 92%, var(--dh-ambient-b, rgba(14, 165, 233, 0.095)), transparent 74%)'
         }}
       />
 
@@ -1556,6 +1576,51 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             </span>
           </div>
         </div>
+
+        <div className="flex items-stretch h-full no-drag-region shrink-0">
+          {isClearWebGL && (
+            <div className="flex items-center gap-2 pr-2 my-auto">
+              <AdaptiveDropdownMenu over="edge" from="top">
+                <AdaptiveButtonGroup ariaLabel="Quick actions" size="sm" material="clear">
+                  <AdaptiveButtonGroupItem
+                    reveal="Scan"
+                    ariaLabel="Scan drivers"
+                    onClick={() => handleScan()}
+                  >
+                    <RefreshCw className={cn("w-3.5 h-3.5", isScanning && "animate-spin")} />
+                  </AdaptiveButtonGroupItem>
+                  <AdaptiveDropdownMenuTrigger asChild>
+                    <AdaptiveButtonGroupItem reveal="Quick Menu" ariaLabel="Quick tools menu">
+                      <Zap className="w-3.5 h-3.5" />
+                    </AdaptiveButtonGroupItem>
+                  </AdaptiveDropdownMenuTrigger>
+                </AdaptiveButtonGroup>
+                <AdaptiveDropdownMenuContent align="end">
+                  <AdaptiveDropdownMenuItem onSelect={() => handleScan()}>
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Scan System Drivers</span>
+                  </AdaptiveDropdownMenuItem>
+                  <AdaptiveDropdownMenuItem onSelect={() => setIsCommandPaletteOpen(true)}>
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Quick Search (Ctrl+K)</span>
+                  </AdaptiveDropdownMenuItem>
+                  <AdaptiveDropdownMenuItem onSelect={() => window.electronAPI?.openDeviceManager?.()}>
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>Windows Device Manager</span>
+                  </AdaptiveDropdownMenuItem>
+                  <AdaptiveDropdownMenuSeparator />
+                  <AdaptiveDropdownMenuItem onSelect={() => {
+                    const next = glassMode === 'clear' ? 'frosted' : 'clear';
+                    applyLiquidGlass({ glassMode: next, glassScene });
+                    window.electronAPI?.saveSettings?.({ glassMode: next })?.catch(() => {});
+                  }}>
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Switch to {glassMode === 'clear' ? 'Frosted Glass' : 'Clear Glass'}</span>
+                  </AdaptiveDropdownMenuItem>
+                </AdaptiveDropdownMenuContent>
+              </AdaptiveDropdownMenu>
+            </div>
+          )}
 
         {/* Custom Seamless Windows Caption Controls (Zero broken titleBarOverlay step) */}
         <div className="flex items-stretch h-full no-drag-region shrink-0">
@@ -1596,6 +1661,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
               <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
             </svg>
           </button>
+        </div>
         </div>
       </header>
 
@@ -1870,10 +1936,10 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
             <div className="flex items-center gap-2 shrink-0" data-icon-trigger>
               <CleanTooltip content="Scan PC for installed drivers" placement="above">
-                <Button
+                <AdaptiveButton
                   variant="secondary"
-                  size="lg"
-                  isDisabled={isScanning || isInstalling}
+                  size="sm"
+                  disabled={isScanning || isInstalling}
                   onClick={handleScan}
                   label={isScanning ? t('dashboard.scanning') : t('drivers.scanAll')}
                   icon={isScanning ? (
@@ -1881,15 +1947,16 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   ) : (
                     <RefreshCw className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
                   )}
-                  className="px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed]"
+                  className="h-9 px-3 rounded-lg text-xs text-neutral-700 dark:text-[#ededed] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
+                  clearClassName="!h-10"
                 />
               </CleanTooltip>
 
               <CleanTooltip content={selectedCount === 0 ? 'Select at least one driver to install' : 'Install selected drivers'} placement="above">
-                <Button
+                <AdaptiveButton
                   variant="primary"
-                  size="lg"
-                  isDisabled={isInstalling || isScanning || selectedCount === 0}
+                  size="sm"
+                  disabled={isInstalling || isScanning || selectedCount === 0}
                   onClick={handleInstall}
                   label={isInstalling ? t('dashboard.installing') : t('dashboard.installSelected')}
                   icon={isInstalling ? (
@@ -1902,7 +1969,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                       {selectedCount}
                     </span>
                   ) : null}
-                  className="px-3.5 rounded-lg text-xs"
+                  className="h-9 px-3.5 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  clearClassName="!h-10"
                 />
               </CleanTooltip>
             </div>
@@ -1920,7 +1988,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     className="mb-1 z-0"
                   >
                     <div data-icon-trigger className={cn(
-                      "rounded-xl p-4 transition-colors duration-200 relative",
+                      "dh-surface-card rounded-xl p-4 transition-colors duration-200 relative",
                       deviceStatus.driverError
                         ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
                         : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
@@ -1962,20 +2030,18 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
 
                               <div className="flex flex-col items-end gap-1.5 shrink-0 sm:self-center">
                                 <CleanTooltip content="Automatically install missing Windows driver" placement="above">
-                                  <Button
-                                    variant="primary"
-                                    size="lg"
-                                    isDisabled={isInstalling || isQuickFixing}
-                                    onClick={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
-                                    label={isQuickFixing ? 'Fixing driver' : 'Fix and install driver'}
-                                    icon={isQuickFixing ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    ) : (
-                                      <Zap className="w-3.5 h-3.5" />
-                                    )}
-                                    style={{ '--color-accent': '#d97706', '--color-on-accent': '#ffffff' }}
-                                    className="px-3.5 rounded-lg text-xs"
-                                  />
+                                  <AdaptiveActionButton
+                                    onAction={() => handleQuickFixDriver(deviceStatus.missingDriverInfo?.target, deviceStatus.missingDriverInfo?.driverKey)}
+                                    disabled={isInstalling || isQuickFixing}
+                                    isPending={isQuickFixing}
+                                    pendingLabel="Fixing driver"
+                                    successLabel="Driver fixed"
+                                    icon={<Zap className="w-3.5 h-3.5" />}
+                                    className="h-9 px-3.5 rounded-lg text-xs bg-amber-600 hover:bg-amber-700 text-white"
+                                    clearClassName="!bg-amber-600 text-white !h-9"
+                                  >
+                                    Fix and install driver
+                                  </AdaptiveActionButton>
                                 </CleanTooltip>
                                 <CleanTooltip content="Open Windows Device Manager (devmgmt.msc)" placement="below">
                                   <button
@@ -2049,25 +2115,62 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                             <div className="flex items-center gap-2 shrink-0 flex-wrap">
                               {missingRecommendedPackageIds.length > 0 && (
                                 <CleanTooltip content="Install missing drivers recommended for this phone's chipset" placement="above">
-                                  <Button
+                                  <AdaptiveButton
                                     variant="primary"
-                                    size="md"
-                                    isDisabled={isInstalling}
+                                    size="sm"
+                                    disabled={isInstalling}
                                     onClick={() => handleInstallDrivers(missingRecommendedPackageIds)}
                                     label={isInstalling ? 'Installing' : `Install recommended (${missingRecommendedPackageIds.length})`}
                                     icon={<Download className="w-3.5 h-3.5" />}
-                                    className="px-3 rounded-lg text-xs"
+                                    className="h-8 px-3 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                   />
                                 </CleanTooltip>
                               )}
+                              <AdaptivePopover from="bottom">
+                                <AdaptivePopoverTrigger>
+                                  <span>Details</span>
+                                </AdaptivePopoverTrigger>
+                                <AdaptivePopoverContent over="edge" side="bottom" align="end">
+                                  <AdaptivePopoverTitle>
+                                    {deviceStatus.model || deviceStatus.brand || 'Connected Device'}
+                                  </AdaptivePopoverTitle>
+                                  <AdaptivePopoverDescription>
+                                    {deviceStatus.chipset || 'Android USB Endpoint'} · {deviceStatus.usbSpeed || 'USB 2.0'}
+                                  </AdaptivePopoverDescription>
+                                  <div className="rounded-xl bg-black/[0.05] dark:bg-white/[0.08] p-2.5 text-[11.5px] space-y-1 font-mono">
+                                    <div className="flex justify-between gap-2">
+                                      <span className="opacity-65">Mode</span>
+                                      <span className="font-semibold">{deviceStatus.mode || 'USB'}</span>
+                                    </div>
+                                    <div className="flex justify-between gap-2">
+                                      <span className="opacity-65">Driver</span>
+                                      <span className="truncate max-w-[160px]">{deviceStatus.driverName || 'Active'}</span>
+                                    </div>
+                                    {deviceStatus.serial && (
+                                      <div className="flex justify-between gap-2">
+                                        <span className="opacity-65">Serial</span>
+                                        <span className="truncate max-w-[160px]">{deviceStatus.serial}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center justify-end gap-2 pt-1">
+                                    <AdaptivePopoverClose variant="quiet" onClick={() => window.electronAPI?.openDeviceManager?.()}>
+                                      Device Manager
+                                    </AdaptivePopoverClose>
+                                    <AdaptivePopoverClose variant="solid" onClick={() => setActiveTab('Device Monitor')}>
+                                      Monitor
+                                    </AdaptivePopoverClose>
+                                  </div>
+                                </AdaptivePopoverContent>
+                              </AdaptivePopover>
                               <CleanTooltip content="Inspect live USB telemetry and ADB controls" placement="above">
-                                <Button
+                                <AdaptiveButton
                                   variant="secondary"
-                                  size="md"
+                                  size="sm"
                                   onClick={() => setActiveTab('Device Monitor')}
                                   label="Diagnostics"
                                   endContent={<ChevronRight className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />}
-                                  className="px-3 rounded-lg text-xs"
+                                  className="h-8 px-3 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
                                 />
                               </CleanTooltip>
                             </div>
@@ -2513,7 +2616,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
         </Suspense>
       )}
 
-      <ToastTray toasts={toasts} onDismiss={dismissToast} activeTab={activeTab} />
+      <ToastTray toasts={toasts} onDismiss={dismissToast} onClearAll={() => setToasts([])} activeTab={activeTab} />
 </div>
   );
 }
@@ -2585,13 +2688,13 @@ function DriverCard({
   const showProgress = progress > 0 && progress <= 100;
 
   return (
-    <div
-      data-icon-trigger
-      className={cn(
-        "group bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 relative overflow-hidden transition-colors duration-150 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-emerald-500/35 dark:hover:border-emerald-500/35",
-        isRecommended ? "border-emerald-500/45 dark:border-emerald-500/45" : borderColor
-      )}
-    >
+      <div
+        data-icon-trigger
+        className={cn(
+          "dh-surface-card group bg-white dark:bg-[#19191b] border rounded-xl px-4 py-3 relative overflow-visible transition-colors duration-150 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-emerald-500/35 dark:hover:border-emerald-500/35",
+          isRecommended ? "border-emerald-500/45 dark:border-emerald-500/45" : borderColor
+        )}
+      >
       <div className="flex items-center gap-3">
         <div className={cn(
           "w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03]",
@@ -2647,12 +2750,12 @@ function DriverCard({
             {status}
           </div>
           
-          <label className="flex items-center gap-1.5 cursor-pointer select-none min-w-[76px] justify-end">
-            <input 
-              type="checkbox" 
-              checked={checked} 
-              onChange={onToggle} 
-              className="w-3.5 h-3.5 rounded border-neutral-300 dark:border-neutral-600 accent-emerald-600 cursor-pointer" 
+          <label className="flex items-center gap-2 cursor-pointer select-none min-w-[76px] justify-end">
+            <AdaptiveCheckbox
+              checked={checked}
+              onChange={onToggle}
+              ariaLabel={`${checkboxLabel} ${title}`}
+              size="sm"
             />
             <span className="text-xs font-normal text-neutral-700 dark:text-[#a1a1a6]">{checkboxLabel}</span>
           </label>
@@ -2969,16 +3072,18 @@ export default function SafeApp() {
   return (
     <ErrorBoundary>
       <FluidMotionProvider>
-        <Theme theme={neutralTheme} mode={rootTheme}>
-          <LayerProvider>
-            <App
-              theme={rootTheme}
-              setTheme={setRootTheme}
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-            />
-          </LayerProvider>
-        </Theme>
+        <ClearGlassProvider>
+          <Theme theme={neutralTheme} mode={rootTheme}>
+            <LayerProvider>
+              <App
+                theme={rootTheme}
+                setTheme={setRootTheme}
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+              />
+            </LayerProvider>
+          </Theme>
+        </ClearGlassProvider>
       </FluidMotionProvider>
     </ErrorBoundary>
   );

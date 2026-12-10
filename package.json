@@ -70,6 +70,8 @@
     "@astryxdesign/core": "^0.7.17",
     "@astryxdesign/theme-neutral": "^0.7.17",
     "@stylexjs/stylex": "^0.19.2",
+    "@ui-sdk/core": "^0.1.0-beta.13",
+    "@ui-sdk/react": "^0.1.0-beta.13",
     "clsx": "^2.1.1",
     "lucide-react": "^1.54.0",
     "motion": "^14.14.0",

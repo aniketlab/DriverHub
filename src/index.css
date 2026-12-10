@@ -669,6 +669,39 @@ html.dark[data-glass-mode="off"] {
   box-shadow: 0 1px 3px rgba(16, 185, 129, 0.08), inset 0 1px 0 var(--dh-glass-edge);
 }
 
+/* Structural cards allow subtle light/scene transmission in Clear mode without slowing dense lists */
+html[data-glass-mode="clear"] .dh-surface-card {
+  background-color: rgba(255, 255, 255, 0.62) !important;
+  border-color: rgba(23, 23, 23, 0.10) !important;
+  -webkit-backdrop-filter: blur(calc(var(--dh-glass-blur, 4px) * 1.4)) saturate(160%);
+  backdrop-filter: blur(calc(var(--dh-glass-blur, 4px) * 1.4)) saturate(160%);
+  box-shadow: 0 6px 22px rgba(15, 23, 20, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+html.dark[data-glass-mode="clear"] .dh-surface-card {
+  background-color: rgba(24, 24, 28, 0.56) !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+  -webkit-backdrop-filter: blur(calc(var(--dh-glass-blur, 4px) * 1.4)) saturate(165%);
+  backdrop-filter: blur(calc(var(--dh-glass-blur, 4px) * 1.4)) saturate(165%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+html[data-glass-mode="clear"] .dh-clear-subsurface {
+  background-color: rgba(255, 255, 255, 0.45) !important;
+  border-color: rgba(23, 23, 23, 0.09) !important;
+}
+
+html.dark[data-glass-mode="clear"] .dh-clear-subsurface {
+  background-color: rgba(15, 15, 18, 0.48) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+}
+
+/* Override liquid-glass default #3291FF focus ring cleanly inside Driver Hub Clear Mode */
+html[data-glass-mode="clear"] [data-glass-host]:focus-visible {
+  outline: 2px solid var(--dh-scene-accent, #10b981) !important;
+  outline-offset: 2px;
+}
+
 .dh-scroll-card {
   contain: layout style;
 }

@@ -22,13 +22,17 @@ import {
   Layers,
   BrandGithub
 } from 'pulsoicon-react';
-import { Switch as AstryxSwitch } from '@astryxdesign/core/Switch';
-import { Button } from '@astryxdesign/core/Button';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { FluidDialog, FluidScrollCard, FluidSwitchContent } from './FluidMotion';
+import {
+  AdaptiveButton,
+  AdaptiveSelect,
+  AdaptiveSlider,
+  AdaptiveSwitch,
+  AdaptiveTabs
+} from './clear-glass';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
 import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
@@ -41,7 +45,9 @@ import {
   getGlassSceneMeta,
   normalizeGlassMode,
   normalizeGlassScene,
-  clampFrost
+  clampFrost,
+  triggerGlassWaveSweep,
+  useLiquidGlass
 } from '../utils/liquidGlass';
 
 function cn(...inputs) {
@@ -50,12 +56,12 @@ function cn(...inputs) {
 
 function Switch({ checked, onChange, disabled = false, label = 'Toggle setting' }) {
   return (
-    <AstryxSwitch
+    <AdaptiveSwitch
       label={label}
       isLabelHidden
       size="sm"
-      value={Boolean(checked)}
-      isDisabled={disabled}
+      checked={Boolean(checked)}
+      disabled={disabled}
       onChange={(nextChecked) => {
         if (!disabled) {
           haptic.tick();
@@ -454,7 +460,7 @@ export const SettingsPage = React.memo(function SettingsPage({
               <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
 
                 {/* 1. GENERAL CARD */}
-                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.general')}
                   </span>
@@ -471,8 +477,8 @@ export const SettingsPage = React.memo(function SettingsPage({
                         </span>
                       </div>
 
-                      <SegmentedControl
-                        label={t('settings.theme')}
+                      <AdaptiveTabs
+                        ariaLabel={t('settings.theme')}
                         value={settings.theme}
                         onChange={(nextTheme) => {
                           haptic.tick();
@@ -480,25 +486,27 @@ export const SettingsPage = React.memo(function SettingsPage({
                         }}
                         size="sm"
                         className="shrink-0"
-                      >
-                        {[
-                          { id: 'light', label: t('settings.themeLight'), icon: Sun },
-                          { id: 'dark', label: t('settings.themeDark'), icon: Moon },
-                          { id: 'system', label: t('settings.themeSystem'), icon: Monitor }
-                        ].map((m) => {
-                          const isCurrent = settings.theme === m.id;
-                          const Icon = m.icon;
-                          return (
-                            <SegmentedControlItem
-                              key={m.id}
-                              value={m.id}
-                              label={m.label}
-                              data-theme-btn={m.id}
-                              icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
-                            />
-                          );
-                        })}
-                      </SegmentedControl>
+                        options={[
+                          {
+                            value: 'light',
+                            label: t('settings.themeLight'),
+                            dataBtn: 'light',
+                            icon: <Sun className={cn("w-3.5 h-3.5 stroke-[1.75]", settings.theme === 'light' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                          },
+                          {
+                            value: 'dark',
+                            label: t('settings.themeDark'),
+                            dataBtn: 'dark',
+                            icon: <Moon className={cn("w-3.5 h-3.5 stroke-[1.75]", settings.theme === 'dark' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                          },
+                          {
+                            value: 'system',
+                            label: t('settings.themeSystem'),
+                            dataBtn: 'system',
+                            icon: <Monitor className={cn("w-3.5 h-3.5 stroke-[1.75]", settings.theme === 'system' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                          }
+                        ]}
+                      />
                     </div>
 
                     {/* Row 2: Apple / Glisse-inspired Liquid Glass Control Bar */}
@@ -517,7 +525,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                       const frostPct = Math.round((activeFrost / 28) * 100);
 
                       return (
-                        <div className="rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.07] dark:border-white/[0.08] p-3.5 flex flex-col gap-3 transition-colors">
+                        <div className="dh-clear-subsurface rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.07] dark:border-white/[0.08] p-3.5 flex flex-col gap-3 transition-colors">
                           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                             <div className="flex flex-col min-w-0">
                               <span className="text-sm font-medium text-neutral-900 dark:text-[#ededed] leading-tight">
@@ -528,34 +536,43 @@ export const SettingsPage = React.memo(function SettingsPage({
                               </span>
                             </div>
 
-                            <SegmentedControl
-                              label={t('settings.liquidGlass', 'Liquid Glass')}
+                            <AdaptiveTabs
+                              ariaLabel={t('settings.liquidGlass', 'Liquid Glass')}
                               value={activeGlassMode}
                               onChange={(nextMode) => {
                                 haptic.tick();
-                                updateGlassPreference(nextMode, GLASS_PRESET_FROST[nextMode], true);
+                                if (nextMode === 'clear' || activeGlassMode === 'clear') {
+                                  triggerGlassWaveSweep(
+                                    () => updateGlassPreference(nextMode, GLASS_PRESET_FROST[nextMode], true),
+                                    { sceneId: activeGlassScene }
+                                  );
+                                } else {
+                                  updateGlassPreference(nextMode, GLASS_PRESET_FROST[nextMode], true);
+                                }
                               }}
                               size="sm"
                               className="shrink-0"
-                            >
-                              {[
-                                { id: 'clear', label: t('settings.glassClear', 'Clear'), icon: Droplets },
-                                { id: 'frosted', label: t('settings.glassFrosted', 'Frosted'), icon: Sparkles },
-                                { id: 'off', label: t('settings.glassOff', 'Off'), icon: Layers }
-                              ].map((g) => {
-                                const isCurrent = activeGlassMode === g.id;
-                                const Icon = g.icon;
-                                return (
-                                  <SegmentedControlItem
-                                    key={g.id}
-                                    value={g.id}
-                                    label={g.label}
-                                    data-glass-btn={g.id}
-                                    icon={<Icon className={cn("w-3.5 h-3.5 stroke-[1.75]", isCurrent ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />}
-                                  />
-                                );
-                              })}
-                            </SegmentedControl>
+                              options={[
+                                {
+                                  value: 'clear',
+                                  label: t('settings.glassClear', 'Clear'),
+                                  dataBtn: 'clear',
+                                  icon: <Droplets className={cn("w-3.5 h-3.5 stroke-[1.75]", activeGlassMode === 'clear' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                                },
+                                {
+                                  value: 'frosted',
+                                  label: t('settings.glassFrosted', 'Frosted'),
+                                  dataBtn: 'frosted',
+                                  icon: <Sparkles className={cn("w-3.5 h-3.5 stroke-[1.75]", activeGlassMode === 'frosted' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                                },
+                                {
+                                  value: 'off',
+                                  label: t('settings.glassOff', 'Off'),
+                                  dataBtn: 'off',
+                                  icon: <Layers className={cn("w-3.5 h-3.5 stroke-[1.75]", activeGlassMode === 'off' ? "text-emerald-600 dark:text-emerald-400" : "opacity-70")} />
+                                }
+                              ]}
+                            />
                           </div>
 
                           {/* Compact Apple-style Live Glass Bar Preview over selectable refractive scenes */}
@@ -650,37 +667,31 @@ export const SettingsPage = React.memo(function SettingsPage({
                           </div>
 
                           {/* Glisse-style Frost Intensity Slider (0 - 28 px) */}
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 overflow-visible">
                             <span className="text-xs font-medium text-neutral-700 dark:text-[#d4d4d8] w-10 shrink-0">
                               {t('settings.glassFrost', 'Frost')}
                             </span>
-                            <input
-                              type="range"
-                              aria-label="Liquid Glass Frost intensity"
+                            <AdaptiveSlider
+                              ariaLabel="Liquid Glass Frost intensity"
                               data-glass-frost-slider
                               min={0}
                               max={28}
                               step={1}
                               value={activeFrost}
-                              onChange={(e) => {
-                                const val = clampFrost(e.target.value, 20);
-                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
-                                updateGlassPreference(inferredMode, val, false);
+                              color={sceneMeta.swatch}
+                              onChange={(val) => {
+                                const clamped = clampFrost(val, 20);
+                                const inferredMode = clamped === 0 ? 'off' : (activeGlassMode === 'off' ? (clamped <= 10 ? 'clear' : 'frosted') : activeGlassMode);
+                                updateGlassPreference(inferredMode, clamped, false);
                               }}
-                              onMouseUp={(e) => {
-                                const val = clampFrost(e.currentTarget.value, 20);
-                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
-                                updateGlassPreference(inferredMode, val, true);
-                              }}
-                              onTouchEnd={(e) => {
-                                const val = clampFrost(e.currentTarget.value, 20);
-                                const inferredMode = val === 0 ? 'off' : (activeGlassMode === 'off' ? (val <= 10 ? 'clear' : 'frosted') : activeGlassMode);
-                                updateGlassPreference(inferredMode, val, true);
+                              onCommit={(val) => {
+                                const clamped = clampFrost(val, 20);
+                                const inferredMode = clamped === 0 ? 'off' : (activeGlassMode === 'off' ? (clamped <= 10 ? 'clear' : 'frosted') : activeGlassMode);
+                                updateGlassPreference(inferredMode, clamped, true);
                               }}
                               style={{
                                 background: `linear-gradient(to right, ${sceneMeta.swatch} 0%, ${sceneMeta.swatch} ${frostPct}%, rgba(120, 120, 128, 0.24) ${frostPct}%, rgba(120, 120, 128, 0.24) 100%)`
                               }}
-                              className="dh-frost-slider flex-1"
                             />
                             <span className="text-[11px] font-mono tabular-nums text-neutral-600 dark:text-[#a1a1a6] w-10 text-right shrink-0">
                               {activeFrost} px
@@ -701,24 +712,18 @@ export const SettingsPage = React.memo(function SettingsPage({
                         </span>
                       </div>
 
-                      <div className="relative">
-                        <select
-                          value={language}
-                          onChange={(e) => {
-                            const newLang = e.target.value;
-                            setLanguage(newLang);
-                            updateSetting('language', newLang);
-                          }}
-                          className="appearance-none h-8 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] text-neutral-800 dark:text-[#ededed] text-xs font-medium rounded-lg pl-3 pr-8 focus:outline-none focus:border-emerald-600/60 cursor-pointer"
-                        >
-                          {supportedLanguages.map(l => (
-                            <option key={l.code} value={l.code}>
-                              {l.native} ({l.label})
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
+                      <AdaptiveSelect
+                        ariaLabel={t('settings.language')}
+                        value={language}
+                        onChange={(newLang) => {
+                          setLanguage(newLang);
+                          updateSetting('language', newLang);
+                        }}
+                        options={supportedLanguages.map((l) => ({
+                          value: l.code,
+                          label: `${l.native} (${l.label})`
+                        }))}
+                      />
                     </div>
 
                     {/* Row 3: Start with Windows */}
@@ -756,7 +761,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                 </FluidScrollCard>
 
                 {/* 2. DRIVER HUB APP & OTA UPDATES CARD */}
-                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3.5 min-w-0 transition-colors">
+                <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3.5 min-w-0 transition-colors">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1">
                       <img 
@@ -833,9 +838,9 @@ export const SettingsPage = React.memo(function SettingsPage({
                       )}
                     </div>
 
-                    <Button
+                    <AdaptiveButton
                       variant={hasPendingUpdate ? 'primary' : 'secondary'}
-                      size="md"
+                      size="sm"
                       onClick={navigateToAbout}
                       label={t('settings.aboutUpdates')}
                       endContent={hasPendingUpdate ? (
@@ -843,7 +848,8 @@ export const SettingsPage = React.memo(function SettingsPage({
                           <span className="block -translate-y-[0.5px] leading-none">1</span>
                         </span>
                       ) : null}
-                      className="px-3 rounded-lg text-xs shrink-0 ml-auto"
+                      className="h-8 px-3 rounded-lg text-xs shrink-0 ml-auto bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
+                      clearClassName="ml-auto shrink-0"
                     />
                   </div>
                 </FluidScrollCard>
@@ -854,7 +860,7 @@ export const SettingsPage = React.memo(function SettingsPage({
               <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
 
                 {/* 3. INSTALLATION CARD */}
-                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.installation')}
                   </span>
@@ -903,12 +909,13 @@ export const SettingsPage = React.memo(function SettingsPage({
                             {t('settings.downloadFolderDesc')}
                           </span>
                         </div>
-                        <Button
+                        <AdaptiveButton
                           variant="secondary"
-                          size="md"
+                          size="sm"
                           onClick={handleChangeDownloadFolder}
                           label={t('settings.change')}
-                          className="px-3 rounded-lg text-xs shrink-0"
+                          className="h-8 px-3 rounded-lg text-xs shrink-0 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
+                          clearClassName="shrink-0"
                         />
                       </div>
                       <div 
@@ -976,7 +983,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                 </FluidScrollCard>
 
                 {/* 4. DEVICE DETECTION CARD */}
-                <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
+                <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-4 transition-colors">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                     {t('settings.deviceDetection')}
                   </span>
@@ -1024,12 +1031,12 @@ export const SettingsPage = React.memo(function SettingsPage({
                 {t('settings.savedAuto')}
               </span>
 
-              <Button
+              <AdaptiveButton
                 variant="secondary"
-                size="lg"
+                size="md"
                 onClick={handleResetToDefaults}
                 label={t('settings.resetDefaults')}
-                className="px-3.5 rounded-lg text-xs"
+                className="h-9 px-3.5 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325]"
               />
             </div>
           </div>
@@ -1058,7 +1065,7 @@ export const SettingsPage = React.memo(function SettingsPage({
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* Left Hero Card (Cols 1-8) */}
-              <FluidScrollCard className="col-span-12 lg:col-span-8 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-5 transition-colors">
+              <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-8 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center gap-5 transition-colors">
                 <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#232325] flex items-center justify-center p-1.5">
                   <img 
                     src="./logo/driverhub_app_icon_squircle.png" 
@@ -1094,7 +1101,7 @@ export const SettingsPage = React.memo(function SettingsPage({
               </FluidScrollCard>
 
               {/* Right Update Card (Cols 9-12) */}
-              <FluidScrollCard className="col-span-12 lg:col-span-4 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 transition-colors">
+              <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-4 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-4 transition-colors">
                 <div>
                   {updateStatus === 'update_available' ? (
                     <div>
@@ -1191,14 +1198,14 @@ export const SettingsPage = React.memo(function SettingsPage({
                 {/* Bottom Action Button */}
                 {updateStatus === 'update_available' ? (
                   <div className="flex flex-col gap-1.5">
-                    <Button
+                    <AdaptiveButton
                       variant="primary"
-                      size="lg"
-                      width="100%"
+                      size="md"
                       onClick={handleDownloadUpdate}
                       label={t('about.downloadOTA')}
                       icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                      className="rounded-lg text-xs"
+                      className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      clearClassName="w-full"
                     />
                     <button
                       type="button"
@@ -1210,24 +1217,24 @@ export const SettingsPage = React.memo(function SettingsPage({
                     </button>
                   </div>
                 ) : updateStatus === 'downloading' ? (
-                  <Button
+                  <AdaptiveButton
                     variant="secondary"
-                    size="lg"
-                    width="100%"
-                    isDisabled
+                    size="md"
+                    disabled
                     label="Downloading in progress"
-                    className="rounded-lg text-xs"
+                    className="w-full h-9 rounded-lg text-xs bg-neutral-100 dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08]"
+                    clearClassName="w-full"
                   />
                 ) : updateStatus === 'downloaded' ? (
                   <div className="flex flex-col gap-1.5">
-                    <Button
+                    <AdaptiveButton
                       variant="primary"
-                      size="lg"
-                      width="100%"
+                      size="md"
                       onClick={handleInstallUpdate}
                       label={t('about.restartInstall')}
                       icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                      className="rounded-lg text-xs"
+                      className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      clearClassName="w-full"
                     />
                     <button
                       type="button"
@@ -1239,15 +1246,15 @@ export const SettingsPage = React.memo(function SettingsPage({
                     </button>
                   </div>
                 ) : (
-                  <Button
+                  <AdaptiveButton
                     variant="primary"
-                    size="lg"
-                    width="100%"
-                    isDisabled={checkingUpdate}
+                    size="md"
+                    disabled={checkingUpdate}
                     onClick={handleCheckForUpdates}
                     label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
                     icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
-                    className="rounded-lg text-xs"
+                    className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    clearClassName="w-full"
                   />
                 )}
               </FluidScrollCard>
@@ -1256,7 +1263,7 @@ export const SettingsPage = React.memo(function SettingsPage({
 
             {/* IN-APP STRUCTURED RELEASE NOTES CARD (When update or notes available) */}
             {(hasPendingUpdate || hasStructuredNotes) && updateInfo?.latestVersion && (
-              <FluidScrollCard className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
@@ -1344,7 +1351,7 @@ export const SettingsPage = React.memo(function SettingsPage({
             <div className="grid grid-cols-12 gap-5 items-stretch w-full min-w-0">
               
               {/* APP DETAILS */}
-              <FluidScrollCard className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.appDetails')}
                 </span>
@@ -1373,7 +1380,7 @@ export const SettingsPage = React.memo(function SettingsPage({
               </FluidScrollCard>
 
               {/* LINKS */}
-              <FluidScrollCard className="col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+              <FluidScrollCard className="dh-surface-card col-span-12 lg:col-span-6 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
                 <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b] block">
                   {t('about.links')}
                 </span>
@@ -1495,35 +1502,35 @@ export const SettingsPage = React.memo(function SettingsPage({
         footer={
           <div className="flex items-center justify-end gap-2">
             {updateStatus === 'update_available' && (
-              <Button
+              <AdaptiveButton
                 variant="secondary"
-                size="lg"
+                size="md"
                 onClick={() => {
                   setShowChangelogModal(false);
                   handleDownloadUpdate();
                 }}
                 label={t('about.downloadOTA')}
-                className="px-4 rounded-lg text-xs"
+                className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
               />
             )}
             {updateStatus === 'downloaded' && (
-              <Button
+              <AdaptiveButton
                 variant="secondary"
-                size="lg"
+                size="md"
                 onClick={() => {
                   setShowChangelogModal(false);
                   handleInstallUpdate();
                 }}
                 label={t('about.restartInstall')}
-                className="px-4 rounded-lg text-xs"
+                className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
               />
             )}
-            <Button
+            <AdaptiveButton
               variant="primary"
-              size="lg"
+              size="md"
               onClick={() => setShowChangelogModal(false)}
               label={t('changelog.close')}
-              className="px-4 rounded-lg text-xs"
+              className="h-9 px-4 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
             />
           </div>
         }

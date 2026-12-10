@@ -15,13 +15,18 @@ import {
   Smartphone,
   Ban
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { FluidScrollCard } from './FluidMotion';
+import { FluidDialog, FluidScrollCard } from './FluidMotion';
+import {
+  AdaptiveButton,
+  AdaptiveInput,
+  AdaptiveSlideToConfirm,
+  AdaptiveTabs
+} from './clear-glass';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
+import { useLiquidGlass } from '../utils/liquidGlass';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -36,7 +41,9 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
   isActive = false
 }) {
   const { t } = useLanguage();
+  const { isClearWebGL } = useLiquidGlass();
   const [subTab, setSubTab] = useState('health');
+  const [pendingUninstallTargets, setPendingUninstallTargets] = useState(null);
   const [diagnostics, setDiagnostics] = useState(null);
   const [isLoadingDiag, setIsLoadingDiag] = useState(false);
 
@@ -201,6 +208,21 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
     }
   };
 
+  const requestUninstallSelected = (overrideList = null) => {
+    const targets = overrideList || Array.from(selectedPkgs);
+    if (targets.length === 0 || isRunningDebloatAction) return;
+    const hasHighRiskTier = targets.some((pkgName) => {
+      const match = debloatState.packages?.find((p) => p.packageName === pkgName);
+      return match && match.tier !== 'safe' && match.tier !== 'user';
+    });
+    if (hasHighRiskTier || targets.length > 5) {
+      haptic.tick();
+      setPendingUninstallTargets(targets);
+      return;
+    }
+    handleUninstallSelected(targets);
+  };
+
   const handleRestorePackages = async (overrideList = null) => {
     if (isRunningDebloatAction) return;
     haptic.tick();
@@ -269,25 +291,27 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <SegmentedControl
-              label="Toolbox sections"
+            <AdaptiveTabs
+              ariaLabel="Toolbox sections"
               value={subTab}
               onChange={(val) => {
                 haptic.tab();
                 setSubTab(val);
               }}
               size="sm"
-            >
-              <SegmentedControlItem value="health" label="Battery & Hardware" />
-              <SegmentedControlItem
-                value="debloat"
-                label={debloatState.connected && counts.safe > 0 ? `ADB Debloater (${counts.safe} Bloat)` : 'ADB Debloater'}
-              />
-              <SegmentedControlItem value="roadmap" label="Phase 4 Roadmap" />
-            </SegmentedControl>
+              options={[
+                { value: 'health', label: 'Battery & Hardware' },
+                {
+                  value: 'debloat',
+                  label: debloatState.connected && counts.safe > 0 ? `ADB Debloater (${counts.safe} Bloat)` : 'ADB Debloater'
+                },
+                { value: 'roadmap', label: 'Phase 4 Roadmap' }
+              ]}
+            />
 
-            <button
-              type="button"
+            <AdaptiveButton
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 haptic.tick();
                 fetchDiagnostics();
@@ -295,10 +319,9 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
               }}
               disabled={isLoadingDiag || isLoadingDebloat}
               aria-label="Refresh telemetry"
-              className="w-8 h-8 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed] cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={cn('w-3.5 h-3.5', (isLoadingDiag || isLoadingDebloat) && 'animate-spin text-emerald-600 dark:text-emerald-400')} />
-            </button>
+              icon={<RefreshCw className={cn('w-3.5 h-3.5', (isLoadingDiag || isLoadingDebloat) && 'animate-spin text-emerald-600 dark:text-emerald-400')} />}
+              className="w-8 h-8 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed]"
+            />
           </div>
         </div>
       </div>
@@ -342,25 +365,25 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    <FluidScrollCard className="dh-surface-card p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Temperature</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.temperatureC !== null && batt.temperatureC !== undefined ? `${batt.temperatureC} °C` : 'N/A'}
                       </span>
                     </FluidScrollCard>
-                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    <FluidScrollCard className="dh-surface-card p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Charge Cycles</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.cycleCount !== null && batt.cycleCount !== undefined ? `${batt.cycleCount} cycles` : 'Not exposed'}
                       </span>
                     </FluidScrollCard>
-                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    <FluidScrollCard className="dh-surface-card p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Voltage</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.voltageMv ? `${batt.voltageMv.toLocaleString()} mV` : 'N/A'}
                       </span>
                     </FluidScrollCard>
-                    <FluidScrollCard className="p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
+                    <FluidScrollCard className="dh-surface-card p-3 rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.06] dark:border-white/[0.06]">
                       <span className="text-[11px] text-neutral-500 dark:text-[#85858b] block">Design Capacity</span>
                       <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] mt-0.5 block">
                         {batt.designCapacityMah ? `${batt.designCapacityMah.toLocaleString()} mAh` : (batt.technology || 'Not exposed')}
@@ -437,21 +460,21 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                   Power Toolbox reads live battery temperature, charge cycles, voltage, <span className="font-mono">/data</span> storage, RAM, A/B slot, and bootloader state straight from <span className="font-mono">adb shell dumpsys</span> — zero synthetic numbers.
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <Button
+                  <AdaptiveButton
                     variant="secondary"
-                    size="lg"
+                    size="md"
                     onClick={fetchDiagnostics}
-                    isDisabled={isLoadingDiag}
+                    disabled={isLoadingDiag}
                     label={isLoadingDiag ? 'Checking ADB' : 'Retry ADB Check'}
                     icon={<RefreshCw className={cn('w-3.5 h-3.5', isLoadingDiag && 'animate-spin')} />}
-                    className="px-3.5 rounded-lg text-xs"
+                    className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                   />
-                  <Button
+                  <AdaptiveButton
                     variant="primary"
-                    size="lg"
+                    size="md"
                     onClick={onNavigateToMonitor}
                     label="Open Device Monitor"
-                    className="px-3.5 rounded-lg text-xs"
+                    className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                   />
                 </div>
               </div>
@@ -477,21 +500,21 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                   </span>
                 )}
                 <div className="flex items-center gap-2 mt-1">
-                  <Button
+                  <AdaptiveButton
                     variant="secondary"
-                    size="lg"
+                    size="md"
                     onClick={fetchDebloatCatalog}
-                    isDisabled={isLoadingDebloat}
+                    disabled={isLoadingDebloat}
                     label={isLoadingDebloat ? 'Scanning Phone' : 'Scan Connected Phone'}
                     icon={<RefreshCw className={cn('w-3.5 h-3.5', isLoadingDebloat && 'animate-spin')} />}
-                    className="px-3.5 rounded-lg text-xs"
+                    className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                   />
-                  <Button
+                  <AdaptiveButton
                     variant="primary"
-                    size="lg"
+                    size="md"
                     onClick={onNavigateToMonitor}
                     label="Open Device Monitor"
-                    className="px-3.5 rounded-lg text-xs"
+                    className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm"
                   />
                 </div>
               </div>
@@ -550,46 +573,48 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="relative flex-1 min-w-[200px] max-w-xs">
-                      <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
+                    <div className="flex-1 min-w-[200px] max-w-xs">
+                      <AdaptiveInput
                         value={debloatSearch}
-                        onChange={(e) => setDebloatSearch(e.target.value)}
+                        onChange={(val) => setDebloatSearch(val)}
                         placeholder={`Search ${counts.total} packages on ${deviceLabel}...`}
-                        className="w-full h-8 pl-8 pr-2.5 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-lg text-xs text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 focus:outline-none focus:border-emerald-600/60"
+                        ariaLabel="Search installed packages"
+                        start={<Search className="w-3.5 h-3.5" />}
+                        size="sm"
+                        clearable
+                        className="w-full"
                       />
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="md"
-                        isDisabled={isRunningDebloatAction || (counts.inactive === 0 && debloatState.historyCount === 0)}
+                        size="sm"
+                        disabled={isRunningDebloatAction || (counts.inactive === 0 && debloatState.historyCount === 0)}
                         onClick={() => handleRestorePackages()}
                         label={`Restore (${Math.max(counts.inactive, debloatState.historyCount || 0)})`}
                         icon={<Undo2 className="w-3.5 h-3.5" />}
-                        className="px-3 rounded-lg text-xs"
+                        className="h-8 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
 
-                      <Button
+                      <AdaptiveButton
                         variant="secondary"
-                        size="md"
-                        isDisabled={selectedPkgs.size === 0 || isRunningDebloatAction}
+                        size="sm"
+                        disabled={selectedPkgs.size === 0 || isRunningDebloatAction}
                         onClick={() => handleDisableSelected()}
                         label={`Disable (${selectedPkgs.size})`}
                         icon={<Ban className="w-3.5 h-3.5" />}
-                        className="px-3 rounded-lg text-xs"
+                        className="h-8 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
                       />
 
-                      <Button
-                        variant="primary"
-                        size="md"
-                        isDisabled={selectedPkgs.size === 0 || isRunningDebloatAction}
-                        onClick={() => handleUninstallSelected()}
+                      <AdaptiveButton
+                        variant="danger"
+                        size="sm"
+                        disabled={selectedPkgs.size === 0 || isRunningDebloatAction}
+                        onClick={() => requestUninstallSelected()}
                         label={isRunningDebloatAction ? 'Applying...' : `Remove (${selectedPkgs.size})`}
                         icon={isRunningDebloatAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash className="w-3.5 h-3.5" />}
-                        className="px-3 rounded-lg text-xs"
+                        className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs shadow-sm"
                       />
                     </div>
                   </div>
@@ -715,7 +740,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                                   <button
                                     type="button"
                                     disabled={isRunningDebloatAction}
-                                    onClick={() => handleUninstallSelected([pkg.packageName])}
+                                    onClick={() => requestUninstallSelected([pkg.packageName])}
                                     className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-rose-500/10 hover:text-rose-600 dark:bg-[#232325] dark:hover:bg-rose-500/15 dark:hover:text-rose-400 border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] cursor-pointer transition-colors disabled:opacity-45"
                                   >
                                     Uninstall
@@ -754,7 +779,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                   desc: 'Pull DCIM Photos, Downloads & WhatsApp backups over authorized ADB onto PC'
                 }
               ].map((card) => (
-                <FluidScrollCard key={card.title} className="rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-2">
+                <FluidScrollCard key={card.title} className="dh-surface-card rounded-2xl dh-glass-chrome dh-floating-panel border p-5 flex flex-col gap-2">
                   <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">{card.phase}</span>
                   <h3 className="text-sm font-semibold text-neutral-900 dark:text-[#ededed]">{card.title}</h3>
                   <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">{card.desc}</p>
@@ -764,6 +789,83 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
           )}
         </div>
       </div>
+
+      {/* HIGH-RISK / BULK UNINSTALL SAFETY CONFIRMATION DIALOG */}
+      <FluidDialog
+        isOpen={Boolean(pendingUninstallTargets)}
+        onOpenChange={(open) => {
+          if (!open) setPendingUninstallTargets(null);
+        }}
+        width={430}
+        title="Confirm OEM Package Removal"
+        subtitle={`Removing ${(pendingUninstallTargets || []).length} package(s) for user 0`}
+        startContent={
+          <div className="w-8 h-8 rounded-lg bg-rose-500/12 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+            <Shield className="w-4 h-4" />
+          </div>
+        }
+        footer={
+          isClearWebGL ? (
+            <div className="w-full flex flex-col gap-2">
+              <AdaptiveSlideToConfirm
+                pendingLabel="Removing packages..."
+                successLabel="Removed"
+                onConfirm={async () => {
+                  const targets = pendingUninstallTargets;
+                  setPendingUninstallTargets(null);
+                  if (targets?.length) await handleUninstallSelected(targets);
+                }}
+              >
+                Slide to uninstall {(pendingUninstallTargets || []).length} package(s)
+              </AdaptiveSlideToConfirm>
+              <AdaptiveButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setPendingUninstallTargets(null)}
+                clearClassName="!w-full justify-center"
+              >
+                Cancel
+              </AdaptiveButton>
+            </div>
+          ) : (
+            <div className="flex items-center justify-end gap-2 w-full">
+              <AdaptiveButton
+                variant="secondary"
+                size="md"
+                onClick={() => setPendingUninstallTargets(null)}
+                className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-xs text-neutral-700 dark:text-[#ededed]"
+              >
+                Cancel
+              </AdaptiveButton>
+              <AdaptiveButton
+                variant="danger"
+                size="md"
+                onClick={() => {
+                  const targets = pendingUninstallTargets;
+                  setPendingUninstallTargets(null);
+                  if (targets?.length) handleUninstallSelected(targets);
+                }}
+                className="h-9 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs"
+              >
+                Confirm Uninstall ({(pendingUninstallTargets || []).length})
+              </AdaptiveButton>
+            </div>
+          )
+        }
+      >
+        <div className="flex flex-col gap-2 text-xs text-neutral-600 dark:text-[#a1a1a6]">
+          <p className="leading-relaxed">
+            This removes packages for user 0 (reversible via <span className="font-mono text-neutral-800 dark:text-[#ededed]">Restore</span> without root, though Optional OEM packages may provide vendor features).
+          </p>
+          <div className="max-h-32 overflow-y-auto rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.06] p-2 font-mono text-[11px] flex flex-col gap-1">
+            {(pendingUninstallTargets || []).map((pkg) => (
+              <div key={pkg} className="truncate text-neutral-800 dark:text-[#ededed]">
+                {pkg}
+              </div>
+            ))}
+          </div>
+        </div>
+      </FluidDialog>
     </div>
   );
 });

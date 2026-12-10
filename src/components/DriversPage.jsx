@@ -17,13 +17,21 @@ import {
   Smartphone,
   ArrowUpRight
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
-import { Switch } from '@astryxdesign/core/Switch';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
 import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
+import {
+  AdaptiveButton,
+  AdaptiveButtonGroup,
+  AdaptiveButtonGroupItem,
+  AdaptiveButtonGroupSeparator,
+  AdaptiveInput,
+  AdaptiveSwitch,
+  AdaptiveTabs
+} from './clear-glass';
+import { useLiquidGlass } from '../utils/liquidGlass';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -139,6 +147,7 @@ export const DriversPage = React.memo(function DriversPage({
   onInstallDrivers,
 }) {
   const { t } = useLanguage();
+  const { isClearWebGL } = useLiquidGlass();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'installed' | 'updates' | 'not_installed'
   const [soundEnabled, setSoundEnabled] = useState(() => haptic.isEnabled());
@@ -422,89 +431,127 @@ export const DriversPage = React.memo(function DriversPage({
 
           <div className="flex items-center gap-2">
             {/* Search Input */}
-            <div className="relative w-60 group">
-              <Search className="w-3.5 h-3.5 text-neutral-400 dark:text-[#85858b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-150 group-focus-within:text-neutral-700 dark:group-focus-within:text-[#ededed]" />
-              <input
-                type="text"
-                placeholder={t('drivers.searchPlaceholder')}
+            <div className="w-60">
+              <AdaptiveInput
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 pl-8 pr-7 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-lg text-xs text-neutral-900 dark:text-[#ededed] placeholder-neutral-400 dark:placeholder-[#85858b] focus:outline-none focus:border-emerald-600/60 dark:focus:border-emerald-500/60 transition-colors duration-150"
+                onChange={(val) => setSearchQuery(val)}
+                placeholder={t('drivers.searchPlaceholder')}
+                ariaLabel={t('drivers.searchPlaceholder')}
+                start={<Search className="w-3.5 h-3.5" />}
+                size="sm"
+                clearable
+                className="w-full"
               />
-              {searchQuery && (
-                <button 
-                  onClick={() => {
-                    haptic.tick();
-                    setSearchQuery('');
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-[#85858b] hover:text-neutral-700 dark:hover:text-[#ededed] cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
-            {/* Check GitHub Driver Updates Button */}
-            <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
-              <button
-                type="button"
-                onClick={() => {
-                  haptic.tick();
-                  onCheckDriverUpdates?.();
-                }}
-                disabled={isCheckingUpdates || isScanning || isInstalling}
-                className="h-9 px-3 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-xs font-medium text-neutral-700 dark:text-[#ededed] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
-              >
-                {isCheckingUpdates ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
-                )}
-                <span>{isCheckingUpdates ? 'Checking' : 'Check updates'}</span>
-              </button>
-            </CleanTooltip>
+            {isClearWebGL ? (
+              <AdaptiveButtonGroup ariaLabel="Driver catalog actions" material="clear" size="md">
+                <AdaptiveButtonGroupItem
+                  reveal={isCheckingUpdates ? 'Checking' : 'Updates'}
+                  disabled={isCheckingUpdates || isScanning || isInstalling}
+                  onClick={() => {
+                    haptic.tick();
+                    onCheckDriverUpdates?.();
+                  }}
+                >
+                  {isCheckingUpdates ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                  )}
+                </AdaptiveButtonGroupItem>
+                <AdaptiveButtonGroupSeparator />
+                <AdaptiveButtonGroupItem
+                  reveal="Rescan"
+                  disabled={isScanning || isInstalling}
+                  onClick={() => {
+                    haptic.tick();
+                    onScan?.();
+                  }}
+                >
+                  <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+                </AdaptiveButtonGroupItem>
+                <AdaptiveButtonGroupSeparator />
+                <AdaptiveButtonGroupItem
+                  reveal={soundEnabled ? 'Mute' : 'Audio'}
+                  active={soundEnabled}
+                  onClick={() => {
+                    const next = haptic.toggle();
+                    setSoundEnabled(next);
+                  }}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="w-4 h-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 stroke-[1.75]" />
+                  )}
+                </AdaptiveButtonGroupItem>
+              </AdaptiveButtonGroup>
+            ) : (
+              <>
+                {/* Check GitHub Driver Updates Button */}
+                <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic.tick();
+                      onCheckDriverUpdates?.();
+                    }}
+                    disabled={isCheckingUpdates || isScanning || isInstalling}
+                    className="h-9 px-3 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-xs font-medium text-neutral-700 dark:text-[#ededed] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                  >
+                    {isCheckingUpdates ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    <span>{isCheckingUpdates ? 'Checking' : 'Check updates'}</span>
+                  </button>
+                </CleanTooltip>
 
-            {/* Refresh Status Button */}
-            <CleanTooltip content="Re-scan DriverStore" placement="above">
-              <button
-                onClick={() => {
-                  haptic.tick();
-                  onScan?.();
-                }}
-                disabled={isScanning || isInstalling}
-                className="w-9 h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
-              </button>
-            </CleanTooltip>
+                {/* Refresh Status Button */}
+                <CleanTooltip content="Re-scan DriverStore" placement="above">
+                  <button
+                    onClick={() => {
+                      haptic.tick();
+                      onScan?.();
+                    }}
+                    disabled={isScanning || isInstalling}
+                    className="w-9 h-9 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-neutral-600 dark:text-[#a1a1a6] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={cn("w-4 h-4 stroke-[1.75]", isScanning && "animate-spin text-emerald-600 dark:text-emerald-400")} />
+                  </button>
+                </CleanTooltip>
 
-            {/* Tactile Audio Toggle */}
-            <CleanTooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
-              <button
-                onClick={() => {
-                  const next = haptic.toggle();
-                  setSoundEnabled(next);
-                }}
-                className={cn(
-                  "w-9 h-9 border rounded-lg transition-colors duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-center",
-                  soundEnabled 
-                    ? "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-emerald-600 dark:text-emerald-400 hover:bg-neutral-50 dark:hover:bg-[#232325]" 
-                    : "bg-[#f4f4f5] dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-400 dark:text-[#85858b] hover:bg-neutral-200/70 dark:hover:bg-[#232325]"
-                )}
-              >
-                {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 stroke-[1.75]" />
-                ) : (
-                  <VolumeX className="w-4 h-4 stroke-[1.75]" />
-                )}
-              </button>
-            </CleanTooltip>
+                {/* Tactile Audio Toggle */}
+                <CleanTooltip content={soundEnabled ? "Sound cues: On (Click to mute)" : "Sound cues: Muted (Click to enable)"} placement="above">
+                  <button
+                    onClick={() => {
+                      const next = haptic.toggle();
+                      setSoundEnabled(next);
+                    }}
+                    className={cn(
+                      "w-9 h-9 border rounded-lg transition-colors duration-150 cursor-pointer active:scale-[0.98] flex items-center justify-center",
+                      soundEnabled 
+                        ? "bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-emerald-600 dark:text-emerald-400 hover:bg-neutral-50 dark:hover:bg-[#232325]" 
+                        : "bg-[#f4f4f5] dark:bg-[#19191b] border-black/[0.06] dark:border-white/[0.06] text-neutral-400 dark:text-[#85858b] hover:bg-neutral-200/70 dark:hover:bg-[#232325]"
+                    )}
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="w-4 h-4 stroke-[1.75]" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 stroke-[1.75]" />
+                    )}
+                  </button>
+                </CleanTooltip>
+              </>
+            )}
           </div>
         </div>
 
         {/* OTA-STYLE DRIVER UPDATES BANNER */}
         {counts.updates > 0 ? (
-          <div className="bg-amber-500/[0.07] dark:bg-amber-500/[0.09] [backdrop-filter:blur(var(--dh-glass-blur,16px))_saturate(var(--dh-glass-saturate,150%))] border border-amber-500/25 rounded-xl px-4 py-3 flex items-center justify-between gap-4 transition-colors">
+          <div className="dh-surface-card bg-amber-500/[0.07] dark:bg-amber-500/[0.09] [backdrop-filter:blur(var(--dh-glass-blur,16px))_saturate(var(--dh-glass-saturate,150%))] border border-amber-500/25 rounded-xl px-4 py-3 flex items-center justify-between gap-4 transition-colors">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0 mt-0.5">
                 <Download className="w-4 h-4 text-amber-700 dark:text-amber-300" />
@@ -523,17 +570,19 @@ export const DriversPage = React.memo(function DriversPage({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <AdaptiveButton
+              variant="primary"
+              size="sm"
               onClick={handleUpdateAllDrivers}
               disabled={isInstalling}
-              className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shrink-0 cursor-pointer transition-colors active:scale-[0.98] disabled:opacity-50"
+              className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shrink-0"
+              clearClassName="!bg-amber-600 text-white shrink-0"
             >
               Update all ({counts.updates})
-            </button>
+            </AdaptiveButton>
           </div>
         ) : driverUpdateMeta?.checkedAt ? (
-          <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-white/70 dark:bg-[#19191b]/70 border border-black/[0.06] dark:border-white/[0.06] text-[11.5px] text-neutral-500 dark:text-[#85858b]">
+          <div className="dh-surface-card flex items-center justify-between px-3.5 py-2 rounded-lg bg-white/70 dark:bg-[#19191b]/70 border border-black/[0.06] dark:border-white/[0.06] text-[11.5px] text-neutral-500 dark:text-[#85858b]">
             <span className="flex items-center gap-2">
               <span className={cn('w-1.5 h-1.5 rounded-full', driverUpdateMeta.online ? 'bg-emerald-500' : 'bg-neutral-400')} />
               {driverUpdateMeta.online ? 'Synced with GitHub driver manifest' : 'Using offline bundled driver manifest'}
@@ -544,50 +593,104 @@ export const DriversPage = React.memo(function DriversPage({
           </div>
         ) : null}
 
-        {/* FILTER TABS (SHARED-ELEMENT LIQUID MORPH PILL) */}
-        <LayoutGroup id="drivers-filter-tabs">
-          <div className="relative flex items-center p-1 bg-[#f4f4f5] dark:bg-[#0f0f10] rounded-lg w-fit border border-black/[0.06] dark:border-white/[0.06] select-none transition-colors">
-            {[
-              { id: 'all', label: t('drivers.filterAll'), count: counts.all },
-              { id: 'installed', label: t('drivers.filterInstalled'), count: counts.installed },
-              { id: 'updates', label: t('drivers.filterUpdates'), count: counts.updates },
-              { id: 'not_installed', label: t('drivers.filterMissing'), count: counts.not_installed }
-            ].map(tab => {
-              const isActive = activeFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    if (activeFilter !== tab.id) haptic.tab();
-                    setActiveFilter(tab.id);
-                  }}
-                  className={cn(
-                    "relative h-7 px-3 rounded-md text-xs transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
-                    isActive
-                      ? "text-neutral-900 dark:text-[#ededed] font-medium"
-                      : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed]"
-                  )}
-                >
-                  {isActive && (
-                    <FluidMorphPill
-                      layoutId="drivers-filter-pill"
-                      className="absolute inset-0 bg-white dark:bg-[#232325] rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-black/[0.06] dark:border-white/[0.08] pointer-events-none"
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                  <span className={cn(
-                    "relative z-10 text-[11px] font-mono tabular-nums transition-colors",
-                    isActive
-                      ? "text-neutral-600 dark:text-[#a1a1a6]"
-                      : "text-neutral-400 dark:text-[#85858b]"
-                  )}>
-                    {tab.count}
+        {/* FILTER TABS (CLEAR GLASS MAGNIFYING LENS / FROSTED MORPH PILL) */}
+        {isClearWebGL ? (
+          <AdaptiveTabs
+            ariaLabel="Driver catalog filter"
+            size="sm"
+            value={activeFilter}
+            onChange={(tabId) => {
+              if (activeFilter !== tabId) haptic.tab();
+              setActiveFilter(tabId);
+            }}
+            options={[
+              {
+                value: 'all',
+                ariaLabel: `${t('drivers.filterAll')} ${counts.all}`,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{t('drivers.filterAll')}</span>
+                    <span className="text-[11px] font-mono tabular-nums opacity-70">{counts.all}</span>
                   </span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
+                )
+              },
+              {
+                value: 'installed',
+                ariaLabel: `${t('drivers.filterInstalled')} ${counts.installed}`,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{t('drivers.filterInstalled')}</span>
+                    <span className="text-[11px] font-mono tabular-nums opacity-70">{counts.installed}</span>
+                  </span>
+                )
+              },
+              {
+                value: 'updates',
+                ariaLabel: `${t('drivers.filterUpdates')} ${counts.updates}`,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{t('drivers.filterUpdates')}</span>
+                    <span className="text-[11px] font-mono tabular-nums opacity-70">{counts.updates}</span>
+                  </span>
+                )
+              },
+              {
+                value: 'not_installed',
+                ariaLabel: `${t('drivers.filterMissing')} ${counts.not_installed}`,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{t('drivers.filterMissing')}</span>
+                    <span className="text-[11px] font-mono tabular-nums opacity-70">{counts.not_installed}</span>
+                  </span>
+                )
+              }
+            ]}
+          />
+        ) : (
+          <LayoutGroup id="drivers-filter-tabs">
+            <div className="relative flex items-center p-1 bg-[#f4f4f5] dark:bg-[#0f0f10] rounded-lg w-fit border border-black/[0.06] dark:border-white/[0.06] select-none transition-colors">
+              {[
+                { id: 'all', label: t('drivers.filterAll'), count: counts.all },
+                { id: 'installed', label: t('drivers.filterInstalled'), count: counts.installed },
+                { id: 'updates', label: t('drivers.filterUpdates'), count: counts.updates },
+                { id: 'not_installed', label: t('drivers.filterMissing'), count: counts.not_installed }
+              ].map(tab => {
+                const isActive = activeFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => {
+                      if (activeFilter !== tab.id) haptic.tab();
+                      setActiveFilter(tab.id);
+                    }}
+                    className={cn(
+                      "relative h-7 px-3 rounded-md text-xs transition-colors duration-150 cursor-pointer flex items-center gap-1.5",
+                      isActive
+                        ? "text-neutral-900 dark:text-[#ededed] font-medium"
+                        : "text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed]"
+                    )}
+                  >
+                    {isActive && (
+                      <FluidMorphPill
+                        layoutId="drivers-filter-pill"
+                        className="absolute inset-0 bg-white dark:bg-[#232325] rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-black/[0.06] dark:border-white/[0.08] pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                    <span className={cn(
+                      "relative z-10 text-[11px] font-mono tabular-nums transition-colors",
+                      isActive
+                        ? "text-neutral-600 dark:text-[#a1a1a6]"
+                        : "text-neutral-400 dark:text-[#85858b]"
+                    )}>
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
+        )}
         </div>
       </div>
 
@@ -605,7 +708,7 @@ export const DriversPage = React.memo(function DriversPage({
                   initial={{ opacity: 0, scale: 0.95, y: 8 }}
                   animate={{ opacity: 1, scale: 1, y: 0, transition: DROPLET_SPRING }}
                   exit={{ opacity: 0, scale: 0.95, y: -6, transition: GLASS_EXIT }}
-                  className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2"
+                  className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-10 text-center flex flex-col items-center justify-center gap-2 my-2"
                 >
                   <AlertCircle className="w-6 h-6 text-neutral-400 dark:text-[#85858b]" />
                   <h4 className="text-sm font-medium text-neutral-800 dark:text-[#ededed]">{t('drivers.noDrivers')}</h4>
@@ -822,11 +925,12 @@ export const DriversPage = React.memo(function DriversPage({
         <div className="max-w-4xl mx-auto rounded-2xl dh-glass-chrome dh-floating-panel border px-5 py-3 transition-colors flex items-center justify-between gap-4">
           
           {/* Left: Restore Point Toggle */}
-          <div className="flex items-center gap-3 select-none">
-            <Switch
+          <div className="flex items-center gap-3 select-none overflow-visible">
+            <AdaptiveSwitch
               label={t('settings.restorePoint')}
               isLabelHidden
               size="sm"
+              checked={createRestorePoint}
               value={createRestorePoint}
               onChange={() => handleToggleRestorePoint()}
             />
@@ -841,24 +945,24 @@ export const DriversPage = React.memo(function DriversPage({
           </div>
 
           {/* Right: Selection Counter + Select All + Install Selected */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 overflow-visible">
             <span className="text-xs font-normal text-neutral-500 dark:text-[#85858b] tabular-nums">
               {selectedIds.size} selected
             </span>
 
-            <Button
+            <AdaptiveButton
               variant="secondary"
-              size="lg"
+              size="md"
               onClick={handleToggleSelectAll}
               label={isAllVisibleSelected ? 'Deselect all' : 'Select all'}
-              className="px-3.5 rounded-lg text-xs"
+              className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
             />
 
             <CleanTooltip content={selectedIds.size === 0 ? 'Select at least one package to install' : 'Install selected driver packages'} placement="above">
-              <Button
+              <AdaptiveButton
                 variant="primary"
-                size="lg"
-                isDisabled={selectedIds.size === 0 || isInstalling}
+                size="md"
+                disabled={selectedIds.size === 0 || isInstalling}
                 onClick={handleInstallSelected}
                 label={isInstalling ? 'Installing drivers' : t('dashboard.installSelected')}
                 icon={isInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
@@ -867,7 +971,11 @@ export const DriversPage = React.memo(function DriversPage({
                     {selectedIds.size}
                   </span>
                 ) : null}
-                className={cn("px-4 rounded-lg text-xs", isInstalling && "min-w-[168px]")}
+                className={cn(
+                  "h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm",
+                  isInstalling && "min-w-[168px]"
+                )}
+                clearClassName={isInstalling ? "min-w-[168px]" : ""}
               />
             </CleanTooltip>
           </div>

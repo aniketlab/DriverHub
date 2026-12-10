@@ -23,11 +23,17 @@ import {
   Minimize2,
   PackageImport
 } from 'pulsoicon-react';
-import { Button } from '@astryxdesign/core/Button';
-import { Switch } from '@astryxdesign/core/Switch';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import {
+  AdaptiveButton,
+  AdaptiveButtonGroup,
+  AdaptiveButtonGroupItem,
+  AdaptiveButtonGroupSeparator,
+  AdaptiveSwitch
+} from './clear-glass';
+import { useLiquidGlass } from '../utils/liquidGlass';
 import { haptic } from '../utils/soundEffects';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
@@ -105,6 +111,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   isActive = false
 }) {
   const { t } = useLanguage();
+  const { isClearWebGL } = useLiquidGlass();
   const [mirrorStatus, setMirrorStatus] = useState({
     ready: true,
     version: '5.0.1',
@@ -1000,66 +1007,111 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {mirrorStatus.capturesDir && (
-              <CleanTooltip content="Open screenshots folder" placement="below">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
-                  label="Captures"
-                  icon={<FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />}
-                  className="px-3 rounded-lg text-xs"
-                />
-              </CleanTooltip>
+            {isClearWebGL ? (
+              <AdaptiveButtonGroup ariaLabel="Mirror utilities" material="clear" size="md">
+                {mirrorStatus.capturesDir && (
+                  <>
+                    <AdaptiveButtonGroupItem
+                      reveal="Captures"
+                      title="Open screenshots folder"
+                      onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                    </AdaptiveButtonGroupItem>
+                    <AdaptiveButtonGroupSeparator />
+                  </>
+                )}
+                <AdaptiveButtonGroupItem
+                  reveal={isPickingFiles || dropStatus?.active ? 'Sending' : 'Send APK'}
+                  title={isAdmin
+                    ? 'Install .apk apps or push files to phone (recommended in Administrator mode)'
+                    : 'Select .apk packages to install or files to send to Downloads'}
+                  disabled={isPickingFiles || Boolean(dropStatus?.active)}
+                  onClick={handlePickFiles}
+                >
+                  {isPickingFiles || dropStatus?.active
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
+                    : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
+                </AdaptiveButtonGroupItem>
+                <AdaptiveButtonGroupSeparator />
+                <AdaptiveButtonGroupItem
+                  reveal="Pop Out"
+                  title="Launch in separate external scrcpy window"
+                  disabled={isBusy || !mirrorStatus.ready}
+                  onClick={() => handleToggleMirror(true)}
+                >
+                  <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                </AdaptiveButtonGroupItem>
+              </AdaptiveButtonGroup>
+            ) : (
+              <>
+                {mirrorStatus.capturesDir && (
+                  <CleanTooltip content="Open screenshots folder" placement="below">
+                    <button
+                      type="button"
+                      onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
+                      className="h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-xs font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>Captures</span>
+                    </button>
+                  </CleanTooltip>
+                )}
+
+                <CleanTooltip
+                  content={isAdmin
+                    ? 'Install .apk apps or push files to phone (recommended in Administrator mode)'
+                    : 'Select .apk packages to install or files to send to Downloads'}
+                  placement="below"
+                >
+                  <button
+                    type="button"
+                    disabled={isPickingFiles || Boolean(dropStatus?.active)}
+                    onClick={handlePickFiles}
+                    className="h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-xs font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                  >
+                    {isPickingFiles || dropStatus?.active
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
+                      : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
+                    <span>{isPickingFiles || dropStatus?.active ? 'Sending...' : 'Send APK / File'}</span>
+                  </button>
+                </CleanTooltip>
+
+                <CleanTooltip content="Launch in separate external scrcpy window" placement="below">
+                  <button
+                    type="button"
+                    disabled={isBusy || !mirrorStatus.ready}
+                    onClick={() => handleToggleMirror(true)}
+                    className="h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-xs font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Pop Out</span>
+                  </button>
+                </CleanTooltip>
+              </>
             )}
 
-            <CleanTooltip
-              content={isAdmin
-                ? 'Install .apk apps or push files to phone (recommended in Administrator mode)'
-                : 'Select .apk packages to install or files to send to Downloads'}
-              placement="below"
-            >
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={isPickingFiles || Boolean(dropStatus?.active)}
-                onClick={handlePickFiles}
-                label={isPickingFiles || dropStatus?.active ? 'Sending...' : 'Send APK / File'}
-                icon={isPickingFiles || dropStatus?.active
-                  ? <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[1.75]" />
-                  : <PackageImport className="w-3.5 h-3.5 stroke-[1.75]" />}
-                className="px-3 rounded-lg text-xs"
-              />
-            </CleanTooltip>
-
-            <CleanTooltip content="Launch in separate external scrcpy window" placement="below">
-              <Button
-                variant="secondary"
-                size="lg"
-                isDisabled={isBusy || !mirrorStatus.ready}
-                onClick={() => handleToggleMirror(true)}
-                label="Pop Out"
-                icon={<ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />}
-                className="px-3 rounded-lg text-xs"
-              />
-            </CleanTooltip>
-
-            <Button
-              variant={mirrorStatus.running ? 'secondary' : 'primary'}
-              size="lg"
-              isDisabled={isBusy || (!mirrorStatus.ready && !mirrorStatus.running)}
+            <AdaptiveButton
+              variant={mirrorStatus.running ? 'danger' : 'primary'}
+              size="md"
+              disabled={isBusy || (!mirrorStatus.ready && !mirrorStatus.running)}
               onClick={() => handleToggleMirror(false)}
               label={mirrorStatus.running ? 'Stop Mirror' : 'Start Mirror'}
               icon={
                 isBusy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : mirrorStatus.running ? (
-                  <Square className="w-3.5 h-3.5 text-rose-500" />
+                  <Square className={cn('w-3.5 h-3.5', !isClearWebGL && 'text-rose-500')} />
                 ) : (
                   <Play className="w-3.5 h-3.5" />
                 )
               }
-              className="px-4 rounded-lg text-xs"
+              className={cn(
+                'h-9 px-4 rounded-lg text-xs',
+                mirrorStatus.running
+                  ? 'bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-800 dark:text-[#ededed]'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+              )}
             />
           </div>
         </div>
@@ -1095,23 +1147,25 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
                 </span>
                 <CleanTooltip content={isExpandedStage ? 'Exit full view (Esc)' : 'Expand full view'} placement="below">
-                  <button
-                    type="button"
+                  <AdaptiveButton
+                    variant={isExpandedStage ? 'primary' : 'secondary'}
+                    size="sm"
                     onClick={() => {
                       haptic.tick();
                       setIsExpandedStage(v => !v);
                     }}
                     aria-label={isExpandedStage ? 'Exit full view' : 'Expand full view'}
+                    icon={isExpandedStage ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                     className={cn(
-                      'h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-sans font-medium transition-colors cursor-pointer',
+                      'h-6 px-2 rounded-md border text-[10.5px] font-sans font-medium',
                       isExpandedStage
                         ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
                         : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed]'
                     )}
+                    clearClassName="!h-6 !px-2.5 !text-[11px]"
                   >
-                    {isExpandedStage ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
-                    <span>{isExpandedStage ? 'Exit' : 'Full'}</span>
-                  </button>
+                    {isExpandedStage ? 'Exit' : 'Full'}
+                  </AdaptiveButton>
                 </CleanTooltip>
               </div>
             </div>
@@ -1224,87 +1278,161 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             </div>
 
             {/* Hardware Navigation Strip */}
-            <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06]">
-              {[
-                { id: 'back', label: 'Back', Icon: ArrowLeft },
-                { id: 'home', label: 'Home', Icon: Home },
-                { id: 'recents', label: 'Recents', Icon: Layers },
-                { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
-                { id: 'volume_up', label: 'Vol+', Icon: Volume2 }
-              ].map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => handleSendKey(btn.id, btn.label)}
-                  disabled={!isAdbReady}
-                  className="h-7 px-1.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
-                >
-                  <btn.Icon className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
-                  <span>{btn.label}</span>
-                </button>
-              ))}
+            <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06] overflow-visible">
+              {isClearWebGL ? (
+                <AdaptiveButtonGroup ariaLabel="Phone hardware controls" material="clear" size="sm">
+                  {[
+                    { id: 'back', label: 'Back', Icon: ArrowLeft },
+                    { id: 'home', label: 'Home', Icon: Home },
+                    { id: 'recents', label: 'Recents', Icon: Layers },
+                    { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
+                    { id: 'volume_up', label: 'Vol+', Icon: Volume2 }
+                  ].map((btn) => (
+                    <AdaptiveButtonGroupItem
+                      key={btn.id}
+                      reveal={btn.label}
+                      disabled={!isAdbReady}
+                      onClick={() => handleSendKey(btn.id, btn.label)}
+                    >
+                      <btn.Icon className="w-3.5 h-3.5 stroke-[1.75]" />
+                    </AdaptiveButtonGroupItem>
+                  ))}
 
-              <CleanTooltip content="Click: lock/wake · Hold: Power menu" placement="above">
-                <button
-                  type="button"
-                  onPointerDown={handlePowerPointerDown}
-                  onPointerUp={handlePowerPointerUp}
-                  onPointerLeave={clearPowerHoldTimer}
-                  onPointerCancel={clearPowerHoldTimer}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleSendKey('power', 'Power');
-                    }
-                  }}
-                  disabled={!isAdbReady}
-                  className={cn(
-                    'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]',
-                    isPowerHolding
-                      ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                  <AdaptiveButtonGroupSeparator />
+
+                  <AdaptiveButtonGroupItem
+                    reveal={isPowerHolding ? 'Hold...' : 'Power'}
+                    title="Click: lock/wake · Hold: Power menu"
+                    active={isPowerHolding}
+                    disabled={!isAdbReady}
+                    onPointerDown={handlePowerPointerDown}
+                    onPointerUp={handlePowerPointerUp}
+                    onPointerLeave={clearPowerHoldTimer}
+                    onPointerCancel={clearPowerHoldTimer}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSendKey('power', 'Power');
+                      }
+                    }}
+                  >
+                    <Power className={cn('w-3.5 h-3.5 stroke-[1.75]', isPowerHolding && 'text-emerald-600 dark:text-emerald-400')} />
+                  </AdaptiveButtonGroupItem>
+
+                  {embeddedLive && (
+                    <AdaptiveButtonGroupItem
+                      reveal="Rotate"
+                      active={isRotateHighlighted}
+                      onClick={handleRotate}
+                    >
+                      <DeviceRotate className={cn('w-3.5 h-3.5 stroke-[1.75]', isRotateHighlighted && 'text-emerald-600 dark:text-emerald-400')} />
+                    </AdaptiveButtonGroupItem>
                   )}
-                >
-                  <Power className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
-                  <span>{isPowerHolding ? 'Hold...' : 'Power'}</span>
-                </button>
-              </CleanTooltip>
 
-              {embeddedLive && (
-                <button
-                  type="button"
-                  onClick={handleRotate}
-                  className={cn(
-                    'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]',
-                    isRotateHighlighted
-                      ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                  <AdaptiveButtonGroupItem
+                    reveal="Shot"
+                    disabled={!isAdbReady || isCapturing}
+                    onClick={handleCaptureScreenshot}
+                  >
+                    {isCapturing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5 stroke-[1.75]" />}
+                  </AdaptiveButtonGroupItem>
+
+                  {isExpandedStage && mirrorStatus.running && (
+                    <>
+                      <AdaptiveButtonGroupSeparator />
+                      <AdaptiveButtonGroupItem
+                        reveal="Stop"
+                        onClick={() => handleToggleMirror(false)}
+                      >
+                        <Square className="w-3 h-3 text-rose-500" />
+                      </AdaptiveButtonGroupItem>
+                    </>
                   )}
-                >
-                  <DeviceRotate className={cn('w-3 h-3 stroke-[1.75]', isRotateHighlighted ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]')} />
-                  <span>Rotate</span>
-                </button>
-              )}
+                </AdaptiveButtonGroup>
+              ) : (
+                <>
+                  {[
+                    { id: 'back', label: 'Back', Icon: ArrowLeft },
+                    { id: 'home', label: 'Home', Icon: Home },
+                    { id: 'recents', label: 'Recents', Icon: Layers },
+                    { id: 'volume_down', label: 'Vol-', Icon: Volume1 },
+                    { id: 'volume_up', label: 'Vol+', Icon: Volume2 }
+                  ].map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => handleSendKey(btn.id, btn.label)}
+                      disabled={!isAdbReady}
+                      className="h-7 px-1.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                    >
+                      <btn.Icon className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                      <span>{btn.label}</span>
+                    </button>
+                  ))}
 
-              <button
-                type="button"
-                onClick={handleCaptureScreenshot}
-                disabled={!isAdbReady || isCapturing}
-                className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
-              >
-                {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
-                <span>Shot</span>
-              </button>
+                  <CleanTooltip content="Click: lock/wake · Hold: Power menu" placement="above">
+                    <button
+                      type="button"
+                      onPointerDown={handlePowerPointerDown}
+                      onPointerUp={handlePowerPointerUp}
+                      onPointerLeave={clearPowerHoldTimer}
+                      onPointerCancel={clearPowerHoldTimer}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSendKey('power', 'Power');
+                        }
+                      }}
+                      disabled={!isAdbReady}
+                      className={cn(
+                        'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]',
+                        isPowerHolding
+                          ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                      )}
+                    >
+                      <Power className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />
+                      <span>{isPowerHolding ? 'Hold...' : 'Power'}</span>
+                    </button>
+                  </CleanTooltip>
 
-              {isExpandedStage && mirrorStatus.running && (
-                <button
-                  type="button"
-                  onClick={() => handleToggleMirror(false)}
-                  className="h-7 px-2 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/15 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
-                >
-                  <Square className="w-2.5 h-2.5" />
-                  <span>Stop</span>
-                </button>
+                  {embeddedLive && (
+                    <button
+                      type="button"
+                      onClick={handleRotate}
+                      className={cn(
+                        'h-7 px-1.5 rounded-lg border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]',
+                        isRotateHighlighted
+                          ? 'bg-emerald-600/12 dark:bg-emerald-500/18 border-emerald-600/35 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed]'
+                      )}
+                    >
+                      <DeviceRotate className={cn('w-3 h-3 stroke-[1.75]', isRotateHighlighted ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]')} />
+                      <span>Rotate</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleCaptureScreenshot}
+                    disabled={!isAdbReady || isCapturing}
+                    className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                  >
+                    {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
+                    <span>Shot</span>
+                  </button>
+
+                  {isExpandedStage && mirrorStatus.running && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMirror(false)}
+                      className="h-7 px-2 rounded-lg bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/15 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
+                    >
+                      <Square className="w-2.5 h-2.5" />
+                      <span>Stop</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -1313,7 +1441,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-4">
             {dropStatus?.active && (
-              <div className="rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">
+              <div className="dh-surface-card rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
@@ -1381,7 +1509,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                       disabled={isBusy}
                       onClick={() => handleSelectPreset(item.id)}
                       className={cn(
-                        'text-left p-2.5 rounded-xl border transition-colors cursor-pointer disabled:opacity-60',
+                        'dh-surface-card text-left p-2.5 rounded-xl border transition-all cursor-pointer disabled:opacity-60 active:scale-[0.98]',
                         active
                           ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                           : 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#a1a1a6] hover:border-black/[0.16] dark:hover:border-white/[0.16]'
@@ -1395,7 +1523,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
             </div>
 
-            <div className="flex flex-col divide-y divide-black/[0.06] dark:divide-white/[0.06] border-t border-b border-black/[0.06] dark:border-white/[0.06]">
+            <div className="flex flex-col divide-y divide-black/[0.06] dark:divide-white/[0.06] border-t border-b border-black/[0.06] dark:border-white/[0.06] overflow-visible">
               {[
                 {
                   label: 'Turn phone screen off',
@@ -1416,15 +1544,16 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   onChange: handleToggleAudio
                 }
               ].map((opt) => (
-                <div key={opt.label} className="py-3 flex items-center justify-between gap-3">
+                <div key={opt.label} className="py-3 flex items-center justify-between gap-3 overflow-visible">
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">{opt.label}</div>
                     <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">{opt.desc}</div>
                   </div>
-                  <Switch
+                  <AdaptiveSwitch
                     label={opt.label}
                     isLabelHidden
                     size="sm"
+                    checked={opt.checked}
                     value={opt.checked}
                     onChange={(val) => {
                       haptic.tick();
@@ -1436,13 +1565,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             </div>
 
             {embeddedLive && (
-              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-600/10 border border-emerald-600/20 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+              <div className="dh-surface-card px-3.5 py-2.5 rounded-xl bg-emerald-600/10 border border-emerald-600/20 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
                 Click or drag inside the phone display to tap &amp; swipe, scroll mouse wheel to scroll apps, type on PC keyboard, or press Ctrl+V to paste clipboard text.
               </div>
             )}
 
             {/* Engine Card */}
-            <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 flex flex-col gap-2.5">
+            <div className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <TvMinimalPlay className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1481,21 +1610,23 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 </div>
               )}
 
-              <button
-                type="button"
+              <AdaptiveButton
+                variant="secondary"
+                size="sm"
                 onClick={handleSyncEngine}
                 disabled={isSyncingEngine}
-                className="h-8 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
-              >
-                {isSyncingEngine ? (
+                className="h-8 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-neutral-700 dark:text-[#ededed]"
+                clearClassName="!w-full justify-center"
+                icon={isSyncingEngine ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
                 ) : mirrorStatus.ready ? (
                   <RefreshCw className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
                 ) : (
                   <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
-                <span>{mirrorStatus.ready ? 'Check for scrcpy updates' : 'Download scrcpy engine'}</span>
-              </button>
+              >
+                {mirrorStatus.ready ? 'Check for scrcpy updates' : 'Download scrcpy engine'}
+              </AdaptiveButton>
             </div>
             </div>
           </div>
