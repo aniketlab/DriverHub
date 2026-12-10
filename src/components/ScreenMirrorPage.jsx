@@ -80,6 +80,22 @@ function concatUint8(a, b) {
   return out;
 }
 
+function formatTransferBytes(bytes) {
+  const val = Number(bytes) || 0;
+  if (val < 1024) return `${val} B`;
+  if (val < 1024 * 1024) return `${(val / 1024).toFixed(0)} KB`;
+  if (val < 1024 * 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(val / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatTransferEta(secs) {
+  if (!Number.isFinite(secs) || secs <= 0) return '';
+  if (secs < 60) return `${secs}s left`;
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}m ${String(s).padStart(2, '0')}s left`;
+}
+
 export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   deviceStatus,
   isAdmin = false,
@@ -857,6 +873,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       const summary = parts.join(' & ') || 'Transfer completed cleanly';
       addLog?.('success', summary);
       onNotifyToast?.({ uniqueID: 'mirror-drop-ok', type: 'success', body: summary });
+    } else if (res?.cancelled) {
+      addLog?.('info', 'File transfer cancelled.');
+      onNotifyToast?.({ uniqueID: 'mirror-drop-cancel', type: 'info', body: 'File transfer cancelled' });
     } else {
       const msg = res?.error || fallbackErr;
       addLog?.('warning', msg);
@@ -1132,20 +1151,33 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   </div>
                 )}
 
-                {/* Drag & Drop Install / Push Overlay */}
-                {(isDragOver || dropStatus?.active) && (
+                {/* Drag-over target ONLY (never covers mirrored screen once file transfer starts) */}
+                {isDragOver && (
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#061811]/88 backdrop-blur-sm border-2 border-dashed border-emerald-400/70 rounded-[17px] text-center px-4 gap-2.5 pointer-events-none">
                     <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
-                      {dropStatus?.active ? <Loader2 className="w-5 h-5 animate-spin" /> : <PackageImport className="w-5 h-5" />}
+                      <PackageImport className="w-5 h-5" />
                     </div>
-                    <div className="text-xs font-semibold text-white">
-                      {dropStatus?.active ? dropStatus.statusText : 'Drop APK to Install'}
-                    </div>
+                    <div className="text-xs font-semibold text-white">Drop APK to Install</div>
                     <p className="text-[10.5px] text-emerald-200/80 leading-snug">
-                      {dropStatus?.active
-                        ? `Item ${dropStatus.current} of ${dropStatus.total}`
-                        : 'Any non-APK file pushes to /sdcard/Download'}
+                      Any non-APK file pushes to /sdcard/Download without interrupting mirror
                     </p>
+                  </div>
+                )}
+
+                {/* Non-blocking Corner Progress Pill when Full View (expanded) is active */}
+                {isExpandedStage && dropStatus?.active && (
+                  <div className="absolute top-2.5 right-2.5 z-30 w-64 max-w-[calc(100%-20px)] rounded-xl bg-black/75 backdrop-blur-md border border-emerald-400/35 px-3 py-2 text-white shadow-lg">
+                    <div className="flex items-center justify-between gap-2 text-[10.5px] font-medium min-w-0">
+                      <span className="truncate min-w-0 text-emerald-300" title={dropStatus.fileName}>{dropStatus.fileName}</span>
+                      <span className="shrink-0 font-mono tabular-nums">{dropStatus.percent || 0}%</span>
+                    </div>
+                    <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden my-1.5">
+                      <div className="h-full bg-emerald-400 transition-[width] duration-200" style={{ width: `${dropStatus.percent || 0}%` }} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono tabular-nums text-neutral-300">
+                      <span>{formatTransferBytes(dropStatus.transferredBytes)} / {formatTransferBytes(dropStatus.totalBytes)}</span>
+                      <span>{dropStatus.speedBps > 0 ? `${formatTransferBytes(dropStatus.speedBps)}/s` : 'Starting...'}</span>
+                    </div>
                   </div>
                 )}
 
@@ -1277,9 +1309,64 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             </div>
           </div>
 
-          {/* RIGHT PANEL: QUALITY PRESETS + TOGGLES + ENGINE SYNC */}
+          {/* RIGHT PANEL: TRANSFER CARD + QUALITY PRESETS + TOGGLES + ENGINE SYNC */}
           <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-4">
+            {dropStatus?.active && (
+              <div className="rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                          {dropStatus.kind === 'apk' ? 'Installing APK' : 'Sending to Downloads'}
+                        </span>
+                        <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-neutral-600 dark:text-[#a1a1a6]">
+                          Item {dropStatus.current} of {dropStatus.total}
+                        </span>
+                      </div>
+                      <p
+                        title={dropStatus.fileName}
+                        className="text-xs font-medium text-neutral-900 dark:text-[#ededed] break-all line-clamp-2 mt-0.5 leading-snug"
+                      >
+                        {dropStatus.fileName}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => window.electronAPI?.cancelMirrorTransfer?.()}
+                    className="shrink-0 h-6 px-2 rounded-md bg-rose-500/10 hover:bg-rose-500/18 border border-rose-500/25 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+
+                <div className="w-full h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-[width] duration-200"
+                    style={{ width: `${Math.max(2, dropStatus.percent || 0)}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums text-neutral-600 dark:text-[#a1a1a6] flex-wrap">
+                  <span>
+                    <strong className="text-emerald-700 dark:text-emerald-300 font-semibold">{dropStatus.percent || 0}%</strong>
+                    {dropStatus.totalBytes > 0 && (
+                      <> · {formatTransferBytes(dropStatus.transferredBytes)} / {formatTransferBytes(dropStatus.totalBytes)} ({formatTransferBytes(Math.max(0, dropStatus.totalBytes - (dropStatus.transferredBytes || 0)))} left)</>
+                    )}
+                  </span>
+                  <span className="text-neutral-700 dark:text-[#d4d4d8]">
+                    {dropStatus.speedBps > 0 ? `${formatTransferBytes(dropStatus.speedBps)}/s` : 'Starting...'}
+                    {dropStatus.etaSeconds ? ` · ${formatTransferEta(dropStatus.etaSeconds)}` : ''}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div>
               <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed] mb-2">
                 Stream quality presets

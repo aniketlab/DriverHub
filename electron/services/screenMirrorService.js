@@ -47,6 +47,7 @@ const MSG_TYPE_SET_DISPLAY_POWER = 10;
 const MSG_TYPE_ROTATE_DEVICE = 11;
 
 let activeSession = null;
+let activeTransferState = null;
 let pendingStopPromise = null;
 let rotatePromiseLock = Promise.resolve();
 let recoveryAttemptedSerial = null;
@@ -1842,10 +1843,27 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
   }
 }
 
+function shellQuoteAndroid(str) {
+  return `'${String(str || '').replace(/'/g, "'\\''")}'`;
+}
+
+export function cancelMirrorTransfer() {
+  if (!activeTransferState) return { success: false };
+  activeTransferState.cancelled = true;
+  const proc = activeTransferState.proc;
+  if (proc && proc.pid) {
+    try { proc.kill(); } catch {}
+    if (process.platform === 'win32') {
+      execFile('taskkill', ['/F', '/PID', String(proc.pid)], { timeout: 2000, windowsHide: true }, () => {});
+    }
+  }
+  return { success: true };
+}
+
 /**
  * Handle files dragged & dropped onto Screen Mirror:
  * - `.apk` files install cleanly onto the device (`adb install -r`)
- * - All other files push directly into `/sdcard/Download/` with Android MediaScanner notification
+ * - All other files push directly into `/sdcard/Download/` with live byte/speed telemetry and MediaScanner scan
  */
 export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
   const sendDropProgress = (payload) => {
@@ -1855,6 +1873,9 @@ export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
       } catch {}
     }
   };
+
+  const transferState = { cancelled: false, proc: null };
+  activeTransferState = transferState;
 
   try {
     const cleanPaths = (Array.isArray(filePaths) ? filePaths : [filePaths])
@@ -1883,26 +1904,73 @@ export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
     let pushedCount = 0;
 
     for (let i = 0; i < cleanPaths.length; i++) {
+      if (transferState.cancelled) break;
       const fp = cleanPaths[i];
       const base = path.basename(fp);
       const isApk = /\.apk$/i.test(base);
+      let totalBytes = 0;
+      try {
+        totalBytes = fs.statSync(fp).size || 0;
+      } catch {}
 
-      sendDropProgress({
-        active: true,
-        current: i + 1,
-        total: cleanPaths.length,
-        fileName: base,
-        kind: isApk ? 'apk' : 'file',
-        statusText: isApk ? `Installing ${base}...` : `Sending ${base} to Downloads...`
-      });
+      const emitFileProgress = (patch = {}) => {
+        sendDropProgress({
+          active: true,
+          current: i + 1,
+          total: cleanPaths.length,
+          fileName: base,
+          kind: isApk ? 'apk' : 'file',
+          totalBytes,
+          transferredBytes: 0,
+          percent: 0,
+          speedBps: 0,
+          etaSeconds: null,
+          statusText: isApk ? `Installing ${base}...` : `Sending to Downloads...`,
+          ...patch
+        });
+      };
+
+      emitFileProgress();
 
       if (isApk) {
         try {
-          const { stdout, stderr } = await execFilePromise(
-            adb,
-            ['-s', adbCheck.serial, 'install', '-r', fp],
-            { timeout: 120000, maxBuffer: 4 * 1024 * 1024 }
-          );
+          const startedAt = Date.now();
+          const { stdout, stderr } = await new Promise((resolve, reject) => {
+            const proc = spawn(adb, ['-s', adbCheck.serial, 'install', '-r', fp], { windowsHide: true });
+            transferState.proc = proc;
+            let outBuf = '';
+            let errBuf = '';
+            let done = false;
+            const apkTimer = setInterval(() => {
+              if (done || transferState.cancelled) return;
+              const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
+              const pct = Math.min(92, Math.round(15 + Math.min(1, elapsedSec / 10) * 75));
+              emitFileProgress({ percent: pct, statusText: 'Installing APK on phone...' });
+            }, 400);
+            proc.stdout?.on('data', (d) => { outBuf += d.toString(); });
+            proc.stderr?.on('data', (d) => { errBuf += d.toString(); });
+            proc.on('error', (err) => {
+              if (done) return;
+              done = true;
+              clearInterval(apkTimer);
+              reject(err);
+            });
+            proc.on('close', (code) => {
+              if (done) return;
+              done = true;
+              clearInterval(apkTimer);
+              transferState.proc = null;
+              if (transferState.cancelled) {
+                return reject(new Error('Transfer cancelled by user.'));
+              }
+              if (code === 0 || /success/i.test(outBuf + errBuf)) {
+                resolve({ stdout: outBuf, stderr: errBuf });
+              } else {
+                reject(new Error(`${errBuf || outBuf || `adb install exited with code ${code}`}`.trim()));
+              }
+            });
+          });
+          emitFileProgress({ transferredBytes: totalBytes, percent: 100 });
           const combined = `${stdout || ''} ${stderr || ''}`.trim();
           const ok = /success/i.test(combined);
           if (ok) {
@@ -1913,31 +1981,115 @@ export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
           }
           results.push({ fileName: base, kind: 'apk', success: ok, message: combined || (ok ? 'Installed' : 'Install failed') });
         } catch (err) {
-          const msg = `${err.stderr || err.stdout || err.message}`.trim();
+          const msg = formatFriendlyMirrorError(err);
           appendLog(`APK install error (${base}): ${msg}`);
           results.push({ fileName: base, kind: 'apk', success: false, message: msg });
         }
       } else {
+        const safeRemoteName = base.replace(/[\r\n]/g, '_');
+        const remotePath = `/sdcard/Download/${safeRemoteName}`;
+        const quotedRemote = shellQuoteAndroid(remotePath);
         try {
-          const safeRemoteName = base.replace(/[\r\n]/g, '_');
-          const remotePath = `/sdcard/Download/${safeRemoteName}`;
-          const { stdout, stderr } = await execFilePromise(
-            adb,
-            ['-s', adbCheck.serial, 'push', fp, remotePath],
-            { timeout: 120000, maxBuffer: 4 * 1024 * 1024 }
-          );
+          const startedAt = Date.now();
+          let lastSampleAt = startedAt;
+          let lastSampleBytes = 0;
+          let smoothSpeedBps = 0;
+          let statPending = false;
+
+          const { stdout, stderr } = await new Promise((resolve, reject) => {
+            const proc = spawn(adb, ['-s', adbCheck.serial, 'push', fp, remotePath], { windowsHide: true });
+            transferState.proc = proc;
+            let outBuf = '';
+            let errBuf = '';
+            let done = false;
+
+            const statTimer = setInterval(() => {
+              if (done || transferState.cancelled || statPending || Date.now() - startedAt < 280) return;
+              statPending = true;
+              execFile(
+                adb,
+                ['-s', adbCheck.serial, 'shell', `stat -c %s ${quotedRemote} 2>/dev/null || wc -c < ${quotedRemote} 2>/dev/null`],
+                { timeout: 1400, windowsHide: true },
+                (err, statOut) => {
+                  statPending = false;
+                  if (done || transferState.cancelled || err || !statOut) return;
+                  const written = parseInt(String(statOut).trim(), 10);
+                  if (!Number.isFinite(written) || written < 0) return;
+                  const now = Date.now();
+                  const cappedWritten = totalBytes > 0 ? Math.min(totalBytes, written) : written;
+                  const dt = Math.max(0.05, (now - lastSampleAt) / 1000);
+                  const dBytes = Math.max(0, cappedWritten - lastSampleBytes);
+                  const instantBps = dBytes / dt;
+                  const avgBps = cappedWritten / Math.max(0.1, (now - startedAt) / 1000);
+                  smoothSpeedBps = smoothSpeedBps > 0
+                    ? (smoothSpeedBps * 0.45 + (instantBps > 0 ? instantBps : avgBps) * 0.55)
+                    : (instantBps > 0 ? instantBps : avgBps);
+                  lastSampleAt = now;
+                  lastSampleBytes = cappedWritten;
+
+                  const pct = totalBytes > 0 ? Math.min(99, Math.round((cappedWritten / totalBytes) * 100)) : 0;
+                  const remainingBytes = totalBytes > 0 ? Math.max(0, totalBytes - cappedWritten) : 0;
+                  const etaSeconds = smoothSpeedBps > 1024 && remainingBytes > 0
+                    ? Math.max(1, Math.ceil(remainingBytes / smoothSpeedBps))
+                    : null;
+
+                  emitFileProgress({
+                    transferredBytes: cappedWritten,
+                    percent: pct,
+                    speedBps: Math.round(smoothSpeedBps),
+                    etaSeconds
+                  });
+                }
+              );
+            }, 350);
+
+            proc.stdout?.on('data', (d) => { outBuf += d.toString(); });
+            proc.stderr?.on('data', (d) => { errBuf += d.toString(); });
+            proc.on('error', (err) => {
+              if (done) return;
+              done = true;
+              clearInterval(statTimer);
+              transferState.proc = null;
+              reject(err);
+            });
+            proc.on('close', (code) => {
+              if (done) return;
+              done = true;
+              clearInterval(statTimer);
+              transferState.proc = null;
+              if (transferState.cancelled) {
+                execFilePromise(adb, ['-s', adbCheck.serial, 'shell', `rm -f ${quotedRemote} 2>/dev/null || true`], { timeout: 2000, windowsHide: true }).catch(() => {});
+                return reject(new Error('Transfer cancelled by user.'));
+              }
+              if (code === 0) {
+                resolve({ stdout: outBuf, stderr: errBuf });
+              } else {
+                reject(new Error(`${errBuf || outBuf || `adb push exited with code ${code}`}`.trim()));
+              }
+            });
+          });
+
+          const totalSec = Math.max(0.01, (Date.now() - startedAt) / 1000);
+          emitFileProgress({
+            transferredBytes: totalBytes,
+            percent: 100,
+            speedBps: totalBytes > 0 ? Math.round(totalBytes / totalSec) : 0,
+            etaSeconds: 0
+          });
+
           try {
+            const quotedUri = shellQuoteAndroid(`file://${remotePath}`);
             await execFilePromise(
               adb,
-              ['-s', adbCheck.serial, 'shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', `file://${remotePath}`],
-              { timeout: 5000 }
+              ['-s', adbCheck.serial, 'shell', `am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d ${quotedUri}`],
+              { timeout: 5000, windowsHide: true }
             );
           } catch {}
           pushedCount++;
           appendLog(`Sent file to ${remotePath}`);
           results.push({ fileName: base, kind: 'file', success: true, remotePath, message: `${stdout || stderr || 'Sent cleanly'}`.trim() });
         } catch (err) {
-          const msg = `${err.stderr || err.stdout || err.message}`.trim();
+          const msg = formatFriendlyMirrorError(err);
           appendLog(`File push error (${base}): ${msg}`);
           results.push({ fileName: base, kind: 'file', success: false, message: msg });
         }
@@ -1950,6 +2102,7 @@ export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
     const anyOk = results.some(r => r.success);
     return {
       success: anyOk,
+      cancelled: Boolean(transferState.cancelled),
       total: results.length,
       installedCount,
       pushedCount,
@@ -1959,6 +2112,10 @@ export async function handleDroppedMirrorFiles(filePaths = [], sender = null) {
   } catch (err) {
     sendDropProgress({ active: false });
     return { success: false, error: err.message };
+  } finally {
+    if (activeTransferState === transferState) {
+      activeTransferState = null;
+    }
   }
 }
 

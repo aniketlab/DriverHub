@@ -24,6 +24,7 @@ import {
   setMirrorAudio,
   setOnMirrorActiveChanged,
   handleDroppedMirrorFiles,
+  cancelMirrorTransfer,
   captureMirrorScreenshot,
   syncScrcpyOnline
 } from './services/screenMirrorService.js';
@@ -753,6 +754,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:drop-files', async (event, filePaths) => {
     return await handleDroppedMirrorFiles(filePaths, event.sender);
+  });
+
+  ipcMain.handle('mirror:cancel-transfer', () => {
+    return cancelMirrorTransfer();
   });
 
   ipcMain.handle('mirror:pick-files', async (event) => {
