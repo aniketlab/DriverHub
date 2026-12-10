@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">Driver Hub — Liquid Glass App Icon</title>
+  <defs>
+    <radialGradient id="g-ambient" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4ADE80" stop-opacity="0.42"/>
+      <stop offset="58%" stop-color="#10B981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="g-back-base" x1="56" y1="48" x2="456" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#65F542"/>
+      <stop offset="38%" stop-color="#1EC956"/>
+      <stop offset="76%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+
+    <linearGradient id="g-back-orb" x1="70" y1="56" x2="380" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9EFF5E"/>
+      <stop offset="52%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.32"/>
+    </linearGradient>
+
+    <linearGradient id="g-glass-veil" x1="48" y1="48" x2="464" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="34%" stop-color="#DCFCE7" stop-opacity="0.12"/>
+      <stop offset="72%" stop-color="#10B981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#022C22" stop-opacity="0.30"/>
+    </linearGradient>
+
+    <linearGradient id="g-glass-sheen" x1="56" y1="52" x2="420" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36"/>
+      <stop offset="20%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#A7F3D0" stop-opacity="0.20"/>
+    </linearGradient>
+
+    <!-- Balanced crystal border rim around all 4 edges -->
+    <linearGradient id="g-glass-border" x1="48" y1="48" x2="464" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.94"/>
+      <stop offset="28%" stop-color="#ECFCCB" stop-opacity="0.68"/>
+      <stop offset="68%" stop-color="#6EE7B7" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.84"/>
+    </linearGradient>
+
+    <linearGradient id="g-glyph-fill" x1="-105" y1="-93" x2="112" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="72%" stop-color="#F0FDF4"/>
+      <stop offset="100%" stop-color="#DCFCE7"/>
+    </linearGradient>
+
+    <linearGradient id="g-phone-screen" x1="44" y1="-8" x2="96" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+
+    <filter id="f-ambient" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+
+    <filter id="f-tile-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#022C22" flood-opacity="0.30"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#16A34A" flood-opacity="0.22"/>
+    </filter>
+
+    <filter id="f-frost" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+
+    <filter id="f-bevel" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+
+    <filter id="f-glyph-shadow" x="-35%" y="-35%" width="170%" height="170%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#064E3B" flood-opacity="0.30"/>
+    </filter>
+
+    <clipPath id="clip-sq">
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z"/>
+    </clipPath>
+  </defs>
+
+  <circle cx="256" cy="256" r="218" fill="url(#g-ambient)" filter="url(#f-ambient)"/>
+
+  <!-- Symmetrical Dead-Centered Liquid Glass Squircle -->
+  <g filter="url(#f-tile-shadow)">
+    <g clip-path="url(#clip-sq)">
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="url(#g-back-base)"/>
+
+      <g filter="url(#f-frost)" opacity="0.90">
+        <path d="M 156.6 49.0 L 319.4 49.0 C 379.5 49.0 423.0 92.5 423.0 152.6 L 423.0 315.4 C 423.0 375.5 379.5 419.0 319.4 419.0 L 156.6 419.0 C 96.5 419.0 53.0 375.5 53.0 315.4 L 53.0 152.6 C 53.0 92.5 96.5 49.0 156.6 49.0 Z" fill="url(#g-back-orb)"/>
+      </g>
+
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="url(#g-glass-veil)"/>
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="url(#g-glass-sheen)"/>
+
+      <!-- Sleek crisp bevels (10px instead of bloated 18px) so Left & Right rim visual width matches! -->
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-opacity="0.48"
+            transform="translate(3, 3)" filter="url(#f-bevel)"/>
+      <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="none" stroke="#022C22" stroke-width="12" stroke-opacity="0.24"
+            transform="translate(-4, -4)" filter="url(#f-bevel)"/>
+
+      <path d="M 165.6 50.5 L 346.4 50.5 C 413.2 50.5 461.5 98.8 461.5 165.6 L 461.5 346.4 C 461.5 413.2 413.2 461.5 346.4 461.5 L 165.6 461.5 C 98.8 461.5 50.5 413.2 50.5 346.4 L 50.5 165.6 C 50.5 98.8 98.8 50.5 165.6 50.5 Z" fill="none" stroke="#A7F3D0" stroke-width="3" stroke-opacity="0.34"/>
+    </g>
+
+    <path d="M 164.5 48.0 L 347.5 48.0 C 415.1 48.0 464.0 96.9 464.0 164.5 L 464.0 347.5 C 464.0 415.1 415.1 464.0 347.5 464.0 L 164.5 464.0 C 96.9 464.0 48.0 415.1 48.0 347.5 L 48.0 164.5 C 48.0 96.9 96.9 48.0 164.5 48.0 Z" fill="none" stroke="url(#g-glass-border)" stroke-width="2.8"/>
+  </g>
+
+  <!-- Optically Mass-Balanced Monitor + Smartphone Glyph -->
+  <g transform="translate(256.0, 256.0)" filter="url(#f-glyph-shadow)" opacity="0.98">
+    <g stroke="url(#g-glyph-fill)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <!-- Monitor L-frame: x=[-94..+34], y=[-82..+16] (compact horizontal footprint) -->
+      <path d="M 34 -48 V -62 A 20 20 0 0 0 14 -82 H -74 A 20 20 0 0 0 -94 -62 V -4 A 20 20 0 0 0 -74 16 H -14"
+            stroke-width="22"/>
+      <!-- Stand neck & foot centered directly under Monitor screen (x=-30) -->
+      <path d="M -30 16 V 56" stroke-width="22"/>
+      <path d="M -62 58 H 2" stroke-width="22"/>
+    </g>
+
+    <!-- Slightly bolder Smartphone on right: x=[+28..+112], y=[-26..+96] (equalizes optical pixel mass!) -->
+    <rect x="28" y="-26" width="84" height="122" rx="21"
+          fill="url(#g-glyph-fill)" stroke="#FFFFFF" stroke-opacity="0.98" stroke-width="1.5"/>
+    <rect x="44" y="-8" width="52" height="82" rx="11" fill="url(#g-phone-screen)"/>
+    <rect x="59" y="1" width="22" height="5" rx="2.5" fill="#A7F3D0" fill-opacity="0.95"/>
+  </g>
+
+</svg>
