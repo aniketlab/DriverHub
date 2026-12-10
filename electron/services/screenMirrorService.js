@@ -47,8 +47,21 @@ const MSG_TYPE_SET_DISPLAY_POWER = 10;
 const MSG_TYPE_ROTATE_DEVICE = 11;
 
 let activeSession = null;
+let pendingStopPromise = null;
 let rotatePromiseLock = Promise.resolve();
 let recoveryAttemptedSerial = null;
+let onMirrorActiveChangedCb = null;
+
+export function setOnMirrorActiveChanged(cb) {
+  onMirrorActiveChangedCb = typeof cb === 'function' ? cb : null;
+}
+
+function setMirrorActiveState(active) {
+  setMonitorMirrorActive(active);
+  try {
+    onMirrorActiveChangedCb?.(Boolean(active));
+  } catch {}
+}
 
 function readPendingPhoneState() {
   try {
@@ -299,24 +312,68 @@ function readLocalScrcpyVersion(dirPath) {
   return '5.0.1';
 }
 
-async function queryAuthorizedAdbDevice() {
+async function queryAuthorizedAdbDevice({ allowReconnect = false } = {}) {
   const adb = getAdbPath();
-  const { stdout } = await execFilePromise(adb, ['devices', '-l'], { timeout: 4000 });
-  const lines = String(stdout || '')
-    .split(/\r?\n/)
-    .map(l => l.trim())
-    .filter(l => l && !l.startsWith('List of devices'));
+  const checkOnce = async () => {
+    const { stdout } = await execFilePromise(adb, ['devices', '-l'], { timeout: 4000, windowsHide: true });
+    const lines = String(stdout || '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(l => l && !l.startsWith('List of devices'));
 
-  const online = lines.find(l => /\s+device(\s|$)/.test(l));
-  if (!online) {
+    const online = lines.find(l => /\s+device(\s|$)/.test(l));
+    if (online) {
+      return { ok: true, serial: online.split(/\s+/)[0] };
+    }
     const unauthorized = lines.find(l => /\s+unauthorized(\s|$)/.test(l));
     if (unauthorized) {
-      return { ok: false, reason: 'USB Debugging prompt pending on your phone screen — tap Allow.' };
+      return { ok: false, state: 'unauthorized', reason: 'USB Debugging prompt pending on your phone screen — tap Allow.' };
     }
-    return { ok: false, reason: 'No authorized ADB device detected. Enable USB Debugging and connect via USB.' };
+    const offline = lines.find(l => /\s+offline(\s|$)/.test(l));
+    return {
+      ok: false,
+      state: offline ? 'offline' : 'missing',
+      reason: offline
+        ? 'Phone ADB went offline. Toggle USB Debugging off & on or reconnect USB cable.'
+        : 'No authorized ADB device detected. Enable USB Debugging and connect via USB.'
+    };
+  };
+
+  const first = await checkOnce();
+  if (first.ok || !allowReconnect || first.state === 'unauthorized') {
+    return first;
   }
-  const serial = online.split(/\s+/)[0];
-  return { ok: true, serial };
+
+  // Only on explicit Start/Restart/Pop-Out: attempt one non-destructive adb reconnect if device dropped offline
+  await execFilePromise(adb, ['reconnect', 'offline'], { timeout: 2200, windowsHide: true }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 450));
+  return await checkOnce();
+}
+
+async function cleanupStaleScrcpyServerOnDevice(adb, serial) {
+  if (!serial) return;
+  try {
+    const { stdout } = await execFilePromise(
+      adb,
+      ['-s', serial, 'shell', 'ps -A -o PID,ARGS 2>/dev/null || ps'],
+      { timeout: 1500, windowsHide: true }
+    );
+    const pids = String(stdout || '')
+      .split(/\r?\n/)
+      .filter((line) => line.includes('com.genymobile.scrcpy.Server'))
+      .map((line) => {
+        const match = line.trim().match(/^(\d+)\s+/) || line.trim().match(/^\S+\s+(\d+)\s+/);
+        return match ? match[1] : null;
+      })
+      .filter((pid) => pid && /^\d+$/.test(pid));
+    if (pids.length > 0) {
+      await execFilePromise(adb, ['-s', serial, 'shell', 'kill', '-9', ...pids], {
+        timeout: 1500,
+        windowsHide: true
+      }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 140));
+    }
+  } catch {}
 }
 
 let cachedRefreshRate = { serial: null, hz: null, ts: 0 };
@@ -376,11 +433,11 @@ function emitMirrorState(sender) {
   }
 }
 
-function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55, intervalMs = 80) {
+function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55, intervalMs = 80, isCancelled = null) {
   return new Promise((resolve, reject) => {
     let tries = 0;
     const attempt = () => {
-      if (activeSession?.aborted) {
+      if ((isCancelled && isCancelled()) || activeSession?.aborted) {
         return reject(new Error('Mirror session cancelled.'));
       }
       tries++;
@@ -391,7 +448,7 @@ function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55
         if (settled) return;
         settled = true;
         try { sock.destroy(); } catch {}
-        if (tries >= attempts || activeSession?.aborted) {
+        if (tries >= attempts || (isCancelled && isCancelled()) || activeSession?.aborted) {
           return reject(err || new Error('Timed out waiting for scrcpy-server video stream handshake.'));
         }
         setTimeout(attempt, intervalMs);
@@ -417,11 +474,11 @@ function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55
   });
 }
 
-function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, intervalMs = 85) {
+function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, intervalMs = 85, isCancelled = null) {
   return new Promise((resolve, reject) => {
     let tries = 0;
     const attempt = () => {
-      if (activeSession?.aborted) {
+      if ((isCancelled && isCancelled()) || activeSession?.aborted) {
         return reject(new Error('Mirror session cancelled.'));
       }
       tries++;
@@ -431,7 +488,7 @@ function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, interva
         if (settled) return;
         settled = true;
         try { sock.destroy(); } catch {}
-        if (tries >= attempts || activeSession?.aborted) {
+        if (tries >= attempts || (isCancelled && isCancelled()) || activeSession?.aborted) {
           return reject(err || new Error('Timed out connecting to scrcpy-server socket.'));
         }
         setTimeout(attempt, intervalMs);
@@ -690,7 +747,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy-server binary is missing. Click Check for scrcpy updates to fetch it.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice().catch((err) => ({ ok: false, reason: err.message }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: err.message }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
@@ -698,6 +755,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   await stopMirrorSession(sender);
 
   const adb = getAdbPath();
+  await cleanupStaleScrcpyServerOnDevice(adb, adbCheck.serial);
   const serverVersion = readLocalScrcpyVersion(assets.dir);
   const refreshRateHz = await queryDeviceRefreshRateHz(adbCheck.serial);
   const preset = options.preset || 'hd';
@@ -708,7 +766,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   const localPort = await getFreeTcpPort();
   const socketName = `scrcpy_${scid}`;
 
-  setMonitorMirrorActive(true);
+  setMirrorActiveState(true);
   mirrorSessionInfo = {
     running: true,
     mode: 'embedded',
@@ -816,10 +874,11 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
 
     // Connect Video socket first and probe dummy byte, then connect Control socket in server accept order
-    const { sock: videoSocket, firstChunk } = await connectVideoSocketWithDummyByte(localPort, '127.0.0.1', 55, 80);
+    const isCancelled = () => activeSession !== sessionObj || sessionObj.aborted;
+    const { sock: videoSocket, firstChunk } = await connectVideoSocketWithDummyByte(localPort, '127.0.0.1', 55, 80, isCancelled);
     sessionObj.videoSocket = videoSocket;
 
-    const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65);
+    const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65, isCancelled);
     controlSocket.on('error', () => {});
     sessionObj.controlSocket = controlSocket;
 
@@ -925,13 +984,14 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy.exe is missing.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice().catch((err) => ({ ok: false, reason: err.message }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: err.message }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
 
   const hadActive = Boolean(activeSession);
   await stopMirrorSession(sender);
+  await cleanupStaleScrcpyServerOnDevice(getAdbPath(), adbCheck.serial);
   if (hadActive) {
     await new Promise((r) => setTimeout(r, 220));
   }
@@ -961,7 +1021,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
 
   const launchAttempt = (allowAudio, maxFpsOverride = null) => new Promise((resolve) => {
     const args = buildArgs(allowAudio, maxFpsOverride);
-    setMonitorMirrorActive(true);
+    setMirrorActiveState(true);
     mirrorSessionInfo = {
       running: true,
       mode: 'popout',
@@ -988,7 +1048,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
         env: { ...process.env, ADB: getAdbPath() }
       });
     } catch (spawnErr) {
-      setMonitorMirrorActive(false);
+      setMirrorActiveState(false);
       activeSession = null;
       mirrorSessionInfo.running = false;
       mirrorSessionInfo.lastError = spawnErr.message;
@@ -1033,7 +1093,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     child.on('error', (err) => {
       const friendly = formatFriendlyMirrorError(err);
       if (activeSession === sessionObj) {
-        setMonitorMirrorActive(false);
+        setMirrorActiveState(false);
         mirrorSessionInfo.running = false;
         mirrorSessionInfo.audioActive = false;
         mirrorSessionInfo.pid = null;
@@ -1053,7 +1113,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
 
       if (!settled) {
         if (activeSession === sessionObj) {
-          setMonitorMirrorActive(false);
+          setMirrorActiveState(false);
           mirrorSessionInfo.running = false;
           mirrorSessionInfo.audioActive = false;
           mirrorSessionInfo.pid = null;
@@ -1071,7 +1131,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
       }
 
       if (activeSession === sessionObj) {
-        setMonitorMirrorActive(false);
+        setMirrorActiveState(false);
         mirrorSessionInfo.running = false;
         mirrorSessionInfo.audioActive = false;
         mirrorSessionInfo.pid = null;
@@ -1166,104 +1226,117 @@ function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = fal
  * Stop active embedded or pop-out mirror session cleanly and restore phone screen/orientation synchronously.
  */
 export async function stopMirrorSession(sender = null) {
-  const session = activeSession;
-  const targetSender = sender || session?.sender || null;
-  activeSession = null;
-  setMonitorMirrorActive(false);
+  if (pendingStopPromise) {
+    await pendingStopPromise.catch(() => {});
+  }
 
-  const pendingState = readPendingPhoneState();
-  const cleanupTasks = [];
-  let restoreAttempted = false;
+  const runStop = async () => {
+    const session = activeSession;
+    const targetSender = sender || session?.sender || null;
+    activeSession = null;
+    setMirrorActiveState(false);
 
-  if (session) {
-    if (session.healthTimer) {
-      clearInterval(session.healthTimer);
-      session.healthTimer = null;
-    }
-    if (session.audioTimer) {
-      clearTimeout(session.audioTimer);
-      session.audioTimer = null;
-    }
-    session.aborted = true;
+    const pendingState = readPendingPhoneState();
+    const cleanupTasks = [];
+    let restoreAttempted = false;
 
-    const hadScreenOff = Boolean(mirrorSessionInfo.options?.turnScreenOff || pendingState?.turnScreenOff);
-    if (session.controlSocket && !session.controlSocket.destroyed && hadScreenOff) {
-      cleanupTasks.push(new Promise((resolve) => {
-        try {
-          session.controlSocket.write(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, 1]), () => {
-            setTimeout(resolve, 60);
-          });
-          setTimeout(resolve, 140);
-        } catch {
-          resolve();
-        }
-      }));
-    }
+    if (session) {
+      if (session.healthTimer) {
+        clearInterval(session.healthTimer);
+        session.healthTimer = null;
+      }
+      if (session.audioTimer) {
+        clearTimeout(session.audioTimer);
+        session.audioTimer = null;
+      }
+      session.aborted = true;
 
-    // Destroy sockets first so scrcpy-server / scrcpy.exe can begin clean socket EOF shutdown before process termination
-    try { session?.controlSocket?.destroy(); } catch {}
-    try { session?.videoSocket?.destroy(); } catch {}
+      const hadScreenOff = Boolean(mirrorSessionInfo.options?.turnScreenOff || pendingState?.turnScreenOff);
+      if (session.controlSocket && !session.controlSocket.destroyed && hadScreenOff) {
+        cleanupTasks.push(new Promise((resolve) => {
+          try {
+            session.controlSocket.write(Buffer.from([MSG_TYPE_SET_DISPLAY_POWER, 1]), () => {
+              setTimeout(resolve, 60);
+            });
+            setTimeout(resolve, 140);
+          } catch {
+            resolve();
+          }
+        }));
+      }
 
-    for (const proc of [session.audioProc, session.serverProc]) {
-      if (proc && proc.pid) {
-        try { proc.kill(); } catch {}
-        if (process.platform === 'win32') {
-          cleanupTasks.push(
-            execFilePromise('taskkill', ['/F', '/PID', String(proc.pid)], {
-              timeout: 2000,
-              windowsHide: true
-            }).catch(() => {})
-          );
+      // Destroy sockets first so scrcpy-server / scrcpy.exe can begin clean socket EOF shutdown before process termination
+      try { session?.controlSocket?.destroy(); } catch {}
+      try { session?.videoSocket?.destroy(); } catch {}
+
+      for (const proc of [session.audioProc, session.serverProc]) {
+        if (proc && proc.pid) {
+          try { proc.kill(); } catch {}
+          if (process.platform === 'win32') {
+            cleanupTasks.push(
+              execFilePromise('taskkill', ['/F', '/PID', String(proc.pid)], {
+                timeout: 2000,
+                windowsHide: true
+              }).catch(() => {})
+            );
+          }
         }
       }
-    }
 
-    const needRestoreRot = Boolean(session.rotationOverrideActive || pendingState?.rotationOverrideActive);
-    if (session.serial && (needRestoreRot || hadScreenOff)) {
+      const needRestoreRot = Boolean(session.rotationOverrideActive || pendingState?.rotationOverrideActive);
+      if (session.serial && (needRestoreRot || hadScreenOff)) {
+        restoreAttempted = true;
+        const initRot = session.initialDisplayRotation || pendingState?.initialDisplayRotation;
+        cleanupTasks.push(
+          restorePhoneDisplayState(session.serial, needRestoreRot ? initRot : null, {
+            wakeDisplay: hadScreenOff
+          })
+        );
+      }
+
+      if (session.localPort && session.serial) {
+        cleanupTasks.push(
+          execFilePromise(getAdbPath(), ['-s', session.serial, 'forward', '--remove', `tcp:${session.localPort}`], {
+            timeout: 2000,
+            windowsHide: true
+          }).catch(() => {})
+        );
+      }
+    } else if (pendingState?.serial) {
       restoreAttempted = true;
-      const initRot = session.initialDisplayRotation || pendingState?.initialDisplayRotation;
       cleanupTasks.push(
-        restorePhoneDisplayState(session.serial, needRestoreRot ? initRot : null, {
-          wakeDisplay: hadScreenOff
-        })
+        restorePhoneDisplayState(
+          pendingState.serial,
+          pendingState.rotationOverrideActive ? pendingState.initialDisplayRotation : null,
+          { wakeDisplay: Boolean(pendingState.turnScreenOff) }
+        )
       );
     }
 
-    if (session.localPort && session.serial) {
-      cleanupTasks.push(
-        execFilePromise(getAdbPath(), ['-s', session.serial, 'forward', '--remove', `tcp:${session.localPort}`], {
-          timeout: 2000,
-          windowsHide: true
-        }).catch(() => {})
-      );
+    if (cleanupTasks.length > 0) {
+      await Promise.allSettled(cleanupTasks);
     }
-  } else if (pendingState?.serial) {
-    restoreAttempted = true;
-    cleanupTasks.push(
-      restorePhoneDisplayState(
-        pendingState.serial,
-        pendingState.rotationOverrideActive ? pendingState.initialDisplayRotation : null,
-        { wakeDisplay: Boolean(pendingState.turnScreenOff) }
-      )
-    );
-  }
 
-  if (cleanupTasks.length > 0) {
-    await Promise.allSettled(cleanupTasks);
-  }
+    try { session?.controlSocket?.destroy(); } catch {}
+    try { session?.videoSocket?.destroy(); } catch {}
+    if (!restoreAttempted) {
+      clearPendingPhoneState();
+    }
 
-  try { session?.controlSocket?.destroy(); } catch {}
-  try { session?.videoSocket?.destroy(); } catch {}
-  if (!restoreAttempted) {
-    clearPendingPhoneState();
-  }
+    mirrorSessionInfo.running = false;
+    mirrorSessionInfo.audioActive = false;
+    mirrorSessionInfo.pid = null;
+    mirrorSessionInfo.startedAt = null;
+    emitMirrorState(targetSender);
+    return { success: true, ...mirrorSessionInfo };
+  };
 
-  mirrorSessionInfo.running = false;
-  mirrorSessionInfo.audioActive = false;
-  mirrorSessionInfo.pid = null;
-  mirrorSessionInfo.startedAt = null;
-  emitMirrorState(targetSender);
-  return { success: true, ...mirrorSessionInfo };
+  pendingStopPromise = runStop();
+  try {
+    return await pendingStopPromise;
+  } finally {
+    pendingStopPromise = null;
+  }
 }
 
 /**
@@ -1704,15 +1777,41 @@ export async function sendMirrorKey(keyName) {
 }
 
 /**
- * Capture a crisp PNG frame from live embedded canvas when mirroring (0 USB/ADB overhead),
- * or fall back to ADB screencap when idle / Pop-Out mode.
+ * Capture full native lossless display resolution PNG via `adb -s <serial> exec-out screencap -p` first,
+ * falling back seamlessly to live embedded <canvas> PNG only if ADB screenshot fails/times out.
  */
 export async function captureMirrorScreenshot(canvasDataUrl = null) {
   try {
     let pngBuffer = null;
     let outputDataUrl = null;
+    let adbErr = null;
 
-    if (typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,')) {
+    try {
+      const adb = getAdbPath();
+      let serial = activeSession?.serial || null;
+      if (!serial) {
+        const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+        if (adbCheck.ok) serial = adbCheck.serial;
+      }
+      if (!serial) {
+        throw new Error('No authorized ADB device detected.');
+      }
+      const { stdout } = await execFilePromise(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], {
+        encoding: 'buffer',
+        maxBuffer: 25 * 1024 * 1024,
+        timeout: 5500,
+        windowsHide: true
+      });
+      if (!stdout || stdout.length < 100) {
+        throw new Error('Empty screenshot buffer returned by device.');
+      }
+      pngBuffer = stdout;
+      outputDataUrl = `data:image/png;base64,${stdout.toString('base64')}`;
+    } catch (err) {
+      adbErr = err;
+    }
+
+    if (!pngBuffer && typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,')) {
       const b64 = canvasDataUrl.slice('data:image/png;base64,'.length);
       const decoded = Buffer.from(b64, 'base64');
       if (decoded.length > 100) {
@@ -1722,24 +1821,7 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
     }
 
     if (!pngBuffer) {
-      const adb = getAdbPath();
-      let serial = activeSession?.serial || null;
-      if (!serial) {
-        const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
-        if (adbCheck.ok) serial = adbCheck.serial;
-      }
-      const adbArgs = serial ? ['-s', serial, 'exec-out', 'screencap', '-p'] : ['exec-out', 'screencap', '-p'];
-      const { stdout } = await execFilePromise(adb, adbArgs, {
-        encoding: 'buffer',
-        maxBuffer: 25 * 1024 * 1024,
-        timeout: 8000,
-        windowsHide: true
-      });
-      if (!stdout || stdout.length < 100) {
-        throw new Error('Empty screenshot buffer returned by device.');
-      }
-      pngBuffer = stdout;
-      outputDataUrl = `data:image/png;base64,${stdout.toString('base64')}`;
+      throw adbErr || new Error('Could not capture device screenshot.');
     }
 
     if (!fs.existsSync(CAPTURES_DIR)) {

@@ -137,6 +137,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const fpsTimestampsRef = useRef([]);
   const lastFpsUpdateRef = useRef(0);
   const lastFrameAtRef = useRef(0);
+  const isStartingRef = useRef(false);
   const prevLandscapeRef = useRef(false);
   const lastToastedErrRef = useRef(null);
   const onNotifyToastRef = useRef(onNotifyToast);
@@ -313,7 +314,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           lastToastedErrRef.current = null;
         }
         if (!next.running) {
-          resetDecoder();
+          if (!isStartingRef.current) {
+            resetDecoder();
+          }
           if (next.lastError && lastToastedErrRef.current !== next.lastError) {
             lastToastedErrRef.current = next.lastError;
             onNotifyToastRef.current?.({
@@ -414,11 +417,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         e.preventDefault();
       }
     };
+    const handleVisibilityRecovery = () => {
+      if (!document.hidden && decoderRef.current?.state === 'configured' && decoderRef.current.decodeQueueSize > 15) {
+        try {
+          decoderRef.current.flush().catch(() => {});
+        } catch {}
+      }
+    };
     window.addEventListener('dragover', preventWindowDropNav);
     window.addEventListener('drop', preventWindowDropNav);
+    document.addEventListener('visibilitychange', handleVisibilityRecovery);
     return () => {
       window.removeEventListener('dragover', preventWindowDropNav);
       window.removeEventListener('drop', preventWindowDropNav);
+      document.removeEventListener('visibilitychange', handleVisibilityRecovery);
       api?.removeMirrorListeners?.();
       resetDecoder();
     };
@@ -494,6 +506,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         resetDecoder();
         addLog?.('info', 'Screen Mirror session stopped.');
       } else {
+        isStartingRef.current = true;
         lastToastedErrRef.current = null;
         setCapturedPreview(null);
         resetDecoder();
@@ -519,6 +532,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         }
       }
     } finally {
+      isStartingRef.current = false;
       setIsBusy(false);
     }
   };
@@ -673,7 +687,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const restartMirrorWithOptions = async (overrides = {}) => {
     if (isBusy) return;
     setIsBusy(true);
+    isStartingRef.current = true;
     try {
+      lastToastedErrRef.current = null;
       setCapturedPreview(null);
       resetDecoder();
       const nextOpts = {
@@ -691,6 +707,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         onNotifyToast?.({ uniqueID: 'mirror-error', type: 'warning', body: res.error });
       }
     } finally {
+      isStartingRef.current = false;
       setIsBusy(false);
     }
   };

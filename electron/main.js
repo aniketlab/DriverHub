@@ -22,6 +22,7 @@ import {
   sendDisplayPower,
   sendRotateDevice,
   setMirrorAudio,
+  setOnMirrorActiveChanged,
   handleDroppedMirrorFiles,
   captureMirrorScreenshot,
   syncScrcpyOnline
@@ -199,7 +200,7 @@ function createWindow() {
 
   mainWindow.on('show', () => {
     emitWindowActivityState();
-    triggerMonitorRefreshOnWake();
+    if (!hasMirrorCleanupPending()) triggerMonitorRefreshOnWake();
   });
 
   mainWindow.on('hide', () => {
@@ -212,16 +213,25 @@ function createWindow() {
 
   mainWindow.on('restore', () => {
     emitWindowActivityState();
-    triggerMonitorRefreshOnWake();
+    if (!hasMirrorCleanupPending()) triggerMonitorRefreshOnWake();
   });
 
   mainWindow.on('focus', () => {
     emitWindowActivityState();
-    triggerMonitorRefreshOnWake();
+    if (!hasMirrorCleanupPending()) triggerMonitorRefreshOnWake();
   });
 
   mainWindow.on('blur', () => {
     emitWindowActivityState();
+  });
+
+  // Prevent Chromium from throttling WebCodecs / IPC video decoding when user minimizes or Alt-Tabs during Screen Mirror
+  setOnMirrorActiveChanged((active) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.webContents.setBackgroundThrottling(!active);
+      } catch {}
+    }
   });
 
   // Event-driven Windows USB PnP arrival/removal hook (WM_DEVICECHANGE = 0x0219)

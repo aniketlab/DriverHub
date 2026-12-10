@@ -35,16 +35,18 @@ function clearEvalTimer() {
 
 function evaluatePowerMode() {
   clearEvalTimer();
+
+  // Keep active foreground/background locks (Mirroring, Scanning, Installing) awake even when minimized or unfocused
+  if (busyLocks.size > 0) {
+    applyPowerMode('active');
+    return;
+  }
+
   const docHidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
   const isHidden = docHidden || windowState.minimized || !windowState.visible;
 
   if (isHidden) {
     applyPowerMode('eco');
-    return;
-  }
-
-  if (busyLocks.size > 0) {
-    applyPowerMode('active');
     return;
   }
 
