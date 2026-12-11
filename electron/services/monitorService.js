@@ -114,6 +114,7 @@ const fastbootCache = new Map(); // serial -> { product, manufacturer, unlocked,
 const adbStaticCache = new Map(); // serial -> { androidVersion, bootloaderState }
 const adbDynamicCache = new Map(); // serial -> { batteryInfo, storageInfo, lastChecked }
 const adbShellCooldown = new Map(); // serial -> timestamp until next shell probe after timeout
+const adbShellFailCount = new Map(); // serial -> consecutive shell timeout count for exponential backoff
 
 function getConfiguredPlatformToolsDir() {
   try {
@@ -437,6 +438,7 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
               );
               const text = String(shOut || '');
               adbShellCooldown.delete(serial);
+              adbShellFailCount.delete(serial);
 
               if (needStatic) {
                 const relMatch = text.match(/__DH_REL__([^\r\n]*)/);
@@ -488,10 +490,13 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
                 adbDynamicCache.set(serial, { batteryInfo, storageInfo, lastChecked: now });
               }
             } catch (shellErr) {
-              // Back off briefly if locked device adbd does not reply to shell within 3.5s
-              adbShellCooldown.set(serial, now + 10000);
-              logMirrorDiag('ADB_MON', `monitor shell timed out/failed -> 10s cooldown`, {
+              const failCount = (adbShellFailCount.get(serial) || 0) + 1;
+              adbShellFailCount.set(serial, failCount);
+              const backoffMs = failCount === 1 ? 10000 : failCount === 2 ? 25000 : 45000;
+              adbShellCooldown.set(serial, now + backoffMs);
+              logMirrorDiag('ADB_MON', `monitor shell timed out/failed -> ${Math.round(backoffMs / 1000)}s backoff`, {
                 serial,
+                failCount,
                 error: shellErr?.message || String(shellErr)
               });
             }

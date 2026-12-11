@@ -753,9 +753,11 @@ function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
       '--no-video',
       '--no-control',
       '--no-window',
+      '--no-cleanup',
       '--audio-source=output',
       '--audio-bit-rate=128K',
-      '--audio-buffer=35',
+      '--audio-buffer=65',
+      '--audio-output-buffer=8',
       '--serial',
       sessionObj.serial
     ], {
@@ -763,6 +765,11 @@ function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
       windowsHide: true,
       env: { ...process.env, ADB: adb }
     });
+    if (audioProc.pid && os.constants?.priority?.PRIORITY_ABOVE_NORMAL !== undefined) {
+      try {
+        os.setPriority(audioProc.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
+      } catch {}
+    }
     sessionObj.audioProc = audioProc;
     mirrorSessionInfo.audioActive = true;
     appendLog('Audio forwarding active -> routing phone sound to PC speakers.');
@@ -1203,7 +1210,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     if (options.turnScreenOff) args.push('--turn-screen-off');
     if (options.stayAwake !== false) args.push('--stay-awake');
     if (!allowAudio) args.push('--no-audio');
-    else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=35');
+    else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=65', '--audio-output-buffer=8');
     if (options.alwaysOnTop) args.push('--always-on-top');
     if (adbCheck.serial) args.push('--serial', adbCheck.serial);
     return args;
@@ -1237,6 +1244,11 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
         windowsHide: true,
         env: { ...process.env, ADB: getAdbPath() }
       });
+      if (child.pid && os.constants?.priority?.PRIORITY_ABOVE_NORMAL !== undefined) {
+        try {
+          os.setPriority(child.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
+        } catch {}
+      }
     } catch (spawnErr) {
       setMirrorActiveState(false);
       activeSession = null;

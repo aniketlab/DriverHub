@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeTheme } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeTheme, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -70,7 +70,26 @@ app.setName('Driver Hub');
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.driverhub.app');
 }
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 let mainWindow = null;
+let mirrorPowerBlockerId = null;
+
+function setMirrorPowerBlocker(active) {
+  try {
+    if (active) {
+      if (mirrorPowerBlockerId === null || !powerSaveBlocker.isStarted(mirrorPowerBlockerId)) {
+        mirrorPowerBlockerId = powerSaveBlocker.start('prevent-app-suspension');
+      }
+    } else if (mirrorPowerBlockerId !== null) {
+      if (powerSaveBlocker.isStarted(mirrorPowerBlockerId)) {
+        powerSaveBlocker.stop(mirrorPowerBlockerId);
+      }
+      mirrorPowerBlockerId = null;
+    }
+  } catch {
+    mirrorPowerBlockerId = null;
+  }
+}
 let monitorTimer = null;
 let usbEventDebounceTimer = null;
 let usbFollowupTimer = null;
@@ -227,8 +246,9 @@ function createWindow() {
     emitWindowActivityState();
   });
 
-  // Prevent Chromium from throttling WebCodecs / IPC video decoding when user minimizes or Alt-Tabs during Screen Mirror
+  // Prevent Chromium from throttling WebCodecs / IPC video decoding or Windows app-suspension when minimized or behind another app during Screen Mirror
   setOnMirrorActiveChanged((active) => {
+    setMirrorPowerBlocker(active);
     if (mainWindow && !mainWindow.isDestroyed()) {
       try {
         mainWindow.webContents.setBackgroundThrottling(!active);
@@ -871,6 +891,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', async (event) => {
   isQuitting = true;
+  setMirrorPowerBlocker(false);
   if (!cleanupBeforeQuitDone && hasMirrorCleanupPending()) {
     event.preventDefault();
     cleanupBeforeQuitDone = true;
