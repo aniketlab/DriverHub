@@ -357,26 +357,28 @@ DriverHub/
 
 Driver Hub is built on top of incredible open-source projects, design systems, and Android community tools:
 
-### UI Systems, Motion & Icons
-- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): `@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex` UI primitives, focus behavior, and `175ms` press-release interaction physics.
-- **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired the `Clear` / `Frosted` Liquid Glass tokens, specular inner rims, and interactive Frost slider.
+### UI Systems, Liquid Glass, Motion & Icons
+- **[Liquid Glass WebGL2 UI Kit (`bilalgursen/liquid-glass`)](https://github.com/bilalgursen/liquid-glass)** by Bilal Gursen ([Docs](https://liquidglass.onemorethink.dev)) (MIT): Shared WebGL2 refractive glass shader, DOM snapshot compositor, and Clear Glass primitives, incorporating upstream physics and cohesion references from **[Glass HQ `liquid-glass`](https://github.com/Glass-HQ/liquid-glass)** (MIT), **[Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio)** (MIT), and Emil Kowalski's timing curves.
+- **[Vercel UI SDK (`vercel-labs/ui`)](https://github.com/vercel-labs/ui)** ([ui-sdk.dev](https://ui-sdk.dev)) (Apache-2.0): `@ui-sdk/core` and `@ui-sdk/react` headless ARIA behaviors, keyboard navigation, and focus primitives powering Clear Glass controls.
+- **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): `@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex` UI primitives, focus behavior, and `175ms` press-release interaction physics, alongside **`Figtree`** typography (SIL OFL 1.1) and **`FormatJS` (`intl-messageformat`)** (BSD-3-Clause).
+- **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired the `Clear` / `Frosted` appearance tokens, specular inner rims, and interactive Frost slider.
 - **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Fluid spring physics, `LayoutGroup` FLIP transitions, and `AnimatePresence` animations.
 - **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated SVG icons (`pulsoicon-react`), incorporating Lucide, Feather, Tabler Icons, Iconoir, Phosphor Icons, Hugeicons, and Simple Icons attributions.
 - **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs.
 - **[Unslop (`heydamir/unslop`)](https://github.com/heydamir/unslop)** by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)) (CC BY 4.0): 4px spacing grid, neutral graphite surface hierarchy, and UI polish discipline.
 
 ### Android Runtimes, Device Catalogs & Kernel Drivers
-- **[Genymobile `scrcpy`](https://github.com/Genymobile/scrcpy)** (Apache-2.0): Low-latency Android display, audio, and input mirroring server — together with its companion open-source media and USB libraries (**[FFmpeg](https://ffmpeg.org)** LGPL v2.1+, **[SDL3](https://libsdl.org)** zlib License, and **[libusb](https://libusb.info)** LGPL v2.1).
-- **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)** (Apache-2.0): Official `adb`, `fastboot`, `mke2fs`, `sqlite3`, and Windows WinUSB drivers.
+- **[Genymobile `scrcpy`](https://github.com/Genymobile/scrcpy)** (`v5.0.1`, Apache-2.0 — Copyright © Genymobile & Romain Vimont): Low-latency Android display, audio, and input mirroring server — together with its companion open-source media and USB libraries (**[FFmpeg](https://ffmpeg.org)** LGPL v2.1+, **[SDL3](https://libsdl.org)** zlib License, and **[libusb](https://libusb.info)** LGPL v2.1).
+- **[Google Android Platform-Tools & USB Driver](https://developer.android.com/tools/releases/platform-tools)** (Apache-2.0): Official `adb`, `fastboot`, `mke2fs`, `make_f2fs`, `sqlite3`, MinGW-w64 `winpthreads`, and Windows WinUSB drivers.
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Community smartphone hardware intelligence dataset powering Driver Hub's 16,580+ offline device catalog.
-- **[Device Models (`bsthen/device-models`)](https://github.com/bsthen/device-models)** (MIT): Secondary fallback catalog feed.
-- **[Daynix / Red Hat `UsbDk`](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver.
-- **Hardware Vendor Trademarks**: Bundled WHCP-signed driver binaries from Google LLC, Samsung Electronics, Xiaomi, Qualcomm, MediaTek, Motorola Mobility, and Unisoc / Spreadtrum remain trademarks of their respective owners.
+- **[Device Models (`bsthen/device-models`)](https://github.com/bsthen/device-models)** (MIT) & **Google Play Supported Devices Catalog** (`supported_devices.csv`): Secondary fallback smartphone catalogs.
+- **[Daynix Computing Ltd / Red Hat `UsbDk`](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver (`UsbDk_1.0.22_x64.msi`).
+- **Hardware Vendor Trademarks & Bundled WHCP Drivers:** Google LLC, Samsung Electronics Co., Ltd., Xiaomi Corporation, Qualcomm Incorporated, MediaTek Inc., Motorola Mobility LLC, Unisoc Communications Inc. / Spreadtrum, and Microsoft Corporation (WinUSB, WDF, `pnputil`, VSS).
 
 ### Core Desktop & Build Stack
-- **[Electron](https://www.electronjs.org/)**, **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint` (`oxc`)**, **`clsx`**, **`tailwind-merge`**, & **[electron-builder](https://www.electron.build/)**.
+- **[Electron](https://www.electronjs.org/)** (MIT, embedding Chromium, Node.js, V8, and ANGLE), **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint` (`oxc`)**, **`clsx`**, **`tailwind-merge`**, **`tslib`** (`0BSD`), **[electron-builder](https://www.electron.build/)**, & **NSIS**.
 
-Full license texts and component notices are available in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Complete license texts, copyright holders, and component notices are available in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 <br />
 

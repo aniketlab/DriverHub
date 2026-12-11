@@ -2,7 +2,7 @@
 DRIVER HUB - END USER LICENSE AGREEMENT & TERMS OF SERVICE
 ================================================================================
 Product: Driver Hub (All-in-One Android Driver Suite & Platform-Tools)
-Version: 1.0.0
+Version: 1.4.5
 Author & Maintainer: Aniket Sharma (https://github.com/aniketlab)
 License: MIT License with Hardware Diagnostic Addendum
 Release Date: 2026
@@ -57,16 +57,34 @@ Driver Hub interfaces directly with low-level Windows hardware subsystems:
     bootloader procedures.
 
 --------------------------------------------------------------------------------
-4. THIRD-PARTY PACKAGES & INTELLECTUAL PROPERTY
+4. THIRD-PARTY PACKAGES, OPEN-SOURCE NOTICES & INTELLECTUAL PROPERTY
 --------------------------------------------------------------------------------
-(a) Google Platform-Tools (ADB & Fastboot) binaries bundled with or downloaded by
-    Driver Hub are developed by Google LLC and distributed under the Apache
-    License, Version 2.0.
-(b) Certified OEM driver packages (Google USB Driver, MediaTek Inc., Motorola
-    Mobility LLC) are provided solely for device compatibility and remain the
-    intellectual property of their respective manufacturers.
-(c) Driver Hub is an independent open-source utility and is not affiliated with,
-    sponsored, or endorsed by Google LLC, MediaTek Inc., or any device OEM.
+(a) Android Runtimes & Kernel Drivers:
+    - Google Android Platform-Tools (adb, fastboot, sqlite3, mke2fs) and Google
+      USB Driver (Apache License 2.0, Google LLC).
+    - Genymobile scrcpy (Apache License 2.0, Copyright (C) Genymobile &
+      Romain Vimont), bundled with FFmpeg (LGPL v2.1+), SDL3 (zlib), and
+      libusb (LGPL v2.1).
+    - Daynix Computing Ltd / Red Hat UsbDk kernel driver (Apache License 2.0).
+(b) Certified OEM Driver Packages & Device Catalogs:
+    - Bundled WHCP-signed driver binaries from Google LLC, Samsung Electronics,
+      Xiaomi Corporation, Qualcomm Incorporated, MediaTek Inc., Motorola
+      Mobility LLC, and Unisoc Communications Inc. / Spreadtrum remain the
+      intellectual property and trademarks of their respective owners.
+    - Smartphone intelligence catalogs use MFDL (mfdl.io), Device Models
+      (bsthen/device-models, MIT), and Google Play Supported Devices.
+(c) Desktop Shell, UI & Design Attributions:
+    - Built with Electron (MIT; Chromium, Node.js, V8, ANGLE), React, Tailwind
+      CSS, Meta Astryx & StyleX (MIT), Liquid Glass WebGL2 UI Kit
+      (bilalgursen/liquid-glass, MIT; referencing Glass-HQ & Liquid Glass
+      Studio), Vercel UI SDK (@ui-sdk/core & @ui-sdk/react, Apache-2.0), Glisse
+      (0kzh/glisse, MIT), Unslop (CC BY 4.0), PulsoIcon (ISC; incorporating
+      Lucide, Feather, Tabler, Iconoir, Phosphor, Hugeicons & Simple Icons),
+      Motion (MIT), FormatJS (BSD-3-Clause), and Figtree Font (SIL OFL 1.1).
+    - Full third-party texts are shipped in THIRD_PARTY_NOTICES.md.
+(d) Driver Hub is an independent open-source utility and is not affiliated with,
+    sponsored, or endorsed by Google LLC, Samsung, Xiaomi, Qualcomm, MediaTek,
+    Motorola, Unisoc, or any device manufacturer.
 
 --------------------------------------------------------------------------------
 5. PRIVACY, TELEMETRY & SECURITY GUARANTEE

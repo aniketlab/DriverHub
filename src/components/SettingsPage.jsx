@@ -1459,7 +1459,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                 </button>
               </div>
 
-              <div className="flex flex-col md:max-w-md">
+              <div className="flex flex-col md:max-w-xl">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#85858b]">
                     {t('about.credits')}
