@@ -8,6 +8,7 @@ import util from 'util';
 import { fileURLToPath } from 'url';
 import { getAdbExecutable } from './deviceActionService.js';
 import { setMonitorMirrorActive } from './monitorService.js';
+import { logMirrorDiag } from './mirrorLogger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -403,6 +404,7 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
     'echo __DH_HZ__; settings get system peak_refresh_rate; settings get system user_refresh_rate; settings get system min_refresh_rate; ' +
     'echo __DH_PIDS__; pgrep -f "[c]om.genymobile.scrcpy.Server" 2>/dev/null || true';
 
+  const tStart = Date.now();
   let stdout = '';
   try {
     const res = await execFilePromise(adb, ['-s', serial, 'shell', cmd], {
@@ -411,7 +413,11 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
       windowsHide: true
     });
     stdout = String(res.stdout || '');
-  } catch {
+  } catch (err1) {
+    logMirrorDiag('PREFLIGHT', `initial adb shell failed (${Date.now() - tStart}ms), attempting adb reconnect`, {
+      serial,
+      error: err1?.message || String(err1)
+    });
     // Recover once before aborting so we never slam heavy adb push into a wedged USB adbd pipe
     await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2200, windowsHide: true }).catch(() => {});
     await new Promise((r) => setTimeout(r, 550));
@@ -422,7 +428,11 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
         windowsHide: true
       });
       stdout = String(retryRes.stdout || '');
-    } catch {
+    } catch (err2) {
+      logMirrorDiag('PREFLIGHT', `retry adb shell failed (${Date.now() - tStart}ms)`, {
+        serial,
+        error: err2?.message || String(err2)
+      });
       throw new Error('Phone USB ADB shell timed out (adbd session stalled on device). Toggle USB Debugging off & on or reconnect USB cable.');
     }
   }
@@ -464,6 +474,13 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
     await new Promise((r) => setTimeout(r, 140));
   }
 
+  logMirrorDiag('PREFLIGHT', `completed (${Date.now() - tStart}ms)`, {
+    serial,
+    hz,
+    serverCachedOnDevice,
+    stalePids
+  });
+
   return {
     refreshRateHz: hz || (cachedRefreshRate.serial === serial ? cachedRefreshRate.hz : null),
     serverCachedOnDevice
@@ -487,6 +504,7 @@ function appendLog(line) {
   const clean = String(line || '').trim();
   if (!clean) return;
   mirrorSessionInfo.logs = [...mirrorSessionInfo.logs.slice(-39), clean];
+  logMirrorDiag('SCRCPY', clean);
 }
 
 function emitMirrorState(sender) {
@@ -750,6 +768,13 @@ function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
     appendLog('Audio forwarding active -> routing phone sound to PC speakers.');
     emitMirrorState(sender);
 
+    audioProc.stdout?.on('data', (chunk) => {
+      const txt = chunk.toString().trim();
+      if (txt && !txt.includes('1 file pushed')) {
+        appendLog(`[audio] ${txt}`);
+      }
+    });
+
     audioProc.stderr?.on('data', (chunk) => {
       const txt = chunk.toString().trim();
       if (txt && !txt.includes('1 file pushed')) {
@@ -757,7 +782,8 @@ function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
       }
     });
 
-    audioProc.on('exit', (code) => {
+    audioProc.on('exit', (code, signal) => {
+      logMirrorDiag('AUDIO', `audioProc exited`, { code, signal, aborted: Boolean(sessionObj.aborted) });
       if (sessionObj.audioProc === audioProc) {
         sessionObj.audioProc = null;
         if (!sessionObj.aborted && activeSession === sessionObj) {
@@ -931,6 +957,18 @@ export async function startMirrorSession(options = {}, sender = null) {
       serverArgs.push(`max_size=${maxSize}`);
     }
 
+    logMirrorDiag('START', `launching scrcpy-server`, {
+      serial: adbCheck.serial,
+      preset,
+      maxSize,
+      maxFps,
+      bitRate,
+      audioForward: Boolean(options.audioForward),
+      turnScreenOff: Boolean(options.turnScreenOff),
+      stayAwake: options.stayAwake !== false,
+      localPort
+    });
+
     const serverProc = spawn(adb, serverArgs, { windowsHide: true });
     sessionObj.serverProc = serverProc;
     mirrorSessionInfo.pid = serverProc.pid || null;
@@ -970,8 +1008,17 @@ export async function startMirrorSession(options = {}, sender = null) {
     sessionObj.videoSocket = videoSocket;
 
     const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65, isCancelled);
-    controlSocket.on('error', () => {});
+    controlSocket.on('error', (cErr) => {
+      logMirrorDiag('SOCKET', `controlSocket error`, { error: cErr?.message || String(cErr) });
+    });
+    controlSocket.on('close', () => {
+      logMirrorDiag('SOCKET', `controlSocket closed`, { aborted: Boolean(sessionObj.aborted) });
+    });
     sessionObj.controlSocket = controlSocket;
+    logMirrorDiag('SOCKET', `video & control sockets connected cleanly`, {
+      firstChunkBytes: firstChunk?.length || 0,
+      serial: adbCheck.serial
+    });
 
     if (options.turnScreenOff === true) {
       sendDisplayPower(false);
@@ -1031,6 +1078,12 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
 
     videoSocket.on('close', () => {
+      const silentMs = Date.now() - (sessionObj.lastVideoDataAt || Date.now());
+      logMirrorDiag('SOCKET', `videoSocket closed`, {
+        aborted: Boolean(sessionObj.aborted),
+        silentMs,
+        serial: sessionObj.serial
+      });
       if (activeSession === sessionObj && !sessionObj.aborted) {
         if (!mirrorSessionInfo.lastError) {
           mirrorSessionInfo.lastError = 'USB video stream closed unexpectedly (device disconnected or ADB session dropped).';
@@ -1040,6 +1093,11 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
 
     videoSocket.on('error', (err) => {
+      logMirrorDiag('SOCKET', `videoSocket error`, {
+        error: err?.message || String(err),
+        aborted: Boolean(sessionObj.aborted),
+        serial: sessionObj.serial
+      });
       if (activeSession === sessionObj && !sessionObj.aborted) {
         mirrorSessionInfo.lastError = err.message;
         stopMirrorSession(sender).catch(() => {});
@@ -1339,9 +1397,11 @@ function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = fal
           }
           if (activeSession !== sessionObj || sessionObj.aborted) return;
           if (alive) {
+            logMirrorDiag('WATCHDOG', `video silent ${silentMs}ms but adb shell true succeeded`, { serial: sessionObj.serial });
             sessionObj.lastVideoDataAt = Date.now();
           } else {
             const stallMsg = 'Phone USB ADB stopped responding (adbd stalled). Toggle USB Debugging off & on or reconnect cable.';
+            logMirrorDiag('WATCHDOG', `video silent ${silentMs}ms and adb shell true FAILED -> stopping session`, { serial: sessionObj.serial });
             mirrorSessionInfo.lastError = stallMsg;
             appendLog(stallMsg);
             await stopMirrorSession(sender);
@@ -1365,6 +1425,11 @@ export async function stopMirrorSession(sender = null) {
   const runStop = async () => {
     const session = activeSession;
     const targetSender = sender || session?.sender || null;
+    logMirrorDiag('STOP', `stopMirrorSession invoked`, {
+      hadSession: Boolean(session),
+      serial: session?.serial || null,
+      lastError: mirrorSessionInfo.lastError || null
+    });
     activeSession = null;
     setMirrorActiveState(false);
 
@@ -1776,6 +1841,7 @@ async function performSendRotateDevice() {
         ],
         { timeout: 2500, windowsHide: true }
       );
+      logMirrorDiag('ROTATE', 'switched to landscape via adb-wm', { serial, acc, urot });
       return { success: true, landscape: true, rotation: 1, via: 'adb-wm-landscape' };
     }
 
@@ -1810,9 +1876,11 @@ async function performSendRotateDevice() {
         { timeout: 2500, windowsHide: true }
       );
     }
+    logMirrorDiag('ROTATE', 'switched to portrait via adb-wm', { serial, acc, urot });
     return { success: true, landscape: false, rotation: 0, via: 'adb-wm-portrait' };
-  } catch {
+  } catch (err) {
     const ok = writeControlPacket(Buffer.from([MSG_TYPE_ROTATE_DEVICE]));
+    logMirrorDiag('ROTATE', 'adb-wm failed, used scrcpy fallback', { serial, ok, error: err?.message || String(err) });
     return { success: ok, landscape: null, via: 'scrcpy-fallback' };
   }
 }
@@ -1929,11 +1997,17 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
         throw new Error('No authorized ADB device detected.');
       }
       const hasCanvasFallback = typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,');
+      const screencapStart = Date.now();
       const { stdout } = await execFilePromise(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], {
         encoding: 'buffer',
         maxBuffer: 25 * 1024 * 1024,
         timeout: activeSession && hasCanvasFallback ? 3600 : 5500,
         windowsHide: true
+      });
+      logMirrorDiag('SHOT', `adb screencap succeeded (${Date.now() - screencapStart}ms)`, {
+        serial,
+        bytes: stdout?.length || 0,
+        liveMirror: Boolean(activeSession)
       });
       if (!stdout || stdout.length < 100) {
         throw new Error('Empty screenshot buffer returned by device.');
@@ -1942,6 +2016,10 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
       outputDataUrl = `data:image/png;base64,${stdout.toString('base64')}`;
     } catch (err) {
       adbErr = err;
+      logMirrorDiag('SHOT', `adb screencap failed -> fallback canvas=${typeof canvasDataUrl === 'string'}`, {
+        error: err?.message || String(err),
+        liveMirror: Boolean(activeSession)
+      });
     }
 
     if (!pngBuffer && typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,')) {

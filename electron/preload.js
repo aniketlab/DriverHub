@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickMirrorFiles: () => ipcRenderer.invoke('mirror:pick-files'),
   captureMirrorScreenshot: (canvasDataUrl) => ipcRenderer.invoke('mirror:screenshot', canvasDataUrl),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
+  logMirrorClient: (msg, meta = null) => ipcRenderer.send('mirror:client-log', { msg, meta }),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
   onMirrorStreamMeta: (callback) => ipcRenderer.on('mirror:stream-meta', (_e, val) => callback(val)),
   onMirrorVideoChunk: (callback) => ipcRenderer.on('mirror:video-chunk', (_e, val) => callback(val)),

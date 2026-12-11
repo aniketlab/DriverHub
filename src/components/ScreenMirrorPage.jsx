@@ -268,6 +268,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             if (!hasRenderedRef.current) {
               hasRenderedRef.current = true;
               setHasRenderedFrame(true);
+              window.electronAPI?.logMirrorClient?.('First decoded video frame rendered', { width: fw, height: fh, codec: configuredCodecRef.current });
             }
           }
           const now = performance.now();
@@ -287,6 +288,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       },
       error: (err) => {
         console.warn('WebCodecs decoder warning:', err?.message || err);
+        window.electronAPI?.logMirrorClient?.('WebCodecs decoder error callback', { error: err?.message || String(err) });
         sentInitialKeyRef.current = false;
         configuredCodecRef.current = null;
         try {
@@ -310,6 +312,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           });
           decoderRef.current = dec;
           configuredCodecRef.current = c;
+          window.electronAPI?.logMirrorClient?.('VideoDecoder configured', { codec: c, accel });
           return dec;
         } catch {}
       }
@@ -414,6 +417,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           dec.decode(encChunk);
         } catch (err) {
           console.warn('VideoDecoder decode error, resetting to next IDR:', err?.message || err);
+          window.electronAPI?.logMirrorClient?.('VideoDecoder decode() threw, resetting', { error: err?.message || String(err) });
           sentInitialKeyRef.current = false;
           configuredCodecRef.current = null;
           try {

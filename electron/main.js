@@ -6,6 +6,7 @@ import { checkAdbStatus, checkDriverStore } from './services/scannerService.js';
 import { checkConnectedDevices, setOnAdbDaemonWoke } from './services/monitorService.js';
 import { installPackagesBatch } from './services/installerService.js';
 import { getEffectiveManifest } from './services/driverUpdateService.js';
+import { logMirrorDiag } from './services/mirrorLogger.js';
 import { syncDeviceDatabase } from './services/deviceSyncService.js';
 import { rebootDevice, openAdbShell, openPhoneStorage } from './services/deviceActionService.js';
 import {
@@ -785,6 +786,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:sync-engine', async (event) => {
     return await syncScrcpyOnline(event.sender);
+  });
+
+  ipcMain.on('mirror:client-log', (_event, payload) => {
+    logMirrorDiag('UI_MIRROR', payload?.msg || 'renderer event', payload?.meta || null);
   });
 
   // Phase 3: Power Toolbox (Hardware Telemetry & ADB Debloater) APIs

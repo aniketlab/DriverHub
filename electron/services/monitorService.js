@@ -6,6 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { resolveDevice } from '../data/deviceDatabase.js';
+import { logMirrorDiag } from './mirrorLogger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,7 +60,14 @@ let adbStartPromise = null;
 let onAdbDaemonWokeCallback = null;
 let isMirrorActive = false;
 let lastKnownPhysicalDevice = null;
+let lastLoggedAdbKey = '';
 let cachedAdbExe = null;
+
+function logAdbTransition(key, message, meta = null) {
+  if (lastLoggedAdbKey === key) return;
+  lastLoggedAdbKey = key;
+  logMirrorDiag('ADB_MON', message, meta);
+}
 let cachedAdbExeAt = 0;
 let cachedFastbootExe = null;
 let cachedFastbootExeAt = 0;
@@ -69,17 +77,25 @@ export function setOnAdbDaemonWoke(callback) {
 }
 
 export function setMonitorMirrorActive(active) {
-  isMirrorActive = Boolean(active);
+  const next = Boolean(active);
+  if (isMirrorActive !== next) {
+    logMirrorDiag('ADB_MON', `mirrorActive=${next}`);
+  }
+  isMirrorActive = next;
 }
 
 function triggerBackgroundAdbWake() {
   if (adbStartPromise) return adbStartPromise;
+  logMirrorDiag('ADB_MON', 'triggerBackgroundAdbWake start-server');
   adbStartPromise = (async () => {
     try {
       const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
       await execFilePromise(adbExe, ['start-server'], { timeout: 14000, windowsHide: true });
-      return await isAdbServerRunning(5037);
-    } catch {
+      const alive = await isAdbServerRunning(5037);
+      logMirrorDiag('ADB_MON', `triggerBackgroundAdbWake finished`, { alive });
+      return alive;
+    } catch (err) {
+      logMirrorDiag('ADB_MON', `triggerBackgroundAdbWake error: ${err?.message || err}`);
       return false;
     } finally {
       adbStartPromise = null;
@@ -341,11 +357,13 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
 
       // If adbd handshake stalled into "(no serial number) offline", let PnP Tier 2 identify the phone cleanly
       if (state === 'offline' && rawSerial.startsWith('(')) {
+        logAdbTransition(`offline:${rawSerial}`, `adb devices reported stalled handle: ${trimmed}`);
         continue;
       }
 
       const serial = rawSerial;
       if (state === 'device' || state === 'unauthorized' || state === 'offline') {
+        logAdbTransition(`${serial}:${state}:${metaRest}`, `adb devices state=${state}`, { serial, meta: metaRest });
         let rawModel = null;
         const modelMatch = metaRest.match(/model:([^\s]+)/);
         const productMatch = metaRest.match(/product:([^\s]+)/);
@@ -399,7 +417,7 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
           }
 
           const cooldownUntil = adbShellCooldown.get(serial) || 0;
-          if ((needStatic || needDynamic) && now >= cooldownUntil) {
+          if (!isMirrorActive && (needStatic || needDynamic) && now >= cooldownUntil) {
             const shellParts = [];
             if (needStatic) {
               shellParts.push(
@@ -469,9 +487,13 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
                 }
                 adbDynamicCache.set(serial, { batteryInfo, storageInfo, lastChecked: now });
               }
-            } catch {
-              // Back off briefly if locked device adbd does not reply to shell within 1.4s
+            } catch (shellErr) {
+              // Back off briefly if locked device adbd does not reply to shell within 3.5s
               adbShellCooldown.set(serial, now + 10000);
+              logMirrorDiag('ADB_MON', `monitor shell timed out/failed -> 10s cooldown`, {
+                serial,
+                error: shellErr?.message || String(shellErr)
+              });
             }
           }
         }
@@ -520,9 +542,11 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
         };
       }
     }
-  } catch {
+  } catch (err) {
     // ADB command not found or no devices
+    logAdbTransition(`checkAdbDirect:err:${err?.message || ''}`, `checkAdbDirect error`, { error: err?.message || String(err) });
   }
+  logAdbTransition('none', 'checkAdbDirect found no usable serial');
   return null;
 }
 
