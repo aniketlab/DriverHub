@@ -47,7 +47,7 @@ import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from './
 import { resetScrollContainerImmediate } from './utils/originScrollEngine';
 import { useLanguage } from './utils/i18n.jsx';
 import { haptic } from './utils/soundEffects';
-import { useLiquidGlass } from './utils/liquidGlass';
+import { applyLiquidGlass, useLiquidGlass } from './utils/liquidGlass';
 import {
   ClearGlassProvider,
   ClearGlassScope,

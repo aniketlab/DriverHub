@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 export const GLASS_MODES = ['clear', 'frosted', 'off'];
 
@@ -195,42 +196,46 @@ export function useLiquidGlass() {
 }
 
 /**
- * Optional View-Transition Liquid Wave Sweep strictly for major Theme / Glass Mode switches.
- * Falls back cleanly to direct execution if WebGL2 / ViewTransitions / motion is unavailable.
+ * Smooth View-Transition crossfade for major Glass Mode switches without allocating
+ * a secondary full-viewport WebGL2 snapshot shader over active glass controls.
  */
-export async function triggerGlassWaveSweep(applyChangeFn, { sceneId = null, from = 'top', at = null } = {}) {
+export async function triggerGlassWaveSweep(applyChangeFn) {
   if (typeof applyChangeFn !== 'function') return;
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const supportsViewTransition = typeof document !== 'undefined' && typeof document.startViewTransition === 'function';
-  if (reducedMotion || !supportsViewTransition || !canUseClearWebGL()) {
+  if (reducedMotion || !supportsViewTransition) {
     applyChangeFn();
     return;
   }
 
+  const root = document.documentElement;
+  root.classList.add('theme-view-transitioning');
   try {
-    const mod = await import('../components/liquid-glass/glass-sweep');
-    const scene = getGlassSceneMeta(sceneId ?? currentGlassSnapshot.glassScene);
-    const originOpts = at instanceof HTMLElement
-      ? mod.sweepFrom(at, from)
-      : {
-          at: {
-            x: Math.round((typeof window !== 'undefined' ? window.innerWidth : 1050) * 0.5),
-            y: from === 'bottom' && typeof window !== 'undefined' ? window.innerHeight : 0
-          },
-          from
-        };
-    const started = mod.sweepPage({
-      ...originOpts,
-      from,
-      colors: scene.sweepColors,
-      tune: { gather: 0, snap: 90, beat: 0 },
-      work: Promise.resolve(),
-      change: () => applyChangeFn()
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        applyChangeFn();
+      });
     });
-    if (!started) {
-      applyChangeFn();
+    if (transition.finished) {
+      transition.finished.finally(() => root.classList.remove('theme-view-transitioning'));
+    } else {
+      setTimeout(() => root.classList.remove('theme-view-transitioning'), 340);
     }
+    transition.ready
+      .then(() => {
+        root.animate(
+          { opacity: [0, 1] },
+          {
+            duration: 260,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'both',
+            pseudoElement: '::view-transition-new(root)'
+          }
+        );
+      })
+      .catch(() => root.classList.remove('theme-view-transitioning'));
   } catch {
+    root.classList.remove('theme-view-transitioning');
     applyChangeFn();
   }
 }
