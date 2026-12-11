@@ -33,6 +33,7 @@ import {
   useAdaptiveGlass
 } from './clear-glass';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { haptic } from '../utils/soundEffects';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -145,11 +146,13 @@ export const DriversPage = React.memo(function DriversPage({
   onScan,
   onCheckDriverUpdates,
   onInstallDrivers,
+  isActive = false,
 }) {
   const { t } = useLanguage();
   const { isClearWebGL } = useAdaptiveGlass();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'installed' | 'updates' | 'not_installed'
+  const listScrollRef = useRef(null);
   const [soundEnabled, setSoundEnabled] = useState(() => haptic.isEnabled());
   const [createRestorePoint, setCreateRestorePoint] = useState(() => {
     try {
@@ -270,6 +273,29 @@ export const DriversPage = React.memo(function DriversPage({
         .map(p => p.id)
     );
   });
+
+  const latestPackagesRef = useRef(packagesData);
+  latestPackagesRef.current = packagesData;
+  const isInstallingRef = useRef(isInstalling);
+  isInstallingRef.current = isInstalling;
+
+  // Reset search, active filter tab, scroll position, and default selection when leaving/returning to Drivers
+  useEffect(() => {
+    resetScrollContainerImmediate(listScrollRef.current);
+    if (!isActive) {
+      setSearchQuery('');
+      setActiveFilter('all');
+      if (!isInstallingRef.current) {
+        setSelectedIds(
+          new Set(
+            latestPackagesRef.current
+              .filter(p => p.status === 'not_installed' || p.status === 'updates')
+              .map(p => p.id)
+          )
+        );
+      }
+    }
+  }, [isActive]);
 
   // Calculate summary counts
   const counts = useMemo(() => {
@@ -703,7 +729,7 @@ export const DriversPage = React.memo(function DriversPage({
       {/* SCROLLABLE DRIVER PACKAGES CONTAINER BOX */}
       <div className="flex-1 min-h-0 px-6 pb-2 flex flex-col min-w-0">
         <div className="max-w-4xl w-full mx-auto flex-1 min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-hidden flex flex-col">
-          <motion.div layoutScroll className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar-slim min-w-0">
+          <motion.div ref={listScrollRef} layoutScroll className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar-slim min-w-0">
             {/* DRIVERS LIST GROUPED BY CATEGORY (FLUID FILTER & SEARCH REFLOW) */}
             <LayoutGroup id="drivers-catalog">
               <div data-scroll-spring className="flex flex-col gap-5 pb-1">

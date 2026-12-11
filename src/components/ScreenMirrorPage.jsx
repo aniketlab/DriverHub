@@ -35,6 +35,7 @@ import {
   useAdaptiveGlass
 } from './clear-glass';
 import { haptic } from '../utils/soundEffects';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -147,6 +148,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [isPickingFiles, setIsPickingFiles] = useState(false);
 
   const stageRef = useRef(null);
+  const rightPanelScrollRef = useRef(null);
+  const mirrorRunningRef = useRef(Boolean(mirrorStatus.running));
+  mirrorRunningRef.current = Boolean(mirrorStatus.running);
   const dragDepthRef = useRef(0);
   const canvasRef = useRef(null);
   const canvasCtxRef = useRef(null);
@@ -480,6 +484,23 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     setPowerIdleLock('mirror', Boolean(mirrorStatus.running));
     return () => setPowerIdleLock('mirror', false);
   }, [mirrorStatus.running]);
+
+  useEffect(() => {
+    resetScrollContainerImmediate(rightPanelScrollRef.current);
+    if (!isActive) {
+      setIsExpandedStage(false);
+      setIsDragOver(false);
+      dragDepthRef.current = 0;
+      if (powerHoldTimerRef.current) {
+        clearTimeout(powerHoldTimerRef.current);
+        powerHoldTimerRef.current = null;
+      }
+      setIsPowerHolding(false);
+      if (!mirrorRunningRef.current) {
+        setCapturedPreview(null);
+      }
+    }
+  }, [isActive]);
 
   useEffect(() => {
     if (!isActive || !isAdbReady || mirrorStatus.running) return undefined;
@@ -1457,7 +1478,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           </div>
 
           {/* RIGHT PANEL: TRANSFER CARD + QUALITY PRESETS + TOGGLES + ENGINE SYNC */}
-          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+          <div ref={rightPanelScrollRef} className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-4">
             {dropStatus?.active && (
               <div className="dh-surface-card rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">

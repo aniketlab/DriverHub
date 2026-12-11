@@ -246,9 +246,15 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Universal Tab Scroll Memory Reset:
+  // Universal Tab Reset (Scroll + Transient Modals/Palettes):
   // When switching away and returning to any section, start cleanly from the top
   useEffect(() => {
+    setIsCommandPaletteOpen(false);
+    try {
+      if (document.activeElement && document.activeElement !== document.body) {
+        document.activeElement.blur?.();
+      }
+    } catch {}
     const resetScroll = () => {
       if (viewsContainerRef.current) {
         const scrollables = viewsContainerRef.current.querySelectorAll('.overflow-y-auto:not([data-preserve-scroll="true"])');
@@ -1753,6 +1759,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     onOpenShell={stableCallbacks.onOpenAdbShell}
                     activityLogs={activityLogs}
                     isRefreshing={isScanning}
+                    isActive={activeTab === 'Device Monitor'}
                   />
                 </Suspense>
               </div>
@@ -1776,6 +1783,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   onScan={stableCallbacks.onScan}
                   onCheckDriverUpdates={stableCallbacks.onCheckDriverUpdates}
                   onInstallDrivers={stableCallbacks.onInstallDrivers}
+                  isActive={activeTab === 'Drivers'}
                 />
               </Suspense>
             </div>
@@ -1794,6 +1802,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   onNavigateToMonitor={stableCallbacks.navMonitor}
                   onNotifyToast={notifyToast}
                   addLog={addLog}
+                  isActive={activeTab === 'Device Explorer'}
                 />
               </Suspense>
             </div>

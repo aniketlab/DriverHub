@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Terminal, 
   ArrowDownToLine, 
@@ -17,6 +17,7 @@ import { CleanTooltip } from './CleanTooltip';
 import { FluidDialog, FluidDropletItem, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
 import { AdaptiveButton } from './clear-glass';
 import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '../utils/fluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -33,10 +34,19 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   onRebootSystem,
   onOpenShell,
   activityLogs = [],
-  isRefreshing = false
+  isRefreshing = false,
+  isActive = false
 }) {
   const { t } = useLanguage();
   const [showUsbGuide, setShowUsbGuide] = useState(false);
+  const pageScrollRef = useRef(null);
+
+  useEffect(() => {
+    resetScrollContainerImmediate(pageScrollRef.current);
+    if (!isActive) {
+      setShowUsbGuide(false);
+    }
+  }, [isActive]);
   const isConnected = deviceStatus?.connected;
   const hasError = Boolean(deviceStatus?.driverError);
 
@@ -95,7 +105,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
 
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
+    <div ref={pageScrollRef} className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
       <div data-scroll-spring className="max-w-6xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
         {/* TOP HEADER */}

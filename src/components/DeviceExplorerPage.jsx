@@ -202,7 +202,8 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
   onInstallDrivers,
   onNavigateToMonitor,
   onNotifyToast,
-  addLog = () => {}
+  addLog = () => {},
+  isActive = false
 }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState('');
@@ -225,6 +226,10 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
   const [selectedDevice, setSelectedDevice] = useState(null);
   const searchTimerRef = useRef(null);
   const listScrollRef = useRef(null);
+  const detailScrollRef = useRef(null);
+  const resetSelectionRef = useRef(false);
+  const itemsRef = useRef([]);
+  itemsRef.current = items;
   const filterRef = useRef({ query: '', brandFilter: 'all', vendorFilter: 'all', limit: 60 });
   filterRef.current = { query, brandFilter, vendorFilter, limit };
 
@@ -260,6 +265,10 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
         setTotalMatches(res?.total || list.length);
         setHasMore(Boolean(res?.hasMore));
         setSelectedDevice(prev => {
+          if (resetSelectionRef.current) {
+            resetSelectionRef.current = false;
+            return list[0] || null;
+          }
           if (prev && list.some(x => x.id === prev.id)) return prev;
           return list[0] || null;
         });
@@ -298,6 +307,26 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
       window.electronAPI?.removeDeviceCatalogListener?.();
     };
   }, []);
+
+  // Reset search, brand/chipset filters, page limit, selected phone, and scrolls when leaving/returning
+  useEffect(() => {
+    resetScrollContainerImmediate(listScrollRef.current);
+    resetScrollContainerImmediate(detailScrollRef.current);
+    if (!isActive) {
+      const cur = filterRef.current;
+      const alreadyDefault = !cur.query && cur.brandFilter === 'all' && cur.vendorFilter === 'all' && cur.limit === 60;
+      if (alreadyDefault) {
+        resetSelectionRef.current = false;
+        setSelectedDevice(itemsRef.current[0] || null);
+      } else {
+        resetSelectionRef.current = true;
+        setQuery('');
+        setBrandFilter('all');
+        setVendorFilter('all');
+        setLimit(60);
+      }
+    }
+  }, [isActive]);
 
   // Reset list scroll cleanly when search or filter criteria change
   useEffect(() => {
@@ -538,7 +567,7 @@ export const DeviceExplorerPage = React.memo(function DeviceExplorerPage({
           </div>
 
           {/* RIGHT DEVICE DETAIL & DRIVER INSPECTOR BOX */}
-          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-y-auto custom-scrollbar-slim p-5 flex flex-col gap-4 transition-colors">
+          <div ref={detailScrollRef} className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border overflow-y-auto custom-scrollbar-slim p-5 flex flex-col gap-4 transition-colors">
             {activeDetails ? (
               <div data-scroll-spring className="flex flex-col gap-4 min-w-0">
                 {(() => {

@@ -164,6 +164,7 @@ export const SettingsPage = React.memo(function SettingsPage({
 
   // Reset back to main Settings whenever the user switches to another tab
   useEffect(() => {
+    resetScrollContainerImmediate(pageContainerRef.current);
     if (!isActive) {
       setViewTransition('backward');
       setCurrentView('settings');

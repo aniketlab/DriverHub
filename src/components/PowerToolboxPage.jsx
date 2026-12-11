@@ -54,6 +54,10 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
   const [selectedPkgs, setSelectedPkgs] = useState(() => new Set());
   const [isRunningDebloatAction, setIsRunningDebloatAction] = useState(false);
   const debloatListRef = useRef(null);
+  const healthLeftScrollRef = useRef(null);
+  const healthRightScrollRef = useRef(null);
+  const isRunningDebloatRef = useRef(isRunningDebloatAction);
+  isRunningDebloatRef.current = isRunningDebloatAction;
 
   const isAdbReady = Boolean(deviceStatus?.connected && deviceStatus?.adb);
 
@@ -97,7 +101,19 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
   }, []);
 
   useEffect(() => {
-    if (!isActive) return;
+    resetScrollContainerImmediate(debloatListRef.current);
+    resetScrollContainerImmediate(healthLeftScrollRef.current);
+    resetScrollContainerImmediate(healthRightScrollRef.current);
+    if (!isActive) {
+      setSubTab('health');
+      setTierFilter('safe');
+      setDebloatSearch('');
+      if (!isRunningDebloatRef.current) {
+        setPendingUninstallTargets(null);
+        setSelectedPkgs(new Set());
+      }
+      return;
+    }
     fetchDiagnostics();
     fetchDebloatCatalog();
   }, [isActive, fetchDiagnostics, fetchDebloatCatalog, isAdbReady]);
@@ -335,7 +351,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
             diagnostics?.connected ? (
               <div className="flex-1 min-h-0 grid grid-cols-12 gap-3.5">
                 {/* LEFT BOX: BATTERY DIAGNOSTICS */}
-                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+                <div ref={healthLeftScrollRef} className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
                   <div data-scroll-spring className="flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-neutral-500 dark:text-[#a1a1a6]">
@@ -394,7 +410,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
                 </div>
 
                 {/* RIGHT BOX: STORAGE, RAM & SOC TELEMETRY */}
-                <div className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+                <div ref={healthRightScrollRef} className="col-span-12 lg:col-span-6 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
                   <div data-scroll-spring className="flex flex-col gap-4">
                   <span className="text-xs font-medium text-neutral-500 dark:text-[#a1a1a6]">
                     Storage, RAM &amp; SoC Telemetry

@@ -25,6 +25,7 @@ import {
   useAdaptiveGlass
 } from './clear-glass';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { useLanguage } from '../utils/i18n.jsx';
 
@@ -88,6 +89,10 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
   const [command, setCommand] = useState('adb devices');
   const [terminalOutput, setTerminalOutput] = useState('Scanning attached USB devices...');
   const prevDeviceRef = useRef(deviceStatus?.serial || null);
+  const pageScrollRef = useRef(null);
+  const terminalScrollRef = useRef(null);
+  const terminalRunningRef = useRef(terminalRunning);
+  terminalRunningRef.current = terminalRunning;
 
   // Load real status from Electron backend on mount
   const loadStatus = async () => {
@@ -131,9 +136,16 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
     return () => setPowerIdleLock('platform-tools-op', false);
   }, [terminalRunning, serverBusy, isInstallingAdb]);
 
-  // Fetch status & auto-refresh server status ONLY while Platform Tools tab is active and visible
+  // Fetch status, reset transient terminal command/scroll when leaving, and poll ONLY while active
   useEffect(() => {
-    if (!isActive) return undefined;
+    resetScrollContainerImmediate(pageScrollRef.current);
+    resetScrollContainerImmediate(terminalScrollRef.current);
+    if (!isActive) {
+      if (!terminalRunningRef.current) {
+        setCommand('adb devices');
+      }
+      return undefined;
+    }
 
     loadStatus();
     handleRunCommand('adb devices', true);
@@ -313,7 +325,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
   ];
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
+    <div ref={pageScrollRef} className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
       <div data-scroll-spring className="max-w-5xl w-full mx-auto flex flex-col gap-5 min-w-0">
         
         {/* TOP HEADER */}
@@ -750,7 +762,7 @@ export const PlatformToolsPage = React.memo(function PlatformToolsPage({
           </div>
 
           {/* Terminal Output Screen */}
-          <div data-preserve-scroll="true" className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg p-3.5 font-mono text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed min-h-[88px] max-h-[180px] overflow-y-auto whitespace-pre-wrap select-text transition-colors custom-scrollbar-slim">
+          <div ref={terminalScrollRef} data-preserve-scroll="true" className="bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg p-3.5 font-mono text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed min-h-[88px] max-h-[180px] overflow-y-auto whitespace-pre-wrap select-text transition-colors custom-scrollbar-slim">
             {terminalOutput ? (
               terminalOutput.split('\n').map((line, idx) => {
                 const isDeviceLine = /\bdevice\b/i.test(line) && !line.startsWith('List of');
