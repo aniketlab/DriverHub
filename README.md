@@ -30,7 +30,8 @@
   <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download v1.4.5</b></a> •
   <a href="#-key-features"><b>✨ Key Features</b></a> •
   <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
-  <a href="#-single-source-github-asset-pipeline"><b>🔄 Automated Sync</b></a> •
+  <a href="#code-signing-policy"><b>🔐 Code Signing Policy</b></a> •
+  <a href="#privacy-policy"><b>🔒 Privacy Policy</b></a> •
   <a href="#-roadmap"><b>🗺️ Roadmap</b></a> •
   <a href="https://github.com/aniketlab/DriverHub/discussions"><b>💬 Discussions</b></a> •
   <a href="https://buymeacoffee.com/aniketlab"><b>☕ Sponsor</b></a> •
@@ -277,6 +278,39 @@ flowchart TD
 3. Connect your Android device via USB, run **Scan PC**, or explore **Device Explorer**, **Screen Mirror**, and **Power Toolbox**.
 4. Found a bug, driver quirk, or device idea? **[Open an Issue](https://github.com/aniketlab/DriverHub/issues/new/choose)**!
 
+> See our [Code signing policy](#code-signing-policy) and [Privacy Policy](PRIVACY.md) for binary verification and uninstallation details.
+
+### 🧹 Uninstallation
+- **Standard Setup:** Uninstall anytime via **Windows Settings → Apps → Installed apps → Driver Hub → Uninstall** (or run `Uninstall Driver Hub.exe` in `%LocalAppData%\Programs\Driver Hub\`).
+- **Portable Build:** Delete the portable `.exe` (and optionally remove `%LocalAppData%\DriverHub` to clear local preferences and logs).
+
+<br />
+
+---
+
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+- **Verifiable Builds:** Release artifacts are built directly from public source commits on GitHub Actions (`windows-latest`), enforcing matching `ProductName` and `ProductVersion` metadata alongside published `SHA256SUMS.txt` digests.
+- **Security Controls:** Two-factor authentication (2FA) is enforced for all repository and signing accounts, and every contributor pull request requires maintainer review prior to merge.
+- **Team Roles:**
+  - **Authors:** Aniket Sharma ([@aniketlab](https://github.com/aniketlab)) — maintainer authorized to commit to `master` (all external PRs require maintainer review).
+  - **Reviewers:** Aniket Sharma ([@aniketlab](https://github.com/aniketlab)) — reviews pull requests, dependencies, and workflow updates.
+  - **Approvers:** Aniket Sharma ([@aniketlab](https://github.com/aniketlab)) — verifies release builds and manually approves signing requests.
+
+<br />
+
+---
+
+## Privacy policy
+
+**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
+
+- All USB detection, Windows DriverStore injection (`pnputil.exe`), `scrcpy` screen/audio mirroring, and ADB inspection run 100% locally with **zero telemetry, ads, or analytics**.
+- Network requests occur only when initiated by the user (checking/downloading OTA updates via GitHub Releases, syncing driver packs/Platform-Tools/scrcpy/UsbDk archives via `aniketlab/DriverHub`, `dl.google.com`, or `Genymobile/scrcpy`, or refreshing the Device Explorer catalog from `mfdl.io` / `bsthen/device-models` via jsDelivr).
+- Full details and affected upstream service privacy policies are documented in [`PRIVACY.md`](PRIVACY.md).
+
 <br />
 
 ---
@@ -346,6 +380,7 @@ DriverHub/
 │   ├── utils/                      # Spring physics, Liquid Glass, i18n, release notes & haptics
 │   └── App.jsx                     # App shell, Quick Search (Ctrl+K) & theme/OTA orchestrator
 ├── THIRD_PARTY_NOTICES.md          # Complete open-source & upstream license attributions
+├── PRIVACY.md                      # Local-first Privacy & Code Signing Policy
 └── LICENSE                         # MIT License
 ```
 

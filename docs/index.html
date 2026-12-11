@@ -190,6 +190,8 @@
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="#features">Features</a>
         <a href="#screenshots">4K Screenshots</a>
+        <a href="#code-signing-policy">Code signing policy</a>
+        <a href="#privacy-policy">Privacy</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/aniketlab/DriverHub/discussions">Discussions</a>
         <a href="https://github.com/aniketlab/DriverHub">GitHub</a>
@@ -211,6 +213,9 @@
         <a class="btn" href="https://github.com/aniketlab/DriverHub">View Source on GitHub</a>
         <a class="btn" href="https://buymeacoffee.com/aniketlab">Buy Me a Coffee</a>
       </div>
+      <p style="margin-top: 14px; font-size: 13px; color: var(--muted);">
+        Protected by <code>SHA256SUMS.txt</code> &middot; <a href="#code-signing-policy" style="color: #6ee7b7; text-decoration: underline;">Code signing policy</a> &middot; <a href="#privacy-policy" style="color: #6ee7b7; text-decoration: underline;">Privacy policy</a>
+      </p>
       <div class="hero-shot">
         <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub v1.4.5 In-App 90Hz Scrcpy Screen Mirroring on Windows" width="1600" height="907" />
       </div>
@@ -278,6 +283,39 @@
       </div>
     </section>
 
+    <section id="code-signing-policy" class="wrap">
+      <h2>Code signing policy</h2>
+      <p class="sub">Transparent build provenance and security verification for every Driver Hub Windows release.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>SignPath Foundation Program</h3>
+          <p>Free code signing provided by SignPath.io, certificate by SignPath Foundation.</p>
+          <p style="margin-top: 8px;">All release installers and portable executables are compiled deterministically on GitHub Actions with SHA-256 verification and matching product metadata.</p>
+        </article>
+        <article class="card">
+          <h3>Team Roles &amp; Security Controls</h3>
+          <p><strong>Authors, Reviewers &amp; Approvers:</strong> Aniket Sharma (<a href="https://github.com/aniketlab" style="color: #6ee7b7;">@aniketlab</a>).</p>
+          <p style="margin-top: 8px;">Two-factor authentication (2FA) is enforced on repository and signing accounts, and every contributor pull request requires maintainer review prior to merge.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="privacy-policy" class="wrap">
+      <h2>Privacy policy</h2>
+      <p class="sub">Local-first Windows engineering with zero hidden analytics, zero telemetry SDKs, and clean uninstallation.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Network Transfer Policy</h3>
+          <p><strong>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</strong></p>
+          <p style="margin-top: 8px;">Optional user-triggered checks (GitHub Releases OTA, <code>engine-assets</code> / Google Platform-Tools / Genymobile <code>scrcpy</code> / Daynix UsbDk downloads, and MFDL / <code>bsthen/device-models</code> jsDelivr catalog sync) follow GitHub, Google, and jsDelivr privacy policies. Read the full <a href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md" style="color: #6ee7b7; text-decoration: underline;">PRIVACY.md</a>.</p>
+        </article>
+        <article class="card">
+          <h3>Clean Installation &amp; Uninstallation</h3>
+          <p>Uninstall Standard Setup anytime via <strong>Windows Settings &rarr; Apps &rarr; Installed apps &rarr; Driver Hub</strong> (or <code>Uninstall Driver Hub.exe</code>). Portable users can simply delete the executable and optionally clear <code>%LocalAppData%\DriverHub</code>.</p>
+        </article>
+      </div>
+    </section>
+
     <section id="faq" class="wrap">
       <h2>Frequently Asked Questions</h2>
       <details open>
@@ -299,6 +337,8 @@
     <p>
       Crafted by <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a> · MIT License ·
       <a href="https://github.com/aniketlab/DriverHub">GitHub Repository</a> ·
+      <a href="#code-signing-policy">Code signing policy</a> ·
+      <a href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md">Privacy Policy</a> ·
       <a href="https://github.com/aniketlab/DriverHub/discussions">Discussions</a> ·
       <a href="https://buymeacoffee.com/aniketlab">Sponsor on Buy Me a Coffee</a> ·
       <a href="https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
