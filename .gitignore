@@ -25,3 +25,16 @@ dist-ssr
 *.sw?
 scratch/
 
+# Local environment files, secrets & signing material
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt
+*.cer
+*.snk
+*.secrets.json
+
