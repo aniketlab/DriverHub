@@ -916,7 +916,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           onNotifyToast?.({
             uniqueID: 'mirror-audio',
             type: 'info',
-            body: next ? 'Audio routed to PC speakers' : 'PC audio muted (recordings can still keep phone audio)'
+            body: next ? 'Audio routed to PC speakers' : 'PC audio muted'
           });
         } else if (res?.error) {
           onNotifyToast?.({ uniqueID: 'mirror-audio-err', type: 'warning', body: res.error });
@@ -1180,8 +1180,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const displayElapsed = mirrorStatus.running && mirrorStatus.startedAt ? elapsedSeconds : 0;
   const activeHz = mirrorStatus.refreshRateHz;
   const leftStageSummary = embeddedLive && streamSize.width > 0
-    ? `${streamSize.width}×${streamSize.height}${activeHz ? ` · ${activeHz} Hz` : ''}${liveFps >= 3 ? ` · ${liveFps} FPS` : ''}`
-    : `${mirrorStatus.resolution || activePresetMeta.detail}${activeHz ? ` · ${activeHz} Hz panel` : ' · 60 FPS'}`;
+    ? `${streamSize.width}×${streamSize.height}${activeHz ? ` · ${activeHz} Hz` : ''}${liveFps >= 3 ? ` · ${liveFps} fps` : ''}`
+    : `${mirrorStatus.resolution || activePresetMeta.detail}${activeHz ? ` · ${activeHz} Hz` : ' · 60 fps'}`;
 
   const targetRatio = streamSize.width > 0 && streamSize.height > 0
     ? streamSize.width / streamSize.height
@@ -1366,34 +1366,45 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 : 'col-span-12 lg:col-span-7 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-3 flex flex-col justify-between gap-2 overflow-hidden relative'
             )}
           >
-            <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0 overflow-visible">
-              <span className="truncate">{leftStageSummary}</span>
-              <div className="flex items-center gap-2 shrink-0">
-                {recStatus?.active && (
+            <div className="relative z-10 flex items-center justify-between gap-3 text-[11px] font-sans text-neutral-500 dark:text-[#85858b] shrink-0 overflow-visible">
+              <span className="font-mono tabular-nums whitespace-nowrap shrink-0">{leftStageSummary}</span>
+              <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+                {recStatus?.active ? (
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-medium text-[10.5px]',
+                      'inline-flex items-center gap-1.5 font-medium tabular-nums whitespace-nowrap',
                       recStatus.paused
-                        ? 'bg-amber-500/12 border-amber-500/30 text-amber-600 dark:text-amber-300'
-                        : 'bg-rose-500/12 border-rose-500/30 text-rose-600 dark:text-rose-400'
+                        ? 'text-amber-600 dark:text-amber-300'
+                        : 'text-rose-600 dark:text-rose-400'
                     )}
                   >
-                    <span className={cn('w-1.5 h-1.5 rounded-full', recStatus.paused ? 'bg-amber-500' : 'bg-rose-500 animate-pulse')} />
-                    {recStatus.paused ? 'PAUSED' : 'REC'} · {formatDuration(activeRecSeconds)}
-                    {recStatus.bytesWritten > 0 ? ` · ${formatTransferBytes(recStatus.bytesWritten)}` : ''}
+                    <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', recStatus.paused ? 'bg-amber-500' : 'bg-rose-500 animate-pulse')} />
+                    <span>{recStatus.paused ? 'Paused' : 'Rec'}</span>
+                    <span className="font-mono">{formatDuration(activeRecSeconds)}</span>
+                    {recStatus.bytesWritten >= 10240 && (
+                      <span className="text-neutral-500 dark:text-[#a1a1a6] font-normal">
+                        · {formatTransferBytes(recStatus.bytesWritten)}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 font-medium tabular-nums whitespace-nowrap',
+                      mirrorStatus.running ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]'
+                    )}
+                  >
+                    <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
+                    <span>
+                      {mirrorStatus.running
+                        ? (mirrorStatus.mode === 'popout' ? 'Pop-out' : 'Live')
+                        : (capturedPreview ? 'Snapshot' : 'Idle')}
+                    </span>
+                    {mirrorStatus.running && (
+                      <span className="font-mono">{formatDuration(displayElapsed)}</span>
+                    )}
                   </span>
                 )}
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1.5 font-medium',
-                    mirrorStatus.running ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]'
-                  )}
-                >
-                  <span className={cn('w-1.5 h-1.5 rounded-full', mirrorStatus.running ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400 dark:bg-[#73737a]')} />
-                  {mirrorStatus.running
-                    ? `${mirrorStatus.mode === 'popout' ? 'POP-OUT' : 'LIVE IN-APP'} · ${formatDuration(displayElapsed)}`
-                    : (capturedPreview ? 'SNAPSHOT READY' : 'IDLE')}
-                </span>
                 <CleanTooltip content={isExpandedStage ? 'Exit full view (Esc)' : 'Expand full view'} placement="below">
                   <button
                     type="button"
@@ -1605,7 +1616,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                               : <Pause className="w-3.5 h-3.5 stroke-[1.75] text-amber-500" />}
                           </AdaptiveButtonGroupItem>
                         </CleanTooltip>
-                        <CleanTooltip content="Stop recording and save .mp4" placement="above">
+                        <CleanTooltip content="Stop recording" placement="above">
                           <AdaptiveButtonGroupItem
                             ariaLabel="Stop recording"
                             active
@@ -1617,7 +1628,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                         </CleanTooltip>
                       </>
                     ) : (
-                      <CleanTooltip content="Record 60 FPS .mp4 video with phone audio" placement="above">
+                      <CleanTooltip content="Record .mp4" placement="above">
                         <AdaptiveButtonGroupItem
                           ariaLabel="Record MP4 video"
                           disabled={!isAdbReady || !mirrorStatus.ready || isBusy || isRecordingBusy}
@@ -1732,7 +1743,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                             <span>{recStatus.paused ? 'Resume' : 'Pause'}</span>
                           </button>
                         </CleanTooltip>
-                        <CleanTooltip content="Stop recording and save .mp4" placement="above">
+                        <CleanTooltip content="Stop recording" placement="above">
                           <button
                             type="button"
                             onClick={() => { void handleToggleRecording(); }}
@@ -1740,12 +1751,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                             className="h-7 px-2 rounded-lg bg-rose-500/12 border border-rose-500/35 hover:bg-rose-500/20 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.98]"
                           >
                             <Square className="w-2.5 h-2.5 fill-current" />
-                            <span>Save MP4</span>
+                            <span>Stop</span>
                           </button>
                         </CleanTooltip>
                       </>
                     ) : (
-                      <CleanTooltip content="Record 60 FPS .mp4 video with phone audio" placement="above">
+                      <CleanTooltip content="Record .mp4" placement="above">
                         <button
                           type="button"
                           onClick={() => { void handleToggleRecording(); }}
@@ -1836,25 +1847,25 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-2.5 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <div className="w-7 h-7 rounded-lg bg-rose-500/12 border border-rose-500/25 flex items-center justify-center text-rose-500 shrink-0 mt-0.5">
+                    <div className="w-7 h-7 rounded-lg bg-neutral-100 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-[#a1a1a6] shrink-0 mt-0.5">
                       <Film className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-                          MP4 Saved
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
+                          Saved recording
                         </span>
-                        <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-neutral-600 dark:text-[#a1a1a6]">
-                          {lastRecordedClip.approxFps ? `${lastRecordedClip.approxFps} FPS · ` : ''}
+                        <span className="text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0">
+                          {lastRecordedClip.approxFps ? `${lastRecordedClip.approxFps} fps · ` : ''}
                           {formatTransferBytes(lastRecordedClip.sizeBytes || 0)}
-                          {lastRecordedClip.hasAudio ? ' · AAC Audio' : ' · Video Only'}
                         </span>
                       </div>
                       <p
                         title={lastRecordedClip.fileName}
-                        className="text-xs font-medium text-neutral-900 dark:text-[#ededed] truncate mt-0.5"
+                        className="text-[11px] text-neutral-500 dark:text-[#85858b] truncate mt-0.5"
                       >
                         {lastRecordedClip.fileName}
+                        {lastRecordedClip.hasAudio ? ' · With audio' : ' · Video only'}
                       </p>
                     </div>
                   </div>
@@ -1874,7 +1885,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
                   >
                     <Play className="w-3 h-3" />
-                    <span>Play Clip</span>
+                    <span>Play</span>
                   </button>
                   {mirrorStatus.capturesDir && (
                     <button
@@ -1883,7 +1894,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                       className="h-7 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
                     >
                       <FolderOpen className="w-3 h-3" />
-                      <span>Open Captures</span>
+                      <span>Captures</span>
                     </button>
                   )}
                 </div>
@@ -1939,8 +1950,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   onChange: handleToggleAudio
                 },
                 {
-                  label: 'Include phone audio in recordings',
-                  desc: 'Mux crisp AAC phone sound into .mp4 clips even if speakers are muted',
+                  label: 'Record phone audio',
+                  desc: 'Capture device sound in .mp4 clips even when muted on PC',
                   checked: recordAudio,
                   onChange: setRecordAudio
                 }
