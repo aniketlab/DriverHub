@@ -27,7 +27,6 @@ import {
   Film,
   Wifi,
   WifiOff,
-  Usb,
   X
 } from 'pulsoicon-react';
 import clsx from 'clsx';
@@ -2156,49 +2155,44 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
             )}
 
-            {/* Wireless Wi-Fi Mirror Card */}
-            <div className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Wifi className={cn('w-4 h-4 shrink-0', hasWifiTransport ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]')} />
-                  <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
-                    Wireless Wi-Fi Mirror
-                  </span>
+            {/* Connection & Wireless Transport Row */}
+            <div className="pb-3.5 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-2.5 overflow-visible">
+              <div className="flex items-center justify-between gap-3 overflow-visible">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed]">
+                    Connection
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5 truncate">
+                    {hasUsbTransport && hasWifiTransport
+                      ? (activeTransport === 'wifi'
+                        ? `Wi-Fi · ${activeWifiIp || 'Ready'} · Safe to unplug USB`
+                        : `USB cable · Wi-Fi ${activeWifiIp || ''} ready`.trim())
+                      : hasWifiTransport
+                        ? `Wi-Fi · ${activeWifiIp || 'Connected'}:5555`
+                        : hasUsbTransport
+                          ? 'USB cable connected'
+                          : savedWireless?.ip
+                            ? `Last phone · ${savedWireless.ip}`
+                            : 'Plug USB or connect via Wi-Fi IP'}
+                  </div>
                 </div>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-mono tabular-nums border shrink-0',
-                    hasWifiTransport
-                      ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20'
-                      : hasUsbTransport
-                        ? 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-700 dark:text-[#d4d4d8] border-black/[0.08] dark:border-white/[0.08]'
-                        : 'bg-black/[0.03] dark:bg-white/[0.04] text-neutral-500 dark:text-[#85858b] border-black/[0.06] dark:border-white/[0.06]'
-                  )}
-                >
-                  {hasWifiTransport ? `Wi-Fi · ${activeWifiIp || 'Ready'}` : hasUsbTransport ? 'USB Ready' : 'Cable Free'}
-                </span>
-              </div>
 
-              {hasUsbTransport && !hasWifiTransport && (
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                    Enable TCP/IP 5555 over USB, then unplug your cable.
-                  </p>
+                {hasUsbTransport && !hasWifiTransport && (
                   <button
                     type="button"
                     disabled={isWirelessBusy || isBusy || Boolean(recStatus?.active)}
                     onClick={() => { void handleEnableWirelessMirror(); }}
-                    className="shrink-0 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                    className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
-                    {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wifi className="w-3.5 h-3.5 stroke-[1.75]" />}
+                    {isWirelessBusy
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin text-neutral-500 dark:text-[#a1a1a6]" />
+                      : <Wifi className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#a1a1a6]" />}
                     <span>Go Wireless</span>
                   </button>
-                </div>
-              )}
+                )}
 
-              {hasUsbTransport && hasWifiTransport && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                {hasUsbTransport && hasWifiTransport && (
+                  <div className="shrink-0 flex items-center gap-1.5 overflow-visible">
                     <div className={cn((isWirelessBusy || Boolean(recStatus?.active)) && 'opacity-50 pointer-events-none')}>
                       <AdaptiveTabs
                         ariaLabel="Active mirror transport"
@@ -2211,96 +2205,80 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                         ]}
                       />
                     </div>
-                    <button
-                      type="button"
-                      disabled={isWirelessBusy || Boolean(recStatus?.active)}
-                      onClick={() => { void handleDisconnectWireless(); }}
-                      className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                    >
-                      {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <WifiOff className="w-3 h-3 stroke-[1.75]" />}
-                      <span>Disconnect Wi-Fi</span>
-                    </button>
+                    <CleanTooltip content="Disconnect Wi-Fi ADB" placement="above">
+                      <button
+                        type="button"
+                        aria-label="Disconnect Wi-Fi ADB"
+                        disabled={isWirelessBusy || Boolean(recStatus?.active)}
+                        onClick={() => { void handleDisconnectWireless(); }}
+                        className="w-7 h-7 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.97]"
+                      >
+                        {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WifiOff className="w-3.5 h-3.5 stroke-[1.75]" />}
+                      </button>
+                    </CleanTooltip>
                   </div>
-                  <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                    {activeTransport === 'wifi'
-                      ? `Streaming on ${activeWifiIp}:5555 — safe to unplug USB cable.`
-                      : `Using USB cable (Wi-Fi ${activeWifiIp}:5555 also paired).`}
-                  </p>
-                </div>
-              )}
+                )}
 
-              {!hasUsbTransport && hasWifiTransport && (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-emerald-700 dark:text-emerald-300 leading-snug">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Unplugged · Active on {activeWifiIp || 'Wi-Fi'}:5555</span>
-                  </div>
+                {!hasUsbTransport && hasWifiTransport && (
                   <button
                     type="button"
                     disabled={isWirelessBusy || Boolean(recStatus?.active)}
                     onClick={() => { void handleDisconnectWireless(); }}
-                    className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
+                    className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.98]"
                   >
-                    {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <WifiOff className="w-3 h-3 stroke-[1.75]" />}
+                    {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WifiOff className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#a1a1a6]" />}
                     <span>Disconnect</span>
                   </button>
-                </div>
-              )}
+                )}
 
-              {!hasUsbTransport && !hasWifiTransport && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug flex items-center gap-1.5">
-                      <Usb className="w-3.5 h-3.5 shrink-0" />
-                      <span>{savedWireless?.ip ? `Last phone: ${savedWireless.ip}` : 'Plug USB once for 1-click Wi-Fi'}</span>
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {savedWireless?.ip && (
-                        <button
-                          type="button"
-                          disabled={isWirelessBusy}
-                          onClick={() => { void handleConnectWireless(savedWireless.target || savedWireless.ip); }}
-                          className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                        >
-                          {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3 stroke-[1.75]" />}
-                          <span>Reconnect</span>
-                        </button>
-                      )}
+                {!hasUsbTransport && !hasWifiTransport && (
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    {savedWireless?.ip && (
                       <button
                         type="button"
                         disabled={isWirelessBusy}
-                        onClick={() => setShowManualIp((v) => !v)}
-                        className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] cursor-pointer transition-colors"
+                        onClick={() => { void handleConnectWireless(savedWireless.target || savedWireless.ip); }}
+                        className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.98]"
                       >
-                        {showManualIp ? 'Hide IP' : 'Enter IP'}
+                        {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#a1a1a6]" />}
+                        <span>Reconnect</span>
                       </button>
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isWirelessBusy}
+                      onClick={() => setShowManualIp((v) => !v)}
+                      className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] cursor-pointer transition-colors"
+                    >
+                      {showManualIp ? 'Hide' : 'Enter IP'}
+                    </button>
                   </div>
-                  {showManualIp && (
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <input
-                        type="text"
-                        value={manualIpInput}
-                        onChange={(e) => setManualIpInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            void handleConnectWireless();
-                          }
-                        }}
-                        placeholder="192.168.1.45 or :5555"
-                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#121214] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 focus:outline-none focus:border-emerald-500/50"
-                      />
-                      <button
-                        type="button"
-                        disabled={isWirelessBusy || !manualIpInput.trim()}
-                        onClick={() => { void handleConnectWireless(); }}
-                        className="shrink-0 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
-                      >
-                        {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <span>Connect</span>}
-                      </button>
-                    </div>
-                  )}
+                )}
+              </div>
+
+              {!hasUsbTransport && !hasWifiTransport && showManualIp && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={manualIpInput}
+                    onChange={(e) => setManualIpInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleConnectWireless();
+                      }
+                    }}
+                    placeholder="192.168.1.45 or :5555"
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#121214] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 focus:outline-none focus:border-emerald-500/50"
+                  />
+                  <button
+                    type="button"
+                    disabled={isWirelessBusy || !manualIpInput.trim()}
+                    onClick={() => { void handleConnectWireless(); }}
+                    className="shrink-0 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
+                  >
+                    {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <span>Connect</span>}
+                  </button>
                 </div>
               )}
             </div>
