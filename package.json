@@ -43,8 +43,13 @@
       "electron/bin/**/*",
       "electron/services/detectDevices.ps1"
     ],
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
     "win": {
-      "publisherName": "Aniket Sharma",
+      "signtoolOptions": {
+        "publisherName": "Aniket Sharma"
+      },
       "target": [
         "nsis",
         "portable"
@@ -90,7 +95,7 @@
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
     "electron": "^30.0.0",
-    "electron-builder": "^24.13.3",
+    "electron-builder": "^26.18.1",
     "oxlint": "^1.81.0",
     "postcss": "^8.4.38",
     "tailwindcss": "^4.0.0",
