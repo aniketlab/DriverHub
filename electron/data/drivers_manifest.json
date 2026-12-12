@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T19:37:25.424Z",
+  "updatedAt": "2026-12-12T18:00:53.280Z",
   "scrcpy": {
-    "version": "5.0.1",
+    "version": "5.1",
     "majorSeries": 5,
-    "assetName": "scrcpy-win64-v5.0.1.zip",
-    "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/scrcpy-win64-v5.0.1.zip",
-    "fallbackUrl": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip",
-    "sha256": "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5",
+    "assetName": "scrcpy-win64-v5.1.zip",
+    "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/download/engine-assets/scrcpy-win64-v5.1.zip",
+    "fallbackUrl": "https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-win64-v5.1.zip",
+    "sha256": "c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4",
     "notes": "Verified with Driver Hub WebCodecs H.264 mirror protocol"
   },
   "packages": {
