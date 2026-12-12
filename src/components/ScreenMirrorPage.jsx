@@ -21,7 +21,11 @@ import {
   DeviceRotate,
   Maximize2,
   Minimize2,
-  PackageImport
+  PackageImport,
+  Video,
+  Pause,
+  Film,
+  X
 } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -37,6 +41,7 @@ import {
 import { haptic } from '../utils/soundEffects';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
+import { MirrorAudioPlayer } from '../utils/mirrorAudioPlayer';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -130,8 +135,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [turnScreenOff, setTurnScreenOff] = useState(false);
   const [stayAwake, setStayAwake] = useState(true);
   const [audioForward, setAudioForward] = useState(true);
+  const [recordAudio, setRecordAudio] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [isRecordingBusy, setIsRecordingBusy] = useState(false);
+  const [recStatus, setRecStatus] = useState(null);
+  const [recDisplaySecs, setRecDisplaySecs] = useState(0);
+  const [lastRecordedClip, setLastRecordedClip] = useState(null);
   const [isSyncingEngine, setIsSyncingEngine] = useState(false);
   const [syncProgress, setSyncProgress] = useState(null);
   const [capturedPreview, setCapturedPreview] = useState(null);
@@ -171,6 +181,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   useEffect(() => {
     onNotifyToastRef.current = onNotifyToast;
   }, [onNotifyToast]);
+  const addLogRef = useRef(addLog);
+  useEffect(() => {
+    addLogRef.current = addLog;
+  }, [addLog]);
+  const audioPlayerRef = useRef(null);
+  const audioForwardRef = useRef(audioForward);
+  useEffect(() => {
+    audioForwardRef.current = audioForward;
+  }, [audioForward]);
+  const recordAudioRef = useRef(recordAudio);
+  useEffect(() => {
+    recordAudioRef.current = recordAudio;
+  }, [recordAudio]);
+  const recSyncedAtRef = useRef({ elapsedMs: 0, at: 0 });
   const powerHoldTimerRef = useRef(null);
   const powerHoldTriggeredRef = useRef(false);
 
@@ -197,6 +221,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     setHasRenderedFrame(false);
     setStreamSize({ width: 0, height: 0 });
     streamSizeRef.current = { width: 0, height: 0 };
+    audioPlayerRef.current?.reset();
   }, []);
 
   const ensureConfiguredDecoder = useCallback((codecString, forceReconfigure = false) => {
@@ -334,16 +359,30 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   }, []);
 
   useEffect(() => {
+    if (!audioPlayerRef.current) {
+      audioPlayerRef.current = new MirrorAudioPlayer();
+    }
+    audioPlayerRef.current.setMuted(!audioForwardRef.current);
+
     refreshStatus();
     const api = window.electronAPI;
     if (api?.onMirrorStateChanged) {
       api.onMirrorStateChanged((next) => {
         if (!next) return;
         setMirrorStatus((prev) => ({ ...prev, ...next }));
+        if (next.recording !== undefined) {
+          if (next.recording?.active) {
+            recSyncedAtRef.current = { elapsedMs: next.recording.elapsedMs || 0, at: Date.now() };
+            setRecStatus(next.recording);
+          } else {
+            setRecStatus(null);
+          }
+        }
         if (next.running && !next.lastError) {
           lastToastedErrRef.current = null;
         }
         if (!next.running) {
+          setRecStatus(null);
           if (!isStartingRef.current) {
             resetDecoder();
           }
@@ -355,6 +394,59 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               body: next.lastError
             });
           }
+        }
+      });
+    }
+    if (api?.onMirrorAudioMeta) {
+      api.onMirrorAudioMeta((meta) => {
+        audioPlayerRef.current?.setMuted(!audioForwardRef.current);
+        void audioPlayerRef.current?.configure(meta);
+      });
+    }
+    if (api?.onMirrorAudioChunk) {
+      api.onMirrorAudioChunk((packet) => {
+        if (!audioForwardRef.current) return;
+        audioPlayerRef.current?.decodeChunk(packet);
+      });
+    }
+    if (api?.onMirrorRecordingState) {
+      api.onMirrorRecordingState((state) => {
+        if (state?.active) {
+          recSyncedAtRef.current = { elapsedMs: state.elapsedMs || 0, at: Date.now() };
+          setRecStatus(state);
+          setRecDisplaySecs(Math.floor((state.elapsedMs || 0) / 1000));
+        } else {
+          setRecStatus(null);
+          setRecDisplaySecs(0);
+        }
+      });
+    }
+    if (api?.onMirrorRecordingFinished) {
+      api.onMirrorRecordingFinished((clip) => {
+        setRecStatus(null);
+        setRecDisplaySecs(0);
+        if (clip?.success) {
+          setLastRecordedClip(clip);
+          const mb = formatTransferBytes(clip.sizeBytes || 0);
+          const fpsTag = clip.approxFps >= 5 ? `${clip.approxFps} FPS` : 'MP4';
+          addLogRef.current?.('success', `Saved MP4 recording (${fpsTag}, ${mb}): ${clip.filePath}`);
+          onNotifyToastRef.current?.({
+            uniqueID: 'mirror-rec-saved',
+            type: 'success',
+            body: `Saved ${fpsTag} clip (${mb})${clip.hasAudio ? ' with phone audio' : ''}`
+          });
+        }
+      });
+    }
+    if (api?.onMirrorRecordingSplit) {
+      api.onMirrorRecordingSplit((split) => {
+        if (split?.finishedFile?.fileName) {
+          addLogRef.current?.('info', `Rotation split saved ${split.finishedFile.fileName}; recording part ${split.nextSegmentIndex}.`);
+          onNotifyToastRef.current?.({
+            uniqueID: 'mirror-rec-split',
+            type: 'info',
+            body: `Orientation changed · Saved Part ${split.nextSegmentIndex - 1}, recording Part ${split.nextSegmentIndex}`
+          });
         }
       });
     }
@@ -454,6 +546,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           decoderRef.current.flush().catch(() => {});
         } catch {}
       }
+      if (!document.hidden) {
+        audioPlayerRef.current?.trimLatency();
+      }
     };
     window.addEventListener('dragover', preventWindowDropNav);
     window.addEventListener('drop', preventWindowDropNav);
@@ -463,6 +558,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       window.removeEventListener('drop', preventWindowDropNav);
       document.removeEventListener('visibilitychange', handleVisibilityRecovery);
       api?.removeMirrorListeners?.();
+      audioPlayerRef.current?.destroy();
+      audioPlayerRef.current = null;
       resetDecoder();
     };
   }, [refreshStatus, resetDecoder, ensureConfiguredDecoder]);
@@ -498,9 +595,23 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       setIsPowerHolding(false);
       if (!mirrorRunningRef.current) {
         setCapturedPreview(null);
+        setLastRecordedClip(null);
       }
     }
   }, [isActive]);
+
+  useEffect(() => {
+    if (!recStatus?.active || recStatus.paused) {
+      return undefined;
+    }
+    const updateSecs = () => {
+      const base = recSyncedAtRef.current.elapsedMs || recStatus.elapsedMs || 0;
+      const delta = Math.max(0, Date.now() - (recSyncedAtRef.current.at || Date.now()));
+      setRecDisplaySecs(Math.floor((base + delta) / 1000));
+    };
+    const t = setInterval(updateSecs, 500);
+    return () => clearInterval(t);
+  }, [recStatus?.active, recStatus?.paused, recStatus?.elapsedMs]);
 
   useEffect(() => {
     if (!isActive || !isAdbReady || mirrorStatus.running) return undefined;
@@ -795,6 +906,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const handleToggleAudio = async (val) => {
     const next = Boolean(val);
     setAudioForward(next);
+    audioPlayerRef.current?.setMuted(!next);
     if (mirrorStatus.running) {
       if (mirrorStatus.mode === 'popout') {
         await restartMirrorWithOptions({ audioForward: next });
@@ -804,12 +916,97 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           onNotifyToast?.({
             uniqueID: 'mirror-audio',
             type: 'info',
-            body: next ? 'Audio routed to PC speakers' : 'Audio restored to phone'
+            body: next ? 'Audio routed to PC speakers' : 'PC audio muted (recordings can still keep phone audio)'
           });
         } else if (res?.error) {
           onNotifyToast?.({ uniqueID: 'mirror-audio-err', type: 'warning', body: res.error });
         }
       }
+    }
+  };
+
+  const handleToggleRecording = async () => {
+    if (isRecordingBusy) return;
+    haptic.tick();
+    setIsRecordingBusy(true);
+    try {
+      if (recStatus?.active) {
+        const res = await window.electronAPI?.stopMirrorRecording?.();
+        if (res?.success) {
+          setRecStatus(null);
+          setLastRecordedClip(res);
+        } else if (res?.error) {
+          onNotifyToast?.({ uniqueID: 'mirror-rec-err', type: 'warning', body: res.error });
+        }
+        return;
+      }
+
+      if (!mirrorStatus.running) {
+        if (!isAdbReady || !mirrorStatus.ready) return;
+        setIsBusy(true);
+        isStartingRef.current = true;
+        try {
+          lastToastedErrRef.current = null;
+          setCapturedPreview(null);
+          resetDecoder();
+          const startRes = await window.electronAPI?.startScreenMirror?.({
+            preset,
+            turnScreenOff,
+            stayAwake,
+            audioForward,
+            popout: false
+          });
+          if (!startRes?.success) {
+            onNotifyToast?.({
+              uniqueID: 'mirror-error',
+              type: 'warning',
+              body: startRes?.error || 'Could not start Screen Mirror for recording.'
+            });
+            return;
+          }
+          setMirrorStatus((prev) => ({ ...prev, ...startRes }));
+          addLog?.('success', `Live Screen Mirror active inside Driver Hub (${preset.toUpperCase()}).`);
+        } finally {
+          isStartingRef.current = false;
+          setIsBusy(false);
+        }
+      }
+
+      const recRes = await window.electronAPI?.startMirrorRecording?.({ includeAudio: recordAudioRef.current });
+      if (recRes?.success) {
+        recSyncedAtRef.current = { elapsedMs: recRes.elapsedMs || 0, at: Date.now() };
+        setRecStatus(recRes);
+        addLog?.('info', 'Started 60 FPS MP4 screen recording.');
+      } else if (recRes?.error) {
+        onNotifyToast?.({ uniqueID: 'mirror-rec-err', type: 'warning', body: recRes.error });
+      }
+    } finally {
+      setIsRecordingBusy(false);
+    }
+  };
+
+  const handlePauseResumeRecording = async () => {
+    if (!recStatus?.active || isRecordingBusy) return;
+    haptic.tick();
+    const res = recStatus.paused
+      ? await window.electronAPI?.resumeMirrorRecording?.()
+      : await window.electronAPI?.pauseMirrorRecording?.();
+    if (res?.success) {
+      recSyncedAtRef.current = { elapsedMs: res.elapsedMs || 0, at: Date.now() };
+      setRecStatus(res);
+    }
+  };
+
+  const handleOpenRecordedClip = async (filePath) => {
+    if (!filePath) return;
+    haptic.tick();
+    const res = await window.electronAPI?.openMirrorCapture?.(filePath);
+    if (!res?.success) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-clip-err',
+        type: 'warning',
+        body: res?.error || 'Could not open recording file.'
+      });
     }
   };
 
@@ -1002,6 +1199,10 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     bezelStyle = { width: `${fitW}px`, height: `${fitH}px` };
   }
 
+  const activeRecSeconds = recStatus?.active
+    ? Math.max(recDisplaySecs, Math.floor((recStatus.elapsedMs || 0) / 1000))
+    : 0;
+
   return (
     <div className="relative flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
       {/* FLOATING TOP HEADER ISLAND */}
@@ -1038,9 +1239,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               <AdaptiveButtonGroup ariaLabel="Mirror utilities" material="clear" size="sm">
                 {mirrorStatus.capturesDir && (
                   <>
-                    <CleanTooltip content="Open screenshots folder" placement="below">
+                    <CleanTooltip content="Open Captures folder (screenshots & MP4 clips)" placement="below">
                       <AdaptiveButtonGroupItem
-                        ariaLabel="Open screenshots folder"
+                        ariaLabel="Open Captures folder (screenshots & MP4 clips)"
                         onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
                       >
                         <FolderOpen className="w-3.5 h-3.5 stroke-[1.75]" />
@@ -1079,7 +1280,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             ) : (
               <>
                 {mirrorStatus.capturesDir && (
-                  <CleanTooltip content="Open screenshots folder" placement="below">
+                  <CleanTooltip content="Open Captures folder (screenshots & MP4 clips)" placement="below">
                     <button
                       type="button"
                       onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
@@ -1168,6 +1369,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             <div className="relative z-10 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] shrink-0 overflow-visible">
               <span className="truncate">{leftStageSummary}</span>
               <div className="flex items-center gap-2 shrink-0">
+                {recStatus?.active && (
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-medium text-[10.5px]',
+                      recStatus.paused
+                        ? 'bg-amber-500/12 border-amber-500/30 text-amber-600 dark:text-amber-300'
+                        : 'bg-rose-500/12 border-rose-500/30 text-rose-600 dark:text-rose-400'
+                    )}
+                  >
+                    <span className={cn('w-1.5 h-1.5 rounded-full', recStatus.paused ? 'bg-amber-500' : 'bg-rose-500 animate-pulse')} />
+                    {recStatus.paused ? 'PAUSED' : 'REC'} · {formatDuration(activeRecSeconds)}
+                    {recStatus.bytesWritten > 0 ? ` · ${formatTransferBytes(recStatus.bytesWritten)}` : ''}
+                  </span>
+                )}
                 <span
                   className={cn(
                     'inline-flex items-center gap-1.5 font-medium',
@@ -1375,6 +1590,47 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     </AdaptiveButtonGroupItem>
                   </CleanTooltip>
 
+                  {mirrorStatus.mode !== 'popout' && (
+                    recStatus?.active ? (
+                      <>
+                        <CleanTooltip content={recStatus.paused ? 'Resume recording' : 'Pause recording'} placement="above">
+                          <AdaptiveButtonGroupItem
+                            ariaLabel={recStatus.paused ? 'Resume recording' : 'Pause recording'}
+                            active={recStatus.paused}
+                            disabled={isRecordingBusy}
+                            onClick={handlePauseResumeRecording}
+                          >
+                            {recStatus.paused
+                              ? <Play className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                              : <Pause className="w-3.5 h-3.5 stroke-[1.75] text-amber-500" />}
+                          </AdaptiveButtonGroupItem>
+                        </CleanTooltip>
+                        <CleanTooltip content="Stop recording and save .mp4" placement="above">
+                          <AdaptiveButtonGroupItem
+                            ariaLabel="Stop recording"
+                            active
+                            disabled={isRecordingBusy}
+                            onClick={() => { void handleToggleRecording(); }}
+                          >
+                            <Square className="w-3 h-3 text-rose-500 fill-rose-500" />
+                          </AdaptiveButtonGroupItem>
+                        </CleanTooltip>
+                      </>
+                    ) : (
+                      <CleanTooltip content="Record 60 FPS .mp4 video with phone audio" placement="above">
+                        <AdaptiveButtonGroupItem
+                          ariaLabel="Record MP4 video"
+                          disabled={!isAdbReady || !mirrorStatus.ready || isBusy || isRecordingBusy}
+                          onClick={() => { void handleToggleRecording(); }}
+                        >
+                          {isRecordingBusy
+                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            : <Video className="w-3.5 h-3.5 stroke-[1.75] text-rose-500" />}
+                        </AdaptiveButtonGroupItem>
+                      </CleanTooltip>
+                    )
+                  )}
+
                   {isExpandedStage && mirrorStatus.running && (
                     <>
                       <AdaptiveButtonGroupSeparator />
@@ -1462,6 +1718,47 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     <span>Shot</span>
                   </button>
 
+                  {mirrorStatus.mode !== 'popout' && (
+                    recStatus?.active ? (
+                      <>
+                        <CleanTooltip content={recStatus.paused ? 'Resume recording' : 'Pause recording'} placement="above">
+                          <button
+                            type="button"
+                            onClick={handlePauseResumeRecording}
+                            disabled={isRecordingBusy}
+                            className="h-7 px-2 rounded-lg bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/15 text-[10.5px] font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.98]"
+                          >
+                            {recStatus.paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                            <span>{recStatus.paused ? 'Resume' : 'Pause'}</span>
+                          </button>
+                        </CleanTooltip>
+                        <CleanTooltip content="Stop recording and save .mp4" placement="above">
+                          <button
+                            type="button"
+                            onClick={() => { void handleToggleRecording(); }}
+                            disabled={isRecordingBusy}
+                            className="h-7 px-2 rounded-lg bg-rose-500/12 border border-rose-500/35 hover:bg-rose-500/20 text-[10.5px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 active:scale-[0.98]"
+                          >
+                            <Square className="w-2.5 h-2.5 fill-current" />
+                            <span>Save MP4</span>
+                          </button>
+                        </CleanTooltip>
+                      </>
+                    ) : (
+                      <CleanTooltip content="Record 60 FPS .mp4 video with phone audio" placement="above">
+                        <button
+                          type="button"
+                          onClick={() => { void handleToggleRecording(); }}
+                          disabled={!isAdbReady || !mirrorStatus.ready || isBusy || isRecordingBusy}
+                          className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-rose-500/[0.06] hover:border-rose-500/30 text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                        >
+                          {isRecordingBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Video className="w-3 h-3 stroke-[1.75] text-rose-500" />}
+                          <span>Rec</span>
+                        </button>
+                      </CleanTooltip>
+                    )
+                  )}
+
                   {isExpandedStage && mirrorStatus.running && (
                     <button
                       type="button"
@@ -1535,6 +1832,64 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
             )}
 
+            {lastRecordedClip?.filePath && !recStatus?.active && (
+              <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-2.5 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 rounded-lg bg-rose-500/12 border border-rose-500/25 flex items-center justify-center text-rose-500 shrink-0 mt-0.5">
+                      <Film className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                          MP4 Saved
+                        </span>
+                        <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-neutral-600 dark:text-[#a1a1a6]">
+                          {lastRecordedClip.approxFps ? `${lastRecordedClip.approxFps} FPS · ` : ''}
+                          {formatTransferBytes(lastRecordedClip.sizeBytes || 0)}
+                          {lastRecordedClip.hasAudio ? ' · AAC Audio' : ' · Video Only'}
+                        </span>
+                      </div>
+                      <p
+                        title={lastRecordedClip.fileName}
+                        className="text-xs font-medium text-neutral-900 dark:text-[#ededed] truncate mt-0.5"
+                      >
+                        {lastRecordedClip.fileName}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss saved clip"
+                    onClick={() => setLastRecordedClip(null)}
+                    className="shrink-0 p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-[#ededed] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] cursor-pointer transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { void handleOpenRecordedClip(lastRecordedClip.filePath); }}
+                    className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>Play Clip</span>
+                  </button>
+                  {mirrorStatus.capturesDir && (
+                    <button
+                      type="button"
+                      onClick={() => window.electronAPI?.openFolder?.(mirrorStatus.capturesDir)}
+                      className="h-7 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
+                    >
+                      <FolderOpen className="w-3 h-3" />
+                      <span>Open Captures</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div>
               <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed] mb-2">
                 Stream quality presets
@@ -1582,6 +1937,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   desc: 'Android 11+ low-latency USB audio stream',
                   checked: audioForward,
                   onChange: handleToggleAudio
+                },
+                {
+                  label: 'Include phone audio in recordings',
+                  desc: 'Mux crisp AAC phone sound into .mp4 clips even if speakers are muted',
+                  checked: recordAudio,
+                  onChange: setRecordAudio
                 }
               ].map((opt) => (
                 <div key={opt.label} className="py-3 flex items-center justify-between gap-3 overflow-visible">

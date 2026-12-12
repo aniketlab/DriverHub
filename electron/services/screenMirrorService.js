@@ -9,6 +9,11 @@ import { fileURLToPath } from 'url';
 import { getAdbExecutable } from './deviceActionService.js';
 import { setMonitorMirrorActive } from './monitorService.js';
 import { logMirrorDiag } from './mirrorLogger.js';
+import {
+  MirrorMp4Recorder,
+  buildAvccDescriptionFromAnnexB,
+  parseAudioSpecificConfig
+} from './mirrorRecorder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -254,6 +259,8 @@ let mirrorSessionInfo = {
   height: 0,
   refreshRateHz: null,
   audioActive: false,
+  audioAvailable: false,
+  recording: null,
   deviceName: null,
   lastError: null,
   logs: []
@@ -401,6 +408,7 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
   const jarCheck = serverPath ? 'ls -ln /data/local/tmp/scrcpy-server.jar 2>/dev/null; ' : '';
   const cmd =
     `echo __DH_OK__; ${jarCheck}` +
+    'echo __DH_SDK__; getprop ro.build.version.sdk; ' +
     'echo __DH_HZ__; settings get system peak_refresh_rate; settings get system user_refresh_rate; settings get system min_refresh_rate; ' +
     'echo __DH_PIDS__; pgrep -f "[c]om.genymobile.scrcpy.Server" 2>/dev/null || true';
 
@@ -441,13 +449,17 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
     throw new Error('Phone USB ADB shell did not respond cleanly. Toggle USB Debugging off & on or reconnect USB cable.');
   }
 
-  const jarSection = stdout.split('__DH_OK__')[1]?.split('__DH_HZ__')[0] || '';
+  const jarSection = stdout.split('__DH_OK__')[1]?.split('__DH_SDK__')[0] || '';
   let serverCachedOnDevice = false;
   if (localSize > 0) {
     const sizeMatch = jarSection.match(/\s(\d+)\s+\d{4}-\d{2}-\d{2}\s/);
     const remoteSize = sizeMatch ? parseInt(sizeMatch[1], 10) : parseInt(jarSection.trim().split(/\s+/)[4] || '0', 10);
     serverCachedOnDevice = remoteSize === localSize;
   }
+
+  const sdkSection = stdout.split('__DH_SDK__')[1]?.split('__DH_HZ__')[0] || '';
+  const parsedSdk = parseInt(sdkSection.trim(), 10);
+  const androidSdk = Number.isFinite(parsedSdk) && parsedSdk > 0 ? parsedSdk : null;
 
   const hzSection = stdout.split('__DH_HZ__')[1]?.split('__DH_PIDS__')[0] || '';
   let hz = null;
@@ -476,12 +488,14 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
 
   logMirrorDiag('PREFLIGHT', `completed (${Date.now() - tStart}ms)`, {
     serial,
+    androidSdk,
     hz,
     serverCachedOnDevice,
     stalePids
   });
 
   return {
+    androidSdk,
     refreshRateHz: hz || (cachedRefreshRate.serial === serial ? cachedRefreshRate.hz : null),
     serverCachedOnDevice
   };
@@ -556,7 +570,16 @@ function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55
   });
 }
 
-function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, intervalMs = 85, isCancelled = null) {
+function emitRecordingState(sender, recState) {
+  mirrorSessionInfo.recording = recState || null;
+  if (sender && !sender.isDestroyed()) {
+    try {
+      sender.send('mirror:recording-state', recState);
+    } catch {}
+  }
+}
+
+function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, intervalMs = 85, isCancelled = null, pauseOnConnect = false) {
   return new Promise((resolve, reject) => {
     let tries = 0;
     const attempt = () => {
@@ -578,12 +601,99 @@ function connectSocketWithRetry(port, host = '127.0.0.1', attempts = 40, interva
       sock.once('connect', () => {
         settled = true;
         sock.setNoDelay(true);
+        if (pauseOnConnect) sock.pause();
         resolve(sock);
       });
       sock.once('error', fail);
     };
     attempt();
   });
+}
+
+function createAudioStreamParser(onMeta, onFrame) {
+  const STAGE_CODEC_ID = 0;
+  const STAGE_FRAME_HDR = 1;
+  const STAGE_FRAME_BODY = 2;
+
+  let stage = STAGE_CODEC_ID;
+  let needBytes = 4;
+  let chunks = [];
+  let totalBuffered = 0;
+  let pendingPtsFlags = 0n;
+  let disabled = false;
+
+  const consumeBytes = (n) => {
+    if (totalBuffered < n) return null;
+    if (chunks.length === 1 && chunks[0].length === n) {
+      const out = chunks[0];
+      chunks = [];
+      totalBuffered = 0;
+      return out;
+    }
+    const joined = Buffer.concat(chunks, totalBuffered);
+    const out = joined.subarray(0, n);
+    const rem = joined.subarray(n);
+    chunks = rem.length > 0 ? [rem] : [];
+    totalBuffered = rem.length;
+    return out;
+  };
+
+  return (incoming) => {
+    if (disabled || !incoming || incoming.length === 0) return;
+    chunks.push(incoming);
+    totalBuffered += incoming.length;
+
+    while (!disabled && totalBuffered >= needBytes) {
+      const buf = consumeBytes(needBytes);
+      if (!buf) break;
+
+      if (stage === STAGE_CODEC_ID) {
+        const codecId = buf.readUInt32BE(0);
+        if (codecId === 0 || codecId === 1) {
+          disabled = true;
+          chunks = [];
+          totalBuffered = 0;
+          onMeta({ type: 'disabled', code: codecId });
+          return;
+        }
+        const codecTag = buf.toString('ascii').replace(/\0/g, '').trim();
+        stage = STAGE_FRAME_HDR;
+        needBytes = 12;
+        onMeta({ type: 'codec', codecId, codecTag });
+      } else if (stage === STAGE_FRAME_HDR) {
+        pendingPtsFlags = buf.readBigUInt64BE(0);
+        const isSession = (pendingPtsFlags & (1n << 63n)) !== 0n;
+        if (isSession) {
+          stage = STAGE_FRAME_HDR;
+          needBytes = 12;
+          continue;
+        }
+        const packetSize = buf.readUInt32BE(8);
+        if (packetSize === 0) {
+          stage = STAGE_FRAME_HDR;
+          needBytes = 12;
+        } else if (packetSize > 2 * 1024 * 1024) {
+          throw new Error(`Unexpected audio packet size (${packetSize} bytes)`);
+        } else {
+          stage = STAGE_FRAME_BODY;
+          needBytes = packetSize;
+        }
+      } else if (stage === STAGE_FRAME_BODY) {
+        const isConfig = (pendingPtsFlags & (1n << 62n)) !== 0n;
+        const isKey = (pendingPtsFlags & (1n << 61n)) !== 0n;
+        const ptsMask = (1n << 61n) - 1n;
+        const ptsUs = Number(pendingPtsFlags & ptsMask);
+        onFrame({
+          isConfig,
+          isKey,
+          ptsUs,
+          data: new Uint8Array(buf)
+        });
+        stage = STAGE_FRAME_HDR;
+        needBytes = 12;
+      }
+    }
+  };
 }
 
 function createVideoStreamParser(onMeta, onFrame) {
@@ -723,112 +833,34 @@ export async function getScrcpyStatus() {
   };
 }
 
-function stopAudioForwardProc(sessionObj, sender = null) {
-  if (sessionObj?.audioTimer) {
-    clearTimeout(sessionObj.audioTimer);
-    sessionObj.audioTimer = null;
-  }
-  if (sessionObj?.audioProc) {
-    const proc = sessionObj.audioProc;
-    sessionObj.audioProc = null;
-    try { proc.kill(); } catch {}
-    if (process.platform === 'win32' && proc.pid) {
-      // Kill only the child process itself (never /T) so a child-spawned adb.exe server is never terminated mid-USB
-      execFile('taskkill', ['/F', '/PID', String(proc.pid)], { timeout: 2500, windowsHide: true }, () => {});
-    }
-  }
-  if (mirrorSessionInfo.audioActive) {
-    mirrorSessionInfo.audioActive = false;
-    emitMirrorState(sender);
-  }
-}
-
-function startAudioForwardProc(sessionObj, assets, adb, sender = null) {
-  if (!sessionObj || sessionObj.aborted || !assets?.exePath || !sessionObj.serial) {
-    return false;
-  }
-  stopAudioForwardProc(sessionObj, null);
-  try {
-    const audioProc = spawn(assets.exePath, [
-      '--no-video',
-      '--no-control',
-      '--no-window',
-      '--no-cleanup',
-      '--audio-source=output',
-      '--audio-bit-rate=128K',
-      '--audio-buffer=65',
-      '--audio-output-buffer=8',
-      '--serial',
-      sessionObj.serial
-    ], {
-      cwd: assets.dir,
-      windowsHide: true,
-      env: { ...process.env, ADB: adb }
-    });
-    if (audioProc.pid && os.constants?.priority?.PRIORITY_ABOVE_NORMAL !== undefined) {
-      try {
-        os.setPriority(audioProc.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
-      } catch {}
-    }
-    sessionObj.audioProc = audioProc;
-    mirrorSessionInfo.audioActive = true;
-    appendLog('Audio forwarding active -> routing phone sound to PC speakers.');
-    emitMirrorState(sender);
-
-    audioProc.stdout?.on('data', (chunk) => {
-      const txt = chunk.toString().trim();
-      if (txt && !txt.includes('1 file pushed')) {
-        appendLog(`[audio] ${txt}`);
-      }
-    });
-
-    audioProc.stderr?.on('data', (chunk) => {
-      const txt = chunk.toString().trim();
-      if (txt && !txt.includes('1 file pushed')) {
-        appendLog(`[audio] ${txt}`);
-      }
-    });
-
-    audioProc.on('exit', (code, signal) => {
-      logMirrorDiag('AUDIO', `audioProc exited`, { code, signal, aborted: Boolean(sessionObj.aborted) });
-      if (sessionObj.audioProc === audioProc) {
-        sessionObj.audioProc = null;
-        if (!sessionObj.aborted && activeSession === sessionObj) {
-          mirrorSessionInfo.audioActive = false;
-          if (code && code !== 0) {
-            appendLog(`Audio stream ended (code ${code}).`);
-          }
-          emitMirrorState(sender);
-        }
-      }
-    });
-    return true;
-  } catch (err) {
-    mirrorSessionInfo.audioActive = false;
-    appendLog(`Audio routing unavailable: ${err.message}`);
-    emitMirrorState(sender);
-    return false;
-  }
-}
-
 export function setMirrorAudio(enabled, sender = null) {
   const want = Boolean(enabled);
+  const targetSender = sender || activeSession?.sender || null;
   if (mirrorSessionInfo.options) {
     mirrorSessionInfo.options.audioForward = want;
   }
   if (!activeSession || activeSession.aborted) {
+    mirrorSessionInfo.audioActive = false;
+    emitMirrorState(targetSender);
     return { success: true, audioActive: false };
   }
-  const assets = resolveScrcpyAssets();
-  if (!assets?.exePath) {
-    return { success: false, error: 'scrcpy.exe is required for PC audio routing.' };
+  if (mirrorSessionInfo.mode === 'popout') {
+    mirrorSessionInfo.audioActive = Boolean(want);
+    emitMirrorState(targetSender);
+    return { success: true, audioActive: mirrorSessionInfo.audioActive };
   }
-  if (want) {
-    const started = startAudioForwardProc(activeSession, assets, getAdbPath(), sender || activeSession.sender);
-    return { success: started, audioActive: started };
+  mirrorSessionInfo.audioActive = Boolean(want && activeSession.audioAvailable);
+  if (want && activeSession.latestAudioConfig && activeSession.audioMeta && targetSender && !targetSender.isDestroyed()) {
+    try {
+      targetSender.send('mirror:audio-meta', {
+        sampleRate: activeSession.audioMeta.sampleRate,
+        numberOfChannels: activeSession.audioMeta.numberOfChannels,
+        description: activeSession.latestAudioConfig
+      });
+    } catch {}
   }
-  stopAudioForwardProc(activeSession, sender || activeSession.sender);
-  return { success: true, audioActive: false };
+  emitMirrorState(targetSender);
+  return { success: true, audioActive: mirrorSessionInfo.audioActive };
 }
 
 /**
@@ -864,11 +896,18 @@ export async function startMirrorSession(options = {}, sender = null) {
     serial: adbCheck.serial,
     localPort: null,
     serverProc: null,
-    audioProc: null,
     videoSocket: null,
+    audioSocket: null,
     controlSocket: null,
     healthTimer: null,
     lastVideoDataAt: Date.now(),
+    latestAvcConfig: null,
+    latestVideoGop: [],
+    latestVideoGopBytes: 0,
+    audioAvailable: false,
+    latestAudioConfig: null,
+    audioMeta: { sampleRate: 48000, numberOfChannels: 2 },
+    recorder: null,
     sender
   };
   activeSession = sessionObj;
@@ -883,6 +922,8 @@ export async function startMirrorSession(options = {}, sender = null) {
     height: 0,
     refreshRateHz: null,
     audioActive: false,
+    audioAvailable: false,
+    recording: null,
     deviceName: adbCheck.serial,
     lastError: null,
     logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
@@ -935,6 +976,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
+    const wantAudioStream = prep.androidSdk === null || prep.androidSdk >= 30;
     const serverArgs = [
       '-s', adbCheck.serial,
       'shell',
@@ -946,7 +988,7 @@ export async function startMirrorSession(options = {}, sender = null) {
       `scid=${scid}`,
       'log_level=info',
       'video=true',
-      'audio=false',
+      `audio=${wantAudioStream ? 'true' : 'false'}`,
       'control=true',
       'video_codec=h264',
       `max_fps=${maxFps}`,
@@ -960,6 +1002,9 @@ export async function startMirrorSession(options = {}, sender = null) {
       'clipboard_autosync=false',
       'power_off_on_close=false'
     ];
+    if (wantAudioStream) {
+      serverArgs.push('audio_source=output', 'audio_codec=aac', 'audio_bit_rate=128000');
+    }
     if (maxSize > 0) {
       serverArgs.push(`max_size=${maxSize}`);
     }
@@ -1009,10 +1054,16 @@ export async function startMirrorSession(options = {}, sender = null) {
       }
     });
 
-    // Connect Video socket first and probe dummy byte, then connect Control socket in server accept order
+    // Connect Video -> Audio (when SDK>=30) -> Control sockets in exact DesktopConnection.open() accept order
     const isCancelled = () => activeSession !== sessionObj || sessionObj.aborted;
     const { sock: videoSocket, firstChunk } = await connectVideoSocketWithDummyByte(localPort, '127.0.0.1', 55, 80, isCancelled);
     sessionObj.videoSocket = videoSocket;
+
+    let audioSocket = null;
+    if (wantAudioStream) {
+      audioSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 35, 65, isCancelled, true);
+      sessionObj.audioSocket = audioSocket;
+    }
 
     const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65, isCancelled);
     controlSocket.on('error', (cErr) => {
@@ -1022,7 +1073,7 @@ export async function startMirrorSession(options = {}, sender = null) {
       logMirrorDiag('SOCKET', `controlSocket closed`, { aborted: Boolean(sessionObj.aborted) });
     });
     sessionObj.controlSocket = controlSocket;
-    logMirrorDiag('SOCKET', `video & control sockets connected cleanly`, {
+    logMirrorDiag('SOCKET', `video, audio=${Boolean(audioSocket)} & control sockets connected cleanly`, {
       firstChunkBytes: firstChunk?.length || 0,
       serial: adbCheck.serial
     });
@@ -1031,14 +1082,84 @@ export async function startMirrorSession(options = {}, sender = null) {
       sendDisplayPower(false);
     }
 
-    // Stagger USB audio forwarding after video server cleanup finishes (~850ms) so /data/local/tmp/scrcpy-server.jar never collides
-    if (options.audioForward && assets.exePath) {
-      sessionObj.audioTimer = setTimeout(() => {
-        sessionObj.audioTimer = null;
-        if (activeSession === sessionObj && !sessionObj.aborted) {
-          startAudioForwardProc(sessionObj, assets, adb, sender);
+    if (audioSocket) {
+      const parseAudioStream = createAudioStreamParser(
+        (aMeta) => {
+          if (activeSession !== sessionObj || sessionObj.aborted) return;
+          if (aMeta.type === 'disabled') {
+            sessionObj.audioAvailable = false;
+            mirrorSessionInfo.audioAvailable = false;
+            mirrorSessionInfo.audioActive = false;
+            appendLog(`Phone audio capture unavailable on this device/app (code ${aMeta.code}).`);
+            emitMirrorState(sender);
+            try { audioSocket.destroy(); } catch {}
+            sessionObj.audioSocket = null;
+          } else if (aMeta.type === 'codec') {
+            logMirrorDiag('AUDIO', `audio socket stream codec=${aMeta.codecTag}`, { serial: sessionObj.serial });
+          }
+        },
+        (aFrame) => {
+          if (activeSession !== sessionObj || sessionObj.aborted) return;
+          if (aFrame.isConfig) {
+            sessionObj.latestAudioConfig = aFrame.data;
+            sessionObj.audioMeta = parseAudioSpecificConfig(aFrame.data);
+            sessionObj.audioAvailable = true;
+            mirrorSessionInfo.audioAvailable = true;
+            mirrorSessionInfo.audioActive = Boolean(mirrorSessionInfo.options?.audioForward !== false);
+            sessionObj.recorder?.updateLatestCaches({
+              audioAvailable: true,
+              audioConfig: aFrame.data
+            });
+            appendLog(`Phone audio active (${sessionObj.audioMeta.sampleRate} Hz, ${sessionObj.audioMeta.numberOfChannels}ch AAC).`);
+            if (sender && !sender.isDestroyed()) {
+              try {
+                sender.send('mirror:audio-meta', {
+                  sampleRate: sessionObj.audioMeta.sampleRate,
+                  numberOfChannels: sessionObj.audioMeta.numberOfChannels,
+                  description: aFrame.data
+                });
+              } catch {}
+            }
+            emitMirrorState(sender);
+            return;
+          }
+          if (sessionObj.recorder) {
+            sessionObj.recorder.onAudioPacket(aFrame);
+          }
+          if (mirrorSessionInfo.options?.audioForward !== false && sender && !sender.isDestroyed()) {
+            try {
+              sender.send('mirror:audio-chunk', aFrame);
+            } catch {}
+          }
         }
-      }, 850);
+      );
+
+      audioSocket.on('data', (chunk) => {
+        try {
+          parseAudioStream(chunk);
+        } catch (aErr) {
+          logMirrorDiag('AUDIO', `audio parse warning`, { error: aErr?.message || String(aErr) });
+          sessionObj.audioAvailable = false;
+          mirrorSessionInfo.audioAvailable = false;
+          mirrorSessionInfo.audioActive = false;
+          emitMirrorState(sender);
+          try { audioSocket.destroy(); } catch {}
+        }
+      });
+      audioSocket.on('close', () => {
+        if (sessionObj.audioSocket === audioSocket) {
+          sessionObj.audioSocket = null;
+        }
+        if (activeSession === sessionObj && !sessionObj.aborted && mirrorSessionInfo.audioActive) {
+          mirrorSessionInfo.audioAvailable = false;
+          mirrorSessionInfo.audioActive = false;
+          emitMirrorState(sender);
+        }
+      });
+      audioSocket.on('error', (aErr) => {
+        logMirrorDiag('AUDIO', `audioSocket error`, { error: aErr?.message || String(aErr) });
+      });
+      audioSocket.resume();
     }
 
     const parseStream = createVideoStreamParser(
@@ -1051,6 +1172,7 @@ export async function startMirrorSession(options = {}, sender = null) {
           mirrorSessionInfo.height = meta.height;
           mirrorSessionInfo.resolution = `${meta.width}x${meta.height}`;
           appendLog(`Live H.264 stream active (${meta.width}x${meta.height} @ ${maxFps}fps)`);
+          sessionObj.recorder?.onStreamDimensions(meta.width, meta.height);
           if (sender && !sender.isDestroyed()) {
             try {
               sender.send('mirror:stream-meta', {
@@ -1065,6 +1187,27 @@ export async function startMirrorSession(options = {}, sender = null) {
       },
       (frame) => {
         if (activeSession !== sessionObj || sessionObj.aborted) return;
+        if (frame.isConfig) {
+          const parsedAvcc = buildAvccDescriptionFromAnnexB(frame.data);
+          if (parsedAvcc) {
+            sessionObj.latestAvcConfig = parsedAvcc;
+          }
+        } else {
+          if (frame.isKey) {
+            sessionObj.latestVideoGop = [{ isKey: true, ptsUs: frame.ptsUs, data: frame.data }];
+            sessionObj.latestVideoGopBytes = frame.data.byteLength;
+          } else if (
+            sessionObj.latestVideoGop.length > 0 &&
+            sessionObj.latestVideoGop.length < 90 &&
+            sessionObj.latestVideoGopBytes + frame.data.byteLength <= 12 * 1024 * 1024
+          ) {
+            sessionObj.latestVideoGop.push({ isKey: false, ptsUs: frame.ptsUs, data: frame.data });
+            sessionObj.latestVideoGopBytes += frame.data.byteLength;
+          }
+        }
+        if (sessionObj.recorder) {
+          sessionObj.recorder.onVideoFrame(frame);
+        }
         if (sender && !sender.isDestroyed()) {
           try {
             sender.send('mirror:video-chunk', frame);
@@ -1450,13 +1593,23 @@ export async function stopMirrorSession(sender = null) {
     let restoreAttempted = false;
 
     if (session) {
+      // Finalize active recording first so unexpected disconnect or manual Stop still saves a valid .mp4
+      if (session.recorder && session.recorder.state !== 'idle') {
+        try {
+          const autoRecRes = session.recorder.stop();
+          emitRecordingState(targetSender, null);
+          if (autoRecRes?.success && targetSender && !targetSender.isDestroyed()) {
+            targetSender.send('mirror:recording-finished', { ...autoRecRes, autoSavedOnStop: true });
+          }
+        } catch (recStopErr) {
+          logMirrorDiag('RECORD', `auto finalize failed on stopMirrorSession`, { error: recStopErr?.message || String(recStopErr) });
+        }
+        session.recorder = null;
+      }
+
       if (session.healthTimer) {
         clearInterval(session.healthTimer);
         session.healthTimer = null;
-      }
-      if (session.audioTimer) {
-        clearTimeout(session.audioTimer);
-        session.audioTimer = null;
       }
       session.aborted = true;
 
@@ -1476,9 +1629,10 @@ export async function stopMirrorSession(sender = null) {
 
       // Destroy sockets first so scrcpy-server / scrcpy.exe can begin clean socket EOF shutdown before process termination
       try { session?.controlSocket?.destroy(); } catch {}
+      try { session?.audioSocket?.destroy(); } catch {}
       try { session?.videoSocket?.destroy(); } catch {}
 
-      for (const proc of [session.audioProc, session.serverProc]) {
+      for (const proc of [session.serverProc]) {
         if (proc && proc.pid) {
           try { proc.kill(); } catch {}
           if (process.platform === 'win32') {
@@ -1527,6 +1681,7 @@ export async function stopMirrorSession(sender = null) {
     }
 
     try { session?.controlSocket?.destroy(); } catch {}
+    try { session?.audioSocket?.destroy(); } catch {}
     try { session?.videoSocket?.destroy(); } catch {}
     if (!restoreAttempted) {
       clearPendingPhoneState();
@@ -1534,6 +1689,8 @@ export async function stopMirrorSession(sender = null) {
 
     mirrorSessionInfo.running = false;
     mirrorSessionInfo.audioActive = false;
+    mirrorSessionInfo.audioAvailable = false;
+    mirrorSessionInfo.recording = null;
     mirrorSessionInfo.pid = null;
     mirrorSessionInfo.startedAt = null;
     emitMirrorState(targetSender);
@@ -2465,4 +2622,115 @@ export async function syncScrcpyOnline(sender = null) {
   } catch (err) {
     return { success: false, error: err.message };
   }
+}
+
+/**
+ * Start zero-reencode 60 FPS MP4 recording with synchronized phone AAC audio inside CAPTURES_DIR.
+ */
+export function startMirrorRecording(options = {}, sender = null) {
+  if (!activeSession || activeSession.aborted || mirrorSessionInfo.mode !== 'embedded') {
+    return { success: false, error: 'Start In-App Screen Mirror before recording.' };
+  }
+  if (activeSession.recorder && activeSession.recorder.state !== 'idle') {
+    return { success: true, ...activeSession.recorder.getPublicState() };
+  }
+
+  const targetSender = sender || activeSession.sender || null;
+  const includeAudio = options.includeAudio !== false;
+  const recorder = new MirrorMp4Recorder({
+    outputDir: CAPTURES_DIR,
+    includeAudio,
+    width: mirrorSessionInfo.width || 0,
+    height: mirrorSessionInfo.height || 0,
+    avcConfig: activeSession.latestAvcConfig,
+    cachedGop: activeSession.latestVideoGop,
+    audioAvailable: activeSession.audioAvailable,
+    audioConfig: activeSession.latestAudioConfig,
+    audioMeta: activeSession.audioMeta,
+    onStateChanged: (recState) => {
+      emitRecordingState(targetSender, recState?.active ? recState : null);
+    },
+    onSplitSegment: (splitInfo) => {
+      appendLog(`Orientation changed during recording -> saved ${splitInfo.finishedFile.fileName}, starting part ${splitInfo.nextSegmentIndex}.`);
+      if (targetSender && !targetSender.isDestroyed()) {
+        try {
+          targetSender.send('mirror:recording-split', splitInfo);
+        } catch {}
+      }
+    }
+  });
+
+  activeSession.recorder = recorder;
+  const state = recorder.start();
+  emitRecordingState(targetSender, state);
+  appendLog(`Recording started (${includeAudio && activeSession.audioAvailable ? 'H.264 + AAC Audio' : 'H.264 Video'}) -> ${CAPTURES_DIR}`);
+  logMirrorDiag('RECORD', 'recording started', {
+    includeAudio,
+    audioAvailable: Boolean(activeSession.audioAvailable),
+    width: mirrorSessionInfo.width,
+    height: mirrorSessionInfo.height
+  });
+  return { success: true, ...state };
+}
+
+export function pauseMirrorRecording(sender = null) {
+  if (!activeSession?.recorder) {
+    return { success: false, error: 'No active screen recording.' };
+  }
+  const targetSender = sender || activeSession.sender || null;
+  const state = activeSession.recorder.pause();
+  emitRecordingState(targetSender, state);
+  appendLog('Recording paused.');
+  return { success: true, ...state };
+}
+
+export function resumeMirrorRecording(sender = null) {
+  if (!activeSession?.recorder) {
+    return { success: false, error: 'No paused screen recording.' };
+  }
+  const targetSender = sender || activeSession.sender || null;
+  const state = activeSession.recorder.resume();
+  emitRecordingState(targetSender, state);
+  appendLog('Recording resumed.');
+  return { success: true, ...state };
+}
+
+export function stopMirrorRecording(sender = null) {
+  if (!activeSession?.recorder) {
+    return { success: false, error: 'No active screen recording.' };
+  }
+  const targetSender = sender || activeSession.sender || null;
+  const recorder = activeSession.recorder;
+  activeSession.recorder = null;
+  const res = recorder.stop();
+  emitRecordingState(targetSender, null);
+  if (res?.success) {
+    appendLog(`Saved MP4 recording (${(res.sizeBytes / (1024 * 1024)).toFixed(1)} MB) -> ${res.filePath}`);
+    logMirrorDiag('RECORD', 'recording finalized cleanly', {
+      filePath: res.filePath,
+      sizeBytes: res.sizeBytes,
+      durationMs: res.durationMs,
+      videoFrames: res.videoFrames,
+      audioFrames: res.audioFrames,
+      approxFps: res.approxFps
+    });
+    if (targetSender && !targetSender.isDestroyed()) {
+      try {
+        targetSender.send('mirror:recording-finished', { ...res, autoSavedOnStop: false });
+      } catch {}
+    }
+  }
+  return res;
+}
+
+export function resolveSafeCapturePath(filePath) {
+  if (!filePath || typeof filePath !== 'string') return null;
+  const resolvedRoot = path.resolve(CAPTURES_DIR);
+  const resolvedTarget = path.resolve(filePath);
+  const lowerRoot = resolvedRoot.toLowerCase();
+  const lowerTarget = resolvedTarget.toLowerCase();
+  if (!lowerTarget.startsWith(lowerRoot + path.sep)) return null;
+  if (!/\.(mp4|png)$/i.test(resolvedTarget)) return null;
+  if (!fs.existsSync(resolvedTarget)) return null;
+  return resolvedTarget;
 }

@@ -79,17 +79,32 @@ contextBridge.exposeInMainWorld('electronAPI', {
   cancelMirrorTransfer: () => ipcRenderer.invoke('mirror:cancel-transfer'),
   pickMirrorFiles: () => ipcRenderer.invoke('mirror:pick-files'),
   captureMirrorScreenshot: (canvasDataUrl) => ipcRenderer.invoke('mirror:screenshot', canvasDataUrl),
+  startMirrorRecording: (options) => ipcRenderer.invoke('mirror:rec-start', options),
+  pauseMirrorRecording: () => ipcRenderer.invoke('mirror:rec-pause'),
+  resumeMirrorRecording: () => ipcRenderer.invoke('mirror:rec-resume'),
+  stopMirrorRecording: () => ipcRenderer.invoke('mirror:rec-stop'),
+  openMirrorCapture: (filePath) => ipcRenderer.invoke('mirror:open-capture', filePath),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   logMirrorClient: (msg, meta = null) => ipcRenderer.send('mirror:client-log', { msg, meta }),
   onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
   onMirrorStreamMeta: (callback) => ipcRenderer.on('mirror:stream-meta', (_e, val) => callback(val)),
   onMirrorVideoChunk: (callback) => ipcRenderer.on('mirror:video-chunk', (_e, val) => callback(val)),
+  onMirrorAudioMeta: (callback) => ipcRenderer.on('mirror:audio-meta', (_e, val) => callback(val)),
+  onMirrorAudioChunk: (callback) => ipcRenderer.on('mirror:audio-chunk', (_e, val) => callback(val)),
+  onMirrorRecordingState: (callback) => ipcRenderer.on('mirror:recording-state', (_e, val) => callback(val)),
+  onMirrorRecordingFinished: (callback) => ipcRenderer.on('mirror:recording-finished', (_e, val) => callback(val)),
+  onMirrorRecordingSplit: (callback) => ipcRenderer.on('mirror:recording-split', (_e, val) => callback(val)),
   onMirrorDropProgress: (callback) => ipcRenderer.on('mirror:drop-progress', (_e, val) => callback(val)),
   onMirrorDownloadProgress: (callback) => ipcRenderer.on('mirror:download-progress', (_e, val) => callback(val)),
   removeMirrorListeners: () => {
     ipcRenderer.removeAllListeners('mirror:state-changed');
     ipcRenderer.removeAllListeners('mirror:stream-meta');
     ipcRenderer.removeAllListeners('mirror:video-chunk');
+    ipcRenderer.removeAllListeners('mirror:audio-meta');
+    ipcRenderer.removeAllListeners('mirror:audio-chunk');
+    ipcRenderer.removeAllListeners('mirror:recording-state');
+    ipcRenderer.removeAllListeners('mirror:recording-finished');
+    ipcRenderer.removeAllListeners('mirror:recording-split');
     ipcRenderer.removeAllListeners('mirror:drop-progress');
     ipcRenderer.removeAllListeners('mirror:download-progress');
   },

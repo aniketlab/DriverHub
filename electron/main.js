@@ -27,7 +27,12 @@ import {
   handleDroppedMirrorFiles,
   cancelMirrorTransfer,
   captureMirrorScreenshot,
-  syncScrcpyOnline
+  syncScrcpyOnline,
+  startMirrorRecording,
+  pauseMirrorRecording,
+  resumeMirrorRecording,
+  stopMirrorRecording,
+  resolveSafeCapturePath
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -802,6 +807,34 @@ function setupIpc() {
 
   ipcMain.handle('mirror:screenshot', async (_event, canvasDataUrl) => {
     return await captureMirrorScreenshot(canvasDataUrl || null);
+  });
+
+  ipcMain.handle('mirror:rec-start', async (event, options) => {
+    return startMirrorRecording(options || {}, event.sender);
+  });
+
+  ipcMain.handle('mirror:rec-pause', async (event) => {
+    return pauseMirrorRecording(event.sender);
+  });
+
+  ipcMain.handle('mirror:rec-resume', async (event) => {
+    return resumeMirrorRecording(event.sender);
+  });
+
+  ipcMain.handle('mirror:rec-stop', async (event) => {
+    return stopMirrorRecording(event.sender);
+  });
+
+  ipcMain.handle('mirror:open-capture', async (_event, filePath) => {
+    const safePath = resolveSafeCapturePath(filePath);
+    if (!safePath) {
+      return { success: false, error: 'Capture file not found.' };
+    }
+    const errStr = await shell.openPath(safePath);
+    if (errStr) {
+      return { success: false, error: errStr };
+    }
+    return { success: true, filePath: safePath };
   });
 
   ipcMain.handle('mirror:sync-engine', async (event) => {
