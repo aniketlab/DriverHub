@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { resolveAuthorizedAdbSerial } from './adbTransportStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -91,7 +92,9 @@ export async function rebootDevice(mode = 'bootloader') {
 
   // Try ADB first
   try {
-    const cmd = `${adbCmd} reboot ${targetArg}`.trim();
+    const dev = await resolveAuthorizedAdbSerial(adbCmd).catch(() => ({ ok: false }));
+    const serialFlag = dev.ok && dev.serial ? `-s "${dev.serial}" ` : '';
+    const cmd = `${adbCmd} ${serialFlag}reboot ${targetArg}`.trim();
     const { stdout, stderr } = await execPromise(cmd, { timeout: 8000 });
     console.log(`ADB reboot output: ${stdout || stderr || 'Success'}`);
     return {
@@ -127,10 +130,12 @@ export async function rebootDevice(mode = 'bootloader') {
 export async function openAdbShell() {
   const adbCmd = getAdbExecutable();
   console.log('Backend deviceAction: Spawning ADB Shell terminal...');
+  const dev = await resolveAuthorizedAdbSerial(adbCmd).catch(() => ({ ok: false }));
+  const serialFlag = dev.ok && dev.serial ? `-s ${dev.serial} ` : '';
 
   return new Promise((resolve, reject) => {
     // Windows: start cmd.exe /k opens a dedicated interactive terminal window
-    const spawnCmd = `start "DriverHub - Android ADB Shell" cmd.exe /k "title Android ADB Shell && echo Connected to Android Shell. Type 'exit' to quit. && ${adbCmd} shell"`;
+    const spawnCmd = `start "DriverHub - Android ADB Shell" cmd.exe /k "title Android ADB Shell && echo Connected to Android Shell. Type 'exit' to quit. && ${adbCmd} ${serialFlag}shell"`;
     exec(spawnCmd, (err) => {
       if (err) {
         console.error('Failed to open ADB shell:', err);

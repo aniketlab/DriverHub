@@ -5,6 +5,7 @@ import { execFile } from 'child_process';
 import util from 'util';
 import { getAdbExecutable } from './deviceActionService.js';
 import { classifyDevicePackage, isPackageProtected } from './bloatIntelligence.js';
+import { resolveAuthorizedAdbSerial } from './adbTransportStore.js';
 
 const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
@@ -83,12 +84,11 @@ function splitSection(text, tag, nextTag) {
 export async function getHardwareDiagnostics() {
   const adb = getAdbPath();
   try {
-    const { stdout: devOut } = await execFilePromise(adb, ['devices'], { timeout: 3500 });
-    const hasDevice = /\s+device(\r?\n|$)/.test(String(devOut || ''));
-    if (!hasDevice) {
+    const dev = await resolveAuthorizedAdbSerial(adb);
+    if (!dev.ok || !dev.serial) {
       return {
         connected: false,
-        error: 'Connect an authorized ADB device via USB to read live hardware telemetry.'
+        error: 'Connect an authorized ADB device via USB or Wi-Fi to read live hardware telemetry.'
       };
     }
 
@@ -114,7 +114,7 @@ export async function getHardwareDiagnostics() {
       'echo "uptime=$(cat /proc/uptime 2>/dev/null)"'
     ].join('; ');
 
-    const { stdout } = await execFilePromise(adb, ['shell', shellScript], { timeout: 6500 });
+    const { stdout } = await execFilePromise(adb, ['-s', dev.serial, 'shell', shellScript], { timeout: dev.isWireless ? 8500 : 6500 });
     const raw = String(stdout || '');
 
     // 1. Parse Battery Telemetry
@@ -229,9 +229,8 @@ export async function scanDebloatPackages() {
   const history = new Set(readDebloatHistory());
 
   try {
-    const { stdout: devOut } = await execFilePromise(adb, ['devices'], { timeout: 3500 });
-    const hasDevice = /\s+device(\r?\n|$)/.test(String(devOut || ''));
-    if (!hasDevice) {
+    const dev = await resolveAuthorizedAdbSerial(adb);
+    if (!dev.ok || !dev.serial) {
       return {
         connected: false,
         brand: null,
@@ -255,9 +254,9 @@ export async function scanDebloatPackages() {
       'pm list packages -u 2>/dev/null'
     ].join('; ');
 
-    const { stdout } = await execFilePromise(adb, ['shell', shellScript], {
+    const { stdout } = await execFilePromise(adb, ['-s', dev.serial, 'shell', shellScript], {
       maxBuffer: 8 * 1024 * 1024,
-      timeout: 8000
+      timeout: dev.isWireless ? 12000 : 8000
     });
     const raw = String(stdout || '');
 
@@ -338,7 +337,14 @@ export async function scanDebloatPackages() {
  */
 export async function uninstallBloatPackages(packageNames = []) {
   const adb = getAdbPath();
+  const dev = await resolveAuthorizedAdbSerial(adb).catch(() => ({ ok: false }));
   const list = Array.isArray(packageNames) ? packageNames : [packageNames];
+  if (!dev.ok || !dev.serial) {
+    return {
+      success: false,
+      results: list.map((pkg) => ({ packageName: String(pkg || '').trim(), success: false, message: 'No authorized ADB device connected' }))
+    };
+  }
   const history = new Set(readDebloatHistory());
   const results = [];
 
@@ -356,8 +362,8 @@ export async function uninstallBloatPackages(packageNames = []) {
     try {
       const { stdout, stderr } = await execFilePromise(
         adb,
-        ['shell', 'pm', 'uninstall', '-k', '--user', '0', clean],
-        { timeout: 8000 }
+        ['-s', dev.serial, 'shell', 'pm', 'uninstall', '-k', '--user', '0', clean],
+        { timeout: dev.isWireless ? 12000 : 8000 }
       );
       const out = `${stdout || ''} ${stderr || ''}`.trim();
       const ok = /success/i.test(out);
@@ -377,7 +383,14 @@ export async function uninstallBloatPackages(packageNames = []) {
  */
 export async function disableBloatPackages(packageNames = []) {
   const adb = getAdbPath();
+  const dev = await resolveAuthorizedAdbSerial(adb).catch(() => ({ ok: false }));
   const list = Array.isArray(packageNames) ? packageNames : [packageNames];
+  if (!dev.ok || !dev.serial) {
+    return {
+      success: false,
+      results: list.map((pkg) => ({ packageName: String(pkg || '').trim(), success: false, message: 'No authorized ADB device connected' }))
+    };
+  }
   const history = new Set(readDebloatHistory());
   const results = [];
 
@@ -395,8 +408,8 @@ export async function disableBloatPackages(packageNames = []) {
     try {
       const { stdout, stderr } = await execFilePromise(
         adb,
-        ['shell', 'pm', 'disable-user', '--user', '0', clean],
-        { timeout: 8000 }
+        ['-s', dev.serial, 'shell', 'pm', 'disable-user', '--user', '0', clean],
+        { timeout: dev.isWireless ? 12000 : 8000 }
       );
       const out = `${stdout || ''} ${stderr || ''}`.trim();
       const ok = /new state:\s*disabled/i.test(out) || /disabled/i.test(out);
@@ -416,10 +429,18 @@ export async function disableBloatPackages(packageNames = []) {
  */
 export async function restoreBloatPackages(packageNames = []) {
   const adb = getAdbPath();
+  const dev = await resolveAuthorizedAdbSerial(adb).catch(() => ({ ok: false }));
   const history = new Set(readDebloatHistory());
   const list = (Array.isArray(packageNames) && packageNames.length > 0)
     ? packageNames
     : Array.from(history);
+
+  if (!dev.ok || !dev.serial) {
+    return {
+      success: false,
+      results: list.map((pkg) => ({ packageName: String(pkg || '').trim(), success: false, message: 'No authorized ADB device connected' }))
+    };
+  }
 
   const results = [];
   for (const pkg of list) {
@@ -428,11 +449,11 @@ export async function restoreBloatPackages(packageNames = []) {
     try {
       let out = '';
       try {
-        const res1 = await execFilePromise(adb, ['shell', 'cmd', 'package', 'install-existing', clean], { timeout: 6000 });
+        const res1 = await execFilePromise(adb, ['-s', dev.serial, 'shell', 'cmd', 'package', 'install-existing', clean], { timeout: dev.isWireless ? 9000 : 6000 });
         out += `${res1.stdout || ''} ${res1.stderr || ''} `;
       } catch {}
       try {
-        const res2 = await execFilePromise(adb, ['shell', 'pm', 'enable', clean], { timeout: 6000 });
+        const res2 = await execFilePromise(adb, ['-s', dev.serial, 'shell', 'pm', 'enable', clean], { timeout: dev.isWireless ? 9000 : 6000 });
         out += `${res2.stdout || ''} ${res2.stderr || ''} `;
       } catch {}
       const cleanOut = out.trim();

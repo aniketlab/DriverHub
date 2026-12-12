@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { execFile } from 'child_process';
+import util from 'util';
+
+const execFilePromise = util.promisify(execFile);
 
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
 const WIRELESS_STATE_FILE = path.join(APP_DATA_DIR, 'wireless_mirror.json');
@@ -90,6 +94,35 @@ export function selectAdbEntry(parsed, mode = preferredTransport) {
     return parsed.wifiOnline || parsed.usbOnline || parsed.firstUnauthorized || parsed.firstOffline || null;
   }
   return parsed.usbOnline || parsed.wifiOnline || parsed.firstUnauthorized || parsed.firstOffline || null;
+}
+
+/**
+ * Query `adb devices -l` and return the single target serial (preferring active transport)
+ * so dual USB + Wi-Fi connections never trigger `more than one device/emulator`.
+ */
+export async function resolveAuthorizedAdbSerial(adbExe, preferredMode = null) {
+  const cleanExe = String(adbExe || 'adb').replace(/^"|"$/g, '').trim() || 'adb';
+  const { stdout } = await execFilePromise(cleanExe, ['devices', '-l'], { timeout: 3500, windowsHide: true });
+  const parsed = parseAdbDevicesOutput(stdout);
+  const picked = selectAdbEntry(parsed, preferredMode || preferredTransport);
+  if (!picked || picked.state !== 'device') {
+    return {
+      ok: false,
+      serial: null,
+      isWireless: false,
+      state: picked?.state || 'missing',
+      parsed,
+      entry: picked || null
+    };
+  }
+  return {
+    ok: true,
+    serial: picked.serial,
+    isWireless: Boolean(picked.isWireless),
+    state: 'device',
+    parsed,
+    entry: picked
+  };
 }
 
 /**

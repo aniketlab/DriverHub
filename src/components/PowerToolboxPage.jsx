@@ -116,7 +116,7 @@ export const PowerToolboxPage = React.memo(function PowerToolboxPage({
     }
     fetchDiagnostics();
     fetchDebloatCatalog();
-  }, [isActive, fetchDiagnostics, fetchDebloatCatalog, isAdbReady]);
+  }, [isActive, fetchDiagnostics, fetchDebloatCatalog, isAdbReady, deviceStatus?.serial, deviceStatus?.transport]);
 
   useEffect(() => {
     resetScrollContainerImmediate(debloatListRef.current);

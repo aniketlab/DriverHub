@@ -5,6 +5,7 @@ import net from 'net';
 import { exec, execFile } from 'child_process';
 import util from 'util';
 import { fileURLToPath } from 'url';
+import { resolveAuthorizedAdbSerial } from './adbTransportStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -260,14 +261,26 @@ export async function executeTerminalCommand(cmdString) {
     commandToRun = `"${mke2fsExe}"` + trimmed.slice(6);
   }
 
+  let envOverride = {
+    ...process.env,
+    PATH: `${toolsDir};${process.env.PATH || ''}`
+  };
+
+  if (/^adb\b/i.test(trimmed) && !/\s-s\s|\b(devices|connect|disconnect|pair|version|start-server|kill-server|reconnect|help)\b/i.test(trimmed)) {
+    try {
+      const targetExe = fs.existsSync(adbExe) ? adbExe : 'adb';
+      const dev = await resolveAuthorizedAdbSerial(targetExe);
+      if (dev.ok && dev.serial && !envOverride.ANDROID_SERIAL) {
+        envOverride.ANDROID_SERIAL = dev.serial;
+      }
+    } catch {}
+  }
+
   try {
     const { stdout, stderr } = await execPromise(commandToRun, {
       cwd: toolsDir,
       timeout: 20000,
-      env: {
-        ...process.env,
-        PATH: `${toolsDir};${process.env.PATH || ''}`
-      }
+      env: envOverride
     });
 
     const out = (stdout || '') + (stderr ? (stdout ? '\n' : '') + stderr : '');
