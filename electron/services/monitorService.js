@@ -7,6 +7,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { resolveDevice } from '../data/deviceDatabase.js';
 import { logMirrorDiag } from './mirrorLogger.js';
+import { parseAdbDevicesOutput, selectAdbEntry } from './adbTransportStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -343,37 +344,23 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
   try {
     const adbExe = stripExeQuotes(getAdbExecutable()) || 'adb';
     const { stdout } = await execFilePromise(adbExe, ['devices', '-l'], { timeout: timeoutMs });
-    const lines = String(stdout || '').split('\n');
+    const parsed = parseAdbDevicesOutput(stdout);
+    const primary = selectAdbEntry(parsed);
 
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('List of') || trimmed.startsWith('*')) continue;
+    if (primary) {
+      const serial = primary.serial;
+      const state = primary.state;
+      const metaRest = primary.metaRest;
+      const isWifi = Boolean(primary.isWireless);
+      const usbSerial = parsed.usbOnline?.serial || null;
+      const wifiSerial = parsed.wifiOnline?.serial || null;
+      const wirelessIp = wifiSerial && /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(wifiSerial)
+        ? wifiSerial.split(':')[0]
+        : null;
 
-      const match = trimmed.match(/^(.+?)\s+(device|unauthorized|offline)(?:\s+(.*))?$/);
-      if (!match) continue;
-
-      const rawSerial = match[1].trim();
-      const state = match[2];
-      const metaRest = match[3] || '';
-
-      // If adbd handshake stalled into "(no serial number) offline", let PnP Tier 2 identify the phone cleanly
-      if (state === 'offline' && rawSerial.startsWith('(')) {
-        logAdbTransition(`offline:${rawSerial}`, `adb devices reported stalled handle: ${trimmed}`);
-        continue;
-      }
-
-      const serial = rawSerial;
       if (state === 'device' || state === 'unauthorized' || state === 'offline') {
         logAdbTransition(`${serial}:${state}:${metaRest}`, `adb devices state=${state}`, { serial, meta: metaRest });
-        let rawModel = null;
-        const modelMatch = metaRest.match(/model:([^\s]+)/);
-        const productMatch = metaRest.match(/product:([^\s]+)/);
-
-        if (modelMatch) {
-          rawModel = modelMatch[1].replace(/_/g, ' ');
-        } else if (productMatch) {
-          rawModel = productMatch[1].replace(/_/g, ' ');
-        }
+        const rawModel = primary.rawModel || null;
 
         let brand = null;
         if (rawModel) {
@@ -434,7 +421,7 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
               const { stdout: shOut } = await execFilePromise(
                 adbExe,
                 ['-s', serial, 'shell', shellParts.join('; ')],
-                { timeout: 3500 }
+                { timeout: isWifi ? 4200 : 3500 }
               );
               const text = String(shOut || '');
               adbShellCooldown.delete(serial);
@@ -505,9 +492,9 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
 
         let batteryDisplay = null;
         if (state === 'device') {
-          batteryDisplay = batteryInfo.level ? `${batteryInfo.level} • ${batteryInfo.status}` : 'Charging';
+          batteryDisplay = batteryInfo.level ? `${batteryInfo.level} • ${batteryInfo.status}` : (isWifi ? 'On Battery' : 'Charging');
         } else {
-          batteryDisplay = 'USB Powered';
+          batteryDisplay = isWifi ? 'Wi-Fi Connected' : 'USB Powered';
         }
 
         const isAuthorized = state === 'device';
@@ -515,10 +502,10 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
         const isOffline = state === 'offline';
 
         const modeLabel = isAuthorized
-          ? 'ADB Debugging'
+          ? (isWifi ? 'Wireless ADB' : 'ADB Debugging')
           : isUnauthorized
             ? 'ADB (Authorize USB Prompt)'
-            : 'ADB (Offline · Reconnect USB)';
+            : (isWifi ? 'Wireless ADB (Offline)' : 'ADB (Offline · Reconnect USB)');
 
         return {
           connected: true,
@@ -530,6 +517,10 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
           mtk: false,
           mtp: false,
           mode: modeLabel,
+          transport: isWifi ? 'wifi' : 'usb',
+          usbSerial,
+          wifiSerial,
+          wirelessIp,
           brand: resolved.brand || brand || 'Android',
           model: resolved.model || rawModel || 'Android Device',
           rawModel: rawModel || serial,
@@ -542,8 +533,8 @@ async function checkAdbDirect({ timeoutMs = 1500 } = {}) {
           storage: isAuthorized
             ? (storageInfo ? `${storageInfo.free} free of ${storageInfo.total}` : 'Internal Storage')
             : null,
-          usbSpeed: 'USB 3.0',
-          driverName: 'Android Composite ADB Interface'
+          usbSpeed: isWifi ? 'Wi-Fi TCP/IP' : 'USB 3.0',
+          driverName: isWifi ? 'Android Wireless ADB (TCP/IP)' : 'Android Composite ADB Interface'
         };
       }
     }

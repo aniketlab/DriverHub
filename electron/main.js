@@ -33,7 +33,11 @@ import {
   resumeMirrorRecording,
   stopMirrorRecording,
   pushRecordedVideoChunk,
-  resolveSafeCapturePath
+  resolveSafeCapturePath,
+  enableWirelessMirror,
+  connectWirelessMirror,
+  disconnectWirelessMirror,
+  setMirrorTransportPreference
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -844,6 +848,30 @@ function setupIpc() {
 
   ipcMain.handle('mirror:sync-engine', async (event) => {
     return await syncScrcpyOnline(event.sender);
+  });
+
+  ipcMain.handle('mirror:wireless-enable', async (event) => {
+    const res = await enableWirelessMirror(event.sender);
+    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+    return res;
+  });
+
+  ipcMain.handle('mirror:wireless-connect', async (event, target) => {
+    const res = await connectWirelessMirror(target, event.sender);
+    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+    return res;
+  });
+
+  ipcMain.handle('mirror:wireless-disconnect', async (event, target) => {
+    const res = await disconnectWirelessMirror(target, event.sender);
+    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+    return res;
+  });
+
+  ipcMain.handle('mirror:set-transport', async (event, mode) => {
+    const res = await setMirrorTransportPreference(mode, event.sender);
+    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+    return res;
   });
 
   ipcMain.on('mirror:client-log', (_event, payload) => {

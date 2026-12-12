@@ -7,8 +7,19 @@ import { execFile, spawn } from 'child_process';
 import util from 'util';
 import { fileURLToPath } from 'url';
 import { getAdbExecutable } from './deviceActionService.js';
-import { setMonitorMirrorActive } from './monitorService.js';
+import { setMonitorMirrorActive, checkConnectedDevices } from './monitorService.js';
 import { logMirrorDiag } from './mirrorLogger.js';
+import {
+  isWirelessSerial,
+  parseAdbDevicesOutput,
+  selectAdbEntry,
+  getPreferredTransport,
+  setPreferredTransport,
+  parseDeviceWifiIp,
+  normalizeWirelessTarget,
+  readSavedWirelessDevice,
+  saveWirelessDevice
+} from './adbTransportStore.js';
 import {
   MirrorMp4Recorder,
   buildAvccDescriptionFromAnnexB,
@@ -164,28 +175,36 @@ export async function recoverStaleMirrorPhoneState(serial = null) {
   return ok;
 }
 
-export function formatFriendlyMirrorError(err) {
+export function formatFriendlyMirrorError(err, isWifi = false) {
   const raw = String(err?.stderr || err?.stdout || err?.message || 'Screen Mirror error').trim();
   const lines = raw
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(l => l && !/^Command failed:/i.test(l));
   const rawWithoutCmd = raw.replace(/^Command failed:[^\r\n]*/i, '').trim();
-  const detail = lines[lines.length - 1] || lines[0] || rawWithoutCmd || 'Phone USB ADB connection failed.';
+  const detail = lines[lines.length - 1] || lines[0] || rawWithoutCmd || (isWifi ? 'Wireless ADB connection failed.' : 'Phone USB ADB connection failed.');
   if (/error:\s*closed/i.test(raw)) {
-    return 'Phone USB ADB connection dropped (error: closed). Toggle USB Debugging off & on or reconnect cable.';
+    return isWifi
+      ? 'Wireless ADB connection dropped (error: closed). Check phone Wi-Fi and reconnect.'
+      : 'Phone USB ADB connection dropped (error: closed). Toggle USB Debugging off & on or reconnect cable.';
   }
   if (/offline/i.test(raw)) {
-    return 'Phone ADB went offline. Unlock phone and reconnect USB Debugging.';
+    return isWifi
+      ? 'Wireless ADB went offline. Unlock phone and reconnect Wi-Fi ADB.'
+      : 'Phone ADB went offline. Unlock phone and reconnect USB Debugging.';
   }
   if (/unauthorized/i.test(raw)) {
-    return 'USB Debugging authorization pending — tap Allow on your phone screen.';
+    return 'ADB debugging authorization pending — tap Allow on your phone screen.';
   }
   if (/not found/i.test(raw)) {
-    return 'Phone disconnected from ADB. Reconnect USB cable and try again.';
+    return isWifi
+      ? 'Wireless ADB disconnected. Reconnect Wi-Fi or plug USB cable.'
+      : 'Phone disconnected from ADB. Reconnect USB cable and try again.';
   }
   if (err?.killed || err?.signal === 'SIGTERM' || /timed out|timeout|ETIMEDOUT/i.test(raw)) {
-    return 'Phone USB ADB connection timed out. Unlock phone, check cable, or toggle USB Debugging off & on.';
+    return isWifi
+      ? 'Wireless ADB timed out. Keep phone screen awake on the same Wi-Fi network.'
+      : 'Phone USB ADB connection timed out. Unlock phone, check cable, or toggle USB Debugging off & on.';
   }
   return detail.length > 160 ? `${detail.slice(0, 157)}...` : detail;
 }
@@ -194,19 +213,20 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCach
   if (alreadyCached === true) {
     return;
   }
+  const isWifi = isWirelessSerial(serial);
   const remoteJar = '/data/local/tmp/scrcpy-server.jar';
   let localSize = 0;
   try {
     localSize = fs.statSync(serverPath).size;
   } catch {}
 
-  // Skip redundant USB push if exact same server binary is already cached on device (prevents Custom ROM adbd bulk-pipe stalls)
+  // Skip redundant push if exact same server binary is already cached on device (prevents Custom ROM adbd bulk-pipe stalls)
   if (alreadyCached === null && localSize > 0) {
     try {
       const { stdout } = await execFilePromise(
         adb,
         ['-s', serial, 'shell', 'ls', '-ln', remoteJar],
-        { timeout: 2200, windowsHide: true }
+        { timeout: isWifi ? 3800 : 2200, windowsHide: true }
       );
       const sizeMatch = String(stdout || '').match(/\s(\d+)\s+\d{4}-\d{2}-\d{2}\s/);
       const sizeAlt = sizeMatch ? parseInt(sizeMatch[1], 10) : parseInt(String(stdout || '').trim().split(/\s+/)[4] || '0', 10);
@@ -218,7 +238,7 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCach
 
   try {
     await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
-      timeout: 15000,
+      timeout: isWifi ? 22000 : 15000,
       windowsHide: true
     });
     return;
@@ -227,23 +247,23 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCach
     const recoverable = Boolean(firstErr?.killed || firstErr?.signal === 'SIGTERM') ||
       /closed|offline|not found|busy|permission denied|timed out|protocol fault/i.test(rawMsg);
     if (!recoverable) {
-      throw new Error(formatFriendlyMirrorError(firstErr));
+      throw new Error(formatFriendlyMirrorError(firstErr, isWifi));
     }
 
     await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2500, windowsHide: true }).catch(() => {});
     await new Promise((r) => setTimeout(r, 450));
     await execFilePromise(adb, ['-s', serial, 'shell', `rm -f ${remoteJar} 2>/dev/null || true`], {
-      timeout: 1800,
+      timeout: isWifi ? 3000 : 1800,
       windowsHide: true
     }).catch(() => {});
 
     try {
       await execFilePromise(adb, ['-s', serial, 'push', serverPath, remoteJar], {
-        timeout: 15000,
+        timeout: isWifi ? 22000 : 15000,
         windowsHide: true
       });
     } catch (secondErr) {
-      throw new Error(formatFriendlyMirrorError(secondErr));
+      throw new Error(formatFriendlyMirrorError(secondErr, isWifi));
     }
   }
 }
@@ -251,6 +271,7 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCach
 let mirrorSessionInfo = {
   running: false,
   mode: 'embedded',
+  transport: null,
   pid: null,
   startedAt: null,
   options: null,
@@ -324,30 +345,67 @@ function readLocalScrcpyVersion(dirPath) {
   return '5.0.1';
 }
 
-async function queryAuthorizedAdbDevice({ allowReconnect = false } = {}) {
+async function queryAuthorizedAdbDevice({ allowReconnect = false, serialOverride = null, preferredMode = null } = {}) {
   const adb = getAdbPath();
   const checkOnce = async () => {
     const { stdout } = await execFilePromise(adb, ['devices', '-l'], { timeout: 7500, windowsHide: true });
-    const lines = String(stdout || '')
-      .split(/\r?\n/)
-      .map(l => l.trim())
-      .filter(l => l && !l.startsWith('List of devices'));
+    const parsed = parseAdbDevicesOutput(stdout);
+    const usbSerial = parsed.usbOnline?.serial || null;
+    const wifiSerial = parsed.wifiOnline?.serial || null;
+    const wirelessIp = wifiSerial && /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(wifiSerial) ? wifiSerial.split(':')[0] : null;
 
-    const online = lines.find(l => /\s+device(\s|$)/.test(l));
-    if (online) {
-      return { ok: true, serial: online.split(/\s+/)[0] };
+    if (serialOverride) {
+      const exact = parsed.entries.find((e) => e.serial === serialOverride && e.state === 'device');
+      if (exact) {
+        return {
+          ok: true,
+          serial: exact.serial,
+          transport: exact.isWireless ? 'wifi' : 'usb',
+          usbSerial,
+          wifiSerial,
+          wirelessIp,
+          parsed
+        };
+      }
     }
-    const unauthorized = lines.find(l => /\s+unauthorized(\s|$)/.test(l));
-    if (unauthorized) {
-      return { ok: false, state: 'unauthorized', reason: 'USB Debugging prompt pending on your phone screen — tap Allow.' };
+
+    const picked = selectAdbEntry(parsed, preferredMode || getPreferredTransport());
+    if (picked && picked.state === 'device') {
+      return {
+        ok: true,
+        serial: picked.serial,
+        transport: picked.isWireless ? 'wifi' : 'usb',
+        usbSerial,
+        wifiSerial,
+        wirelessIp,
+        parsed
+      };
     }
-    const offline = lines.find(l => /\s+offline(\s|$)/.test(l));
+
+    if (parsed.firstUnauthorized) {
+      return { ok: false, state: 'unauthorized', reason: 'ADB Debugging prompt pending on your phone screen — tap Allow.', usbSerial, wifiSerial, wirelessIp, parsed };
+    }
+    if (parsed.firstOffline) {
+      return {
+        ok: false,
+        state: 'offline',
+        reason: parsed.firstOffline.isWireless
+          ? 'Wireless ADB went offline. Unlock phone and reconnect Wi-Fi.'
+          : 'Phone ADB went offline. Toggle USB Debugging off & on or reconnect USB cable.',
+        usbSerial,
+        wifiSerial,
+        wirelessIp,
+        parsed
+      };
+    }
     return {
       ok: false,
-      state: offline ? 'offline' : 'missing',
-      reason: offline
-        ? 'Phone ADB went offline. Toggle USB Debugging off & on or reconnect USB cable.'
-        : 'No authorized ADB device detected. Enable USB Debugging and connect via USB.'
+      state: 'missing',
+      reason: 'No authorized ADB device detected. Connect USB or Wireless Wi-Fi ADB.',
+      usbSerial,
+      wifiSerial,
+      wirelessIp,
+      parsed
     };
   };
 
@@ -398,6 +456,7 @@ async function queryDeviceRefreshRateHz(serial = null) {
  * reads display refresh rate, and cleans up any stale scrcpy-server processes.
  */
 async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
+  const isWifi = isWirelessSerial(serial);
   let localSize = 0;
   if (serverPath) {
     try {
@@ -417,36 +476,46 @@ async function prepareMirrorDeviceSession(adb, serial, serverPath = null) {
   try {
     const res = await execFilePromise(adb, ['-s', serial, 'shell', cmd], {
       maxBuffer: 64 * 1024,
-      timeout: 2400,
+      timeout: isWifi ? 4200 : 2400,
       windowsHide: true
     });
     stdout = String(res.stdout || '');
   } catch (err1) {
     logMirrorDiag('PREFLIGHT', `initial adb shell failed (${Date.now() - tStart}ms), attempting adb reconnect`, {
       serial,
+      isWifi,
       error: err1?.message || String(err1)
     });
-    // Recover once before aborting so we never slam heavy adb push into a wedged USB adbd pipe
+    // Recover once before aborting so we never slam heavy adb push into a wedged adbd pipe
     await execFilePromise(adb, ['-s', serial, 'reconnect'], { timeout: 2200, windowsHide: true }).catch(() => {});
     await new Promise((r) => setTimeout(r, 550));
     try {
       const retryRes = await execFilePromise(adb, ['-s', serial, 'shell', cmd], {
         maxBuffer: 64 * 1024,
-        timeout: 2200,
+        timeout: isWifi ? 4000 : 2200,
         windowsHide: true
       });
       stdout = String(retryRes.stdout || '');
     } catch (err2) {
       logMirrorDiag('PREFLIGHT', `retry adb shell failed (${Date.now() - tStart}ms)`, {
         serial,
+        isWifi,
         error: err2?.message || String(err2)
       });
-      throw new Error('Phone USB ADB shell timed out (adbd session stalled on device). Toggle USB Debugging off & on or reconnect USB cable.');
+      throw new Error(
+        isWifi
+          ? 'Wireless ADB shell timed out. Keep phone awake on the same Wi-Fi network or plug USB.'
+          : 'Phone USB ADB shell timed out (adbd session stalled on device). Toggle USB Debugging off & on or reconnect USB cable.'
+      );
     }
   }
 
   if (!stdout.includes('__DH_OK__')) {
-    throw new Error('Phone USB ADB shell did not respond cleanly. Toggle USB Debugging off & on or reconnect USB cable.');
+    throw new Error(
+      isWifi
+        ? 'Wireless ADB shell did not respond cleanly. Check Wi-Fi connection and try again.'
+        : 'Phone USB ADB shell did not respond cleanly. Toggle USB Debugging off & on or reconnect USB cable.'
+    );
   }
 
   const jarSection = stdout.split('__DH_OK__')[1]?.split('__DH_SDK__')[0] || '';
@@ -808,17 +877,32 @@ export async function getScrcpyStatus() {
   const assets = resolveScrcpyAssets();
   const version = assets ? readLocalScrcpyVersion(assets.dir) : null;
   let refreshRateHz = mirrorSessionInfo.refreshRateHz;
-  // Skip heavy dumpsys display polling while active video stream is running so USB bandwidth stays free
-  if (!mirrorSessionInfo.running) {
-    try {
-      const adbCheck = await queryAuthorizedAdbDevice();
+  let transportSnapshot = {
+    transport: mirrorSessionInfo.running ? mirrorSessionInfo.transport : null,
+    preferredTransport: getPreferredTransport(),
+    usbSerial: null,
+    wifiSerial: null,
+    wirelessIp: null
+  };
+
+  try {
+    const adbCheck = await queryAuthorizedAdbDevice({ serialOverride: mirrorSessionInfo.running ? activeSession?.serial : null });
+    transportSnapshot = {
+      transport: mirrorSessionInfo.running ? (mirrorSessionInfo.transport || adbCheck.transport || null) : (adbCheck.transport || null),
+      preferredTransport: getPreferredTransport(),
+      usbSerial: adbCheck.usbSerial || null,
+      wifiSerial: adbCheck.wifiSerial || null,
+      wirelessIp: adbCheck.wirelessIp || null
+    };
+    // Skip heavy dumpsys/settings polling while active video stream is running so bandwidth stays free
+    if (!mirrorSessionInfo.running) {
       if (adbCheck.ok) {
         refreshRateHz = (await queryDeviceRefreshRateHz(adbCheck.serial)) || refreshRateHz;
       } else {
         refreshRateHz = null;
       }
-    } catch {}
-  }
+    }
+  } catch {}
 
   return {
     ready: Boolean(assets?.serverPath || assets?.exePath),
@@ -829,6 +913,8 @@ export async function getScrcpyStatus() {
     version: version || '5.0.1',
     capturesDir: CAPTURES_DIR,
     ...mirrorSessionInfo,
+    ...transportSnapshot,
+    savedWireless: readSavedWirelessDevice(),
     refreshRateHz
   };
 }
@@ -876,7 +962,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy-server binary is missing. Click Check for scrcpy updates to fetch it.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true, preferredMode: options.transport || null }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
@@ -894,6 +980,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   const sessionObj = {
     aborted: false,
     serial: adbCheck.serial,
+    transport: adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb'),
     localPort: null,
     serverProc: null,
     videoSocket: null,
@@ -914,6 +1001,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   mirrorSessionInfo = {
     running: true,
     mode: 'embedded',
+    transport: sessionObj.transport,
     pid: null,
     startedAt: Date.now(),
     options: { ...options, preset },
@@ -926,7 +1014,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     recording: null,
     deviceName: adbCheck.serial,
     lastError: null,
-    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial}...`]
+    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial} (${sessionObj.transport === 'wifi' ? 'Wi-Fi' : 'USB'})...`]
   };
   emitMirrorState(sender);
 
@@ -972,7 +1060,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
     await execFilePromise(adb, ['-s', adbCheck.serial, 'forward', `tcp:${localPort}`, `localabstract:${socketName}`], {
-      timeout: 4000
+      timeout: sessionObj.transport === 'wifi' ? 6000 : 4000
     });
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
@@ -1286,7 +1374,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: 'scrcpy.exe is missing.' };
   }
 
-  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
+  const adbCheck = await queryAuthorizedAdbDevice({ allowReconnect: true, preferredMode: options.transport || null }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
   if (!adbCheck.ok) {
     return { success: false, error: adbCheck.reason };
   }
@@ -1295,11 +1383,13 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
   await stopMirrorSession(sender);
   setMirrorActiveState(true);
   const preset = options.preset || 'hd';
-  const preflightSession = { aborted: false, serial: adbCheck.serial, serverProc: null, sender };
+  const popoutTransport = adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb');
+  const preflightSession = { aborted: false, serial: adbCheck.serial, transport: popoutTransport, serverProc: null, sender };
   activeSession = preflightSession;
   mirrorSessionInfo = {
     running: true,
     mode: 'popout',
+    transport: popoutTransport,
     pid: null,
     startedAt: Date.now(),
     options: { ...options, preset },
@@ -1309,7 +1399,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     audioActive: false,
     deviceName: adbCheck.serial,
     lastError: null,
-    logs: [`Preparing Pop-Out scrcpy session on ${adbCheck.serial}...`]
+    logs: [`Preparing Pop-Out scrcpy session on ${adbCheck.serial} (${popoutTransport === 'wifi' ? 'Wi-Fi' : 'USB'})...`]
   };
   emitMirrorState(sender);
 
@@ -1688,6 +1778,7 @@ export async function stopMirrorSession(sender = null) {
     }
 
     mirrorSessionInfo.running = false;
+    mirrorSessionInfo.transport = null;
     mirrorSessionInfo.audioActive = false;
     mirrorSessionInfo.audioAvailable = false;
     mirrorSessionInfo.recording = null;
@@ -2137,8 +2228,13 @@ export async function sendMirrorKey(keyName) {
 
   try {
     const adb = getAdbPath();
-    const serialArgs = activeSession?.serial ? ['-s', activeSession.serial] : [];
-    await execFilePromise(adb, [...serialArgs, 'shell', 'input', 'keyevent', String(keyCode)], { timeout: 4000 });
+    let targetSerial = activeSession?.serial || null;
+    if (!targetSerial) {
+      const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+      if (!adbCheck.ok) return { success: false, error: adbCheck.reason || 'No ADB device connected.' };
+      targetSerial = adbCheck.serial;
+    }
+    await execFilePromise(adb, ['-s', targetSerial, 'shell', 'input', 'keyevent', String(keyCode)], { timeout: 4000 });
     return { success: true, key: keyName, via: 'adb' };
   } catch (err) {
     return { success: false, error: err.message };
@@ -2744,4 +2840,231 @@ export function resolveSafeCapturePath(filePath) {
   if (!/\.(mp4|png)$/i.test(resolvedTarget)) return null;
   if (!fs.existsSync(resolvedTarget)) return null;
   return resolvedTarget;
+}
+
+async function connectAdbTargetAndVerify(adb, target, attempts = 1, settleMs = 700) {
+  let lastMsg = '';
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const { stdout, stderr } = await execFilePromise(adb, ['connect', target], { timeout: 6500, windowsHide: true });
+      const out = `${stdout || ''} ${stderr || ''}`.trim();
+      lastMsg = out;
+      if (/connected to|already connected to/i.test(out) && !/cannot|unable|failed/i.test(out)) {
+        const verify = await execFilePromise(adb, ['devices', '-l'], { timeout: 4000, windowsHide: true });
+        const parsed = parseAdbDevicesOutput(verify.stdout);
+        const found = parsed.entries.find((e) => e.serial === target && e.state === 'device');
+        if (found) {
+          return { ok: true, output: out, entry: found };
+        }
+      }
+    } catch (err) {
+      lastMsg = String(err?.stderr || err?.stdout || err?.message || '');
+    }
+    if (i < attempts - 1) {
+      await new Promise((r) => setTimeout(r, settleMs));
+    }
+  }
+  return { ok: false, message: lastMsg };
+}
+
+/**
+ * Enable `adb tcpip 5555` over USB, detect phone Wi-Fi IP, connect wirelessly, and keep mirroring active.
+ */
+export async function enableWirelessMirror(sender = null) {
+  if (activeSession?.recorder) {
+    return { success: false, error: 'Stop the active screen recording before switching to Wireless Wi-Fi Mirror.' };
+  }
+
+  const adb = getAdbPath();
+  const adbState = await queryAuthorizedAdbDevice({ allowReconnect: true }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
+  const usbEntry = adbState.parsed?.usbOnline || null;
+  const wifiEntry = adbState.parsed?.wifiOnline || null;
+
+  if (!usbEntry) {
+    if (wifiEntry) {
+      const ipOnly = wifiEntry.serial.includes(':') ? wifiEntry.serial.split(':')[0] : wifiEntry.serial;
+      setPreferredTransport('wifi');
+      saveWirelessDevice({ ip: ipOnly, port: 5555, target: wifiEntry.serial, model: wifiEntry.rawModel || null });
+      await checkConnectedDevices({ allowColdAdbSpawn: false }).catch(() => {});
+      emitMirrorState(sender);
+      return { success: true, alreadyWireless: true, target: wifiEntry.serial, ip: ipOnly, port: 5555 };
+    }
+    return {
+      success: false,
+      error: adbState.reason || 'Plug your phone via USB once (with USB Debugging on) to switch to Wireless Wi-Fi Mirror.'
+    };
+  }
+
+  const usbSerial = usbEntry.serial;
+  let wifiIp = null;
+  try {
+    const { stdout: ipOut } = await execFilePromise(
+      adb,
+      ['-s', usbSerial, 'shell', 'ip -f inet addr show wlan0 2>/dev/null; echo ---; ip route 2>/dev/null; echo ---; getprop dhcp.wlan0.ipaddress 2>/dev/null'],
+      { timeout: 4500, windowsHide: true }
+    );
+    wifiIp = parseDeviceWifiIp(ipOut);
+  } catch (ipErr) {
+    return { success: false, error: formatFriendlyMirrorError(ipErr, false) };
+  }
+
+  if (!wifiIp) {
+    return {
+      success: false,
+      error: 'Phone Wi-Fi appears disconnected. Connect both phone and PC to the same Wi-Fi network, then click Go Wireless.'
+    };
+  }
+
+  const wasRunning = Boolean(mirrorSessionInfo.running);
+  const wasEmbedded = mirrorSessionInfo.mode !== 'popout';
+  const prevOptions = mirrorSessionInfo.options ? { ...mirrorSessionInfo.options } : null;
+
+  if (wasRunning) {
+    await stopMirrorSession(sender);
+  }
+
+  try {
+    await execFilePromise(adb, ['-s', usbSerial, 'tcpip', '5555'], { timeout: 8000, windowsHide: true });
+  } catch (tcpErr) {
+    return { success: false, error: formatFriendlyMirrorError(tcpErr, false) };
+  }
+
+  // Android restarts adbd briefly when switching to TCP/IP mode (~900ms-1800ms)
+  await new Promise((r) => setTimeout(r, 950));
+  const target = `${wifiIp}:5555`;
+  const conn = await connectAdbTargetAndVerify(adb, target, 5, 700);
+  if (!conn.ok) {
+    const lower = String(conn.message || '').toLowerCase();
+    const hint = /refused|10061|10060|unreachable|timed out/i.test(lower)
+      ? `Cannot reach ${target} over Wi-Fi. Keep phone and PC on the same Wi-Fi subnet and allow adb.exe through Windows Firewall.`
+      : `Could not complete Wireless ADB connection to ${target}. Try clicking Go Wireless again.`;
+    return { success: false, error: hint };
+  }
+
+  setPreferredTransport('wifi');
+  saveWirelessDevice({
+    ip: wifiIp,
+    port: 5555,
+    target,
+    model: usbEntry.rawModel || conn.entry?.rawModel || null,
+    usbSerial
+  });
+  appendLog(`Wireless Wi-Fi ADB connected at ${target} — safe to unplug USB cable.`);
+  await checkConnectedDevices({ allowColdAdbSpawn: false }).catch(() => {});
+  emitMirrorState(sender);
+
+  if (wasRunning && wasEmbedded && prevOptions) {
+    const startRes = await startMirrorSession({ ...prevOptions, transport: 'wifi' }, sender);
+    return {
+      success: true,
+      target,
+      ip: wifiIp,
+      port: 5555,
+      usbSerial,
+      restartedMirror: Boolean(startRes?.success),
+      restartError: startRes?.success ? null : (startRes?.error || null)
+    };
+  }
+
+  return { success: true, target, ip: wifiIp, port: 5555, usbSerial, restartedMirror: false };
+}
+
+/**
+ * Connect (or reconnect) to a saved or user-entered wireless ADB IP:port target without USB cable.
+ */
+export async function connectWirelessMirror(targetInput = null, sender = null) {
+  if (activeSession?.recorder) {
+    return { success: false, error: 'Stop the active screen recording before changing wireless connection.' };
+  }
+  const saved = readSavedWirelessDevice();
+  const raw = targetInput ? String(targetInput).trim() : (saved?.target || saved?.ip || '');
+  const norm = normalizeWirelessTarget(raw, 5555);
+  if (!norm.ok) {
+    return { success: false, error: norm.error };
+  }
+
+  const adb = getAdbPath();
+  await execFilePromise(adb, ['start-server'], { timeout: 10000, windowsHide: true }).catch(() => {});
+  const conn = await connectAdbTargetAndVerify(adb, norm.target, 2, 600);
+  if (!conn.ok) {
+    const hint = /refused|10061/i.test(conn.message || '')
+      ? `Phone refused ${norm.target}. After a phone reboot Android turns off TCP/IP 5555 — connect USB once and click Go Wireless.`
+      : `Could not reach ${norm.target}. Verify phone IP and ensure phone & PC share the same Wi-Fi.`;
+    return { success: false, error: hint };
+  }
+
+  setPreferredTransport('wifi');
+  saveWirelessDevice({
+    ip: norm.ip,
+    port: norm.port,
+    target: norm.target,
+    model: conn.entry?.rawModel || saved?.model || null
+  });
+  appendLog(`Wireless Wi-Fi ADB reconnected at ${norm.target}.`);
+  await checkConnectedDevices({ allowColdAdbSpawn: false }).catch(() => {});
+  emitMirrorState(sender);
+  return { success: true, target: norm.target, ip: norm.ip, port: norm.port };
+}
+
+/**
+ * Disconnect wireless ADB endpoint cleanly and revert transport selection to USB/auto.
+ */
+export async function disconnectWirelessMirror(targetInput = null, sender = null) {
+  if (activeSession?.recorder) {
+    return { success: false, error: 'Stop the active screen recording before disconnecting Wireless ADB.' };
+  }
+  const adb = getAdbPath();
+  const statusNow = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+  const target = targetInput ? String(targetInput).trim() : (statusNow.wifiSerial || null);
+
+  if (activeSession?.serial && isWirelessSerial(activeSession.serial)) {
+    await stopMirrorSession(sender);
+  }
+
+  if (target) {
+    await execFilePromise(adb, ['disconnect', target], { timeout: 4000, windowsHide: true }).catch(() => {});
+  } else {
+    await execFilePromise(adb, ['disconnect'], { timeout: 4000, windowsHide: true }).catch(() => {});
+  }
+
+  setPreferredTransport('auto');
+  appendLog(target ? `Disconnected Wireless ADB (${target}).` : 'Disconnected Wireless ADB.');
+  await checkConnectedDevices({ forceImmediateDisconnect: true, allowColdAdbSpawn: false }).catch(() => {});
+  emitMirrorState(sender);
+  return { success: true, disconnectedTarget: target };
+}
+
+/**
+ * Switch preferred transport between USB cable and Wireless Wi-Fi when both are connected.
+ */
+export async function setMirrorTransportPreference(mode = 'auto', sender = null) {
+  if (activeSession?.recorder) {
+    return { success: false, error: 'Stop the active screen recording before switching USB / Wi-Fi.' };
+  }
+  const cleanMode = mode === 'wifi' || mode === 'usb' ? mode : 'auto';
+  const adbCheck = await queryAuthorizedAdbDevice({ preferredMode: cleanMode }).catch(() => ({ ok: false }));
+  if (cleanMode === 'wifi' && !adbCheck.wifiSerial) {
+    return { success: false, error: 'No Wireless Wi-Fi ADB connection active. Click Go Wireless first.' };
+  }
+  if (cleanMode === 'usb' && !adbCheck.usbSerial) {
+    return { success: false, error: 'No USB ADB connection detected. Plug in the USB cable to switch to USB.' };
+  }
+
+  const wasRunning = Boolean(mirrorSessionInfo.running);
+  const wasEmbedded = mirrorSessionInfo.mode !== 'popout';
+  const prevOptions = mirrorSessionInfo.options ? { ...mirrorSessionInfo.options } : null;
+  const activeWasWifi = activeSession?.serial ? isWirelessSerial(activeSession.serial) : false;
+
+  setPreferredTransport(cleanMode);
+  await checkConnectedDevices({ allowColdAdbSpawn: false }).catch(() => {});
+
+  const needRestart = wasRunning && wasEmbedded && ((cleanMode === 'wifi' && !activeWasWifi) || (cleanMode === 'usb' && activeWasWifi));
+  if (needRestart && prevOptions) {
+    await stopMirrorSession(sender);
+    const startRes = await startMirrorSession({ ...prevOptions, transport: cleanMode }, sender);
+    return { success: true, preferredTransport: cleanMode, restartedMirror: Boolean(startRes?.success) };
+  }
+
+  emitMirrorState(sender);
+  return { success: true, preferredTransport: cleanMode, restartedMirror: false };
 }

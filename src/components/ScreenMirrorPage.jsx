@@ -25,6 +25,9 @@ import {
   Video,
   Pause,
   Film,
+  Wifi,
+  WifiOff,
+  Usb,
   X
 } from 'pulsoicon-react';
 import clsx from 'clsx';
@@ -159,6 +162,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [isDragOver, setIsDragOver] = useState(false);
   const [dropStatus, setDropStatus] = useState(null);
   const [isPickingFiles, setIsPickingFiles] = useState(false);
+  const [isWirelessBusy, setIsWirelessBusy] = useState(false);
+  const [showManualIp, setShowManualIp] = useState(false);
+  const [manualIpInput, setManualIpInput] = useState('');
 
   const stageRef = useRef(null);
   const rightPanelScrollRef = useRef(null);
@@ -608,6 +614,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     if (!isActive) {
       setIsExpandedStage(false);
       setIsDragOver(false);
+      setShowManualIp(false);
+      setManualIpInput('');
       dragDepthRef.current = 0;
       if (powerHoldTimerRef.current) {
         clearTimeout(powerHoldTimerRef.current);
@@ -620,6 +628,14 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       }
     }
   }, [isActive]);
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+    const t = setTimeout(() => {
+      void refreshStatus();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [isActive, deviceStatus?.serial, deviceStatus?.transport, refreshStatus]);
 
   useEffect(() => {
     if (!recStatus?.active || recStatus.paused) {
@@ -1277,6 +1293,136 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     }
   };
 
+  const handleEnableWirelessMirror = async () => {
+    if (isWirelessBusy || recStatus?.active) return;
+    haptic.tick();
+    setIsWirelessBusy(true);
+    try {
+      const res = await window.electronAPI?.enableWirelessMirror?.();
+      await refreshStatus();
+      if (res?.success) {
+        const msg = res.restartedMirror
+          ? `Live mirror switched to Wi-Fi (${res.ip}:5555) — safe to unplug USB`
+          : `Wireless Wi-Fi ready (${res.ip}:5555) — safe to unplug USB cable`;
+        addLog?.('success', msg);
+        onNotifyToast?.({ uniqueID: 'mirror-wifi-on', type: 'success', body: msg });
+      } else {
+        onNotifyToast?.({
+          uniqueID: 'mirror-wifi-err',
+          type: 'warning',
+          body: res?.error || 'Could not enable Wireless Wi-Fi Mirror.'
+        });
+      }
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-wifi-err',
+        type: 'warning',
+        body: err?.message || 'Wireless setup failed.'
+      });
+    } finally {
+      setIsWirelessBusy(false);
+    }
+  };
+
+  const handleConnectWireless = async (targetOverride = null) => {
+    if (isWirelessBusy || recStatus?.active) return;
+    haptic.tick();
+    setIsWirelessBusy(true);
+    try {
+      const target = typeof targetOverride === 'string' && targetOverride.trim()
+        ? targetOverride.trim()
+        : manualIpInput.trim();
+      const res = await window.electronAPI?.connectWirelessMirror?.(target || null);
+      await refreshStatus();
+      if (res?.success) {
+        setShowManualIp(false);
+        setManualIpInput('');
+        addLog?.('success', `Connected to Wireless Wi-Fi ADB (${res.target}).`);
+        onNotifyToast?.({
+          uniqueID: 'mirror-wifi-on',
+          type: 'success',
+          body: `Wireless Wi-Fi connected (${res.target})`
+        });
+      } else {
+        onNotifyToast?.({
+          uniqueID: 'mirror-wifi-err',
+          type: 'warning',
+          body: res?.error || 'Could not connect to wireless phone IP.'
+        });
+      }
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-wifi-err',
+        type: 'warning',
+        body: err?.message || 'Wireless connection failed.'
+      });
+    } finally {
+      setIsWirelessBusy(false);
+    }
+  };
+
+  const handleDisconnectWireless = async () => {
+    if (isWirelessBusy || recStatus?.active) return;
+    haptic.tick();
+    setIsWirelessBusy(true);
+    try {
+      const res = await window.electronAPI?.disconnectWirelessMirror?.();
+      await refreshStatus();
+      if (res?.success) {
+        addLog?.('info', 'Disconnected Wireless Wi-Fi ADB.');
+        onNotifyToast?.({
+          uniqueID: 'mirror-wifi-off',
+          type: 'info',
+          body: 'Wireless Wi-Fi ADB disconnected'
+        });
+      } else if (res?.error) {
+        onNotifyToast?.({ uniqueID: 'mirror-wifi-err', type: 'warning', body: res.error });
+      }
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-wifi-err',
+        type: 'warning',
+        body: err?.message || 'Could not disconnect Wi-Fi ADB.'
+      });
+    } finally {
+      setIsWirelessBusy(false);
+    }
+  };
+
+  const handleSwitchTransport = async (mode) => {
+    if (isWirelessBusy || recStatus?.active || !mode) return;
+    haptic.tick();
+    setIsWirelessBusy(true);
+    try {
+      const res = await window.electronAPI?.setMirrorTransport?.(mode);
+      await refreshStatus();
+      if (res?.success) {
+        addLog?.('info', `Mirror transport switched to ${mode === 'wifi' ? 'Wi-Fi' : 'USB'}.`);
+      } else if (res?.error) {
+        onNotifyToast?.({ uniqueID: 'mirror-wifi-err', type: 'warning', body: res.error });
+      }
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-wifi-err',
+        type: 'warning',
+        body: err?.message || 'Could not switch transport.'
+      });
+    } finally {
+      setIsWirelessBusy(false);
+    }
+  };
+
+  const hasUsbTransport = Boolean(mirrorStatus.usbSerial || deviceStatus?.usbSerial);
+  const hasWifiTransport = Boolean(mirrorStatus.wifiSerial || deviceStatus?.wifiSerial);
+  const activeTransport = (mirrorStatus.running && mirrorStatus.transport)
+    || deviceStatus?.transport
+    || mirrorStatus.transport
+    || (hasWifiTransport && !hasUsbTransport ? 'wifi' : hasUsbTransport ? 'usb' : null);
+  const activeWifiIp = mirrorStatus.wirelessIp
+    || deviceStatus?.wirelessIp
+    || (mirrorStatus.wifiSerial?.includes(':') ? mirrorStatus.wifiSerial.split(':')[0] : null);
+  const savedWireless = mirrorStatus.savedWireless || null;
+
   const activePresetMeta = QUALITY_PRESETS.find(p => p.id === preset) || QUALITY_PRESETS[0];
   const isLandscape = streamSize.width > 0 && streamSize.width > streamSize.height;
   const embeddedLive = mirrorStatus.running && mirrorStatus.mode === 'embedded';
@@ -1319,8 +1465,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </h2>
               {isAdbReady ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>{deviceStatus.model || 'Android Device'} · ADB</span>
+                  {activeTransport === 'wifi'
+                    ? <Wifi className="w-3 h-3 shrink-0" />
+                    : <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                  <span>
+                    {deviceStatus.model || 'Android Device'} · {activeTransport === 'wifi' ? `Wi-Fi${activeWifiIp ? ` (${activeWifiIp})` : ''}` : 'USB'}
+                  </span>
                 </span>
               ) : (
                 <button
@@ -2006,6 +2156,155 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
             )}
 
+            {/* Wireless Wi-Fi Mirror Card */}
+            <div className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Wifi className={cn('w-4 h-4 shrink-0', hasWifiTransport ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-[#85858b]')} />
+                  <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
+                    Wireless Wi-Fi Mirror
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-mono tabular-nums border shrink-0',
+                    hasWifiTransport
+                      ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/20'
+                      : hasUsbTransport
+                        ? 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-700 dark:text-[#d4d4d8] border-black/[0.08] dark:border-white/[0.08]'
+                        : 'bg-black/[0.03] dark:bg-white/[0.04] text-neutral-500 dark:text-[#85858b] border-black/[0.06] dark:border-white/[0.06]'
+                  )}
+                >
+                  {hasWifiTransport ? `Wi-Fi · ${activeWifiIp || 'Ready'}` : hasUsbTransport ? 'USB Ready' : 'Cable Free'}
+                </span>
+              </div>
+
+              {hasUsbTransport && !hasWifiTransport && (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                    Enable TCP/IP 5555 over USB, then unplug your cable.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isWirelessBusy || isBusy || Boolean(recStatus?.active)}
+                    onClick={() => { void handleEnableWirelessMirror(); }}
+                    className="shrink-0 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                  >
+                    {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wifi className="w-3.5 h-3.5 stroke-[1.75]" />}
+                    <span>Go Wireless</span>
+                  </button>
+                </div>
+              )}
+
+              {hasUsbTransport && hasWifiTransport && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className={cn((isWirelessBusy || Boolean(recStatus?.active)) && 'opacity-50 pointer-events-none')}>
+                      <AdaptiveTabs
+                        ariaLabel="Active mirror transport"
+                        value={activeTransport === 'wifi' ? 'wifi' : 'usb'}
+                        onChange={(val) => { void handleSwitchTransport(val); }}
+                        size="sm"
+                        options={[
+                          { value: 'usb', label: 'USB' },
+                          { value: 'wifi', label: 'Wi-Fi' }
+                        ]}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isWirelessBusy || Boolean(recStatus?.active)}
+                      onClick={() => { void handleDisconnectWireless(); }}
+                      className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
+                    >
+                      {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <WifiOff className="w-3 h-3 stroke-[1.75]" />}
+                      <span>Disconnect Wi-Fi</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                    {activeTransport === 'wifi'
+                      ? `Streaming on ${activeWifiIp}:5555 — safe to unplug USB cable.`
+                      : `Using USB cable (Wi-Fi ${activeWifiIp}:5555 also paired).`}
+                  </p>
+                </div>
+              )}
+
+              {!hasUsbTransport && hasWifiTransport && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-emerald-700 dark:text-emerald-300 leading-snug">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Unplugged · Active on {activeWifiIp || 'Wi-Fi'}:5555</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isWirelessBusy || Boolean(recStatus?.active)}
+                    onClick={() => { void handleDisconnectWireless(); }}
+                    className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
+                  >
+                    {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <WifiOff className="w-3 h-3 stroke-[1.75]" />}
+                    <span>Disconnect</span>
+                  </button>
+                </div>
+              )}
+
+              {!hasUsbTransport && !hasWifiTransport && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug flex items-center gap-1.5">
+                      <Usb className="w-3.5 h-3.5 shrink-0" />
+                      <span>{savedWireless?.ip ? `Last phone: ${savedWireless.ip}` : 'Plug USB once for 1-click Wi-Fi'}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {savedWireless?.ip && (
+                        <button
+                          type="button"
+                          disabled={isWirelessBusy}
+                          onClick={() => { void handleConnectWireless(savedWireless.target || savedWireless.ip); }}
+                          className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
+                        >
+                          {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3 stroke-[1.75]" />}
+                          <span>Reconnect</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isWirelessBusy}
+                        onClick={() => setShowManualIp((v) => !v)}
+                        className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 dark:bg-[#232325] dark:hover:bg-[#2b2b2e] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] cursor-pointer transition-colors"
+                      >
+                        {showManualIp ? 'Hide IP' : 'Enter IP'}
+                      </button>
+                    </div>
+                  </div>
+                  {showManualIp && (
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <input
+                        type="text"
+                        value={manualIpInput}
+                        onChange={(e) => setManualIpInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleConnectWireless();
+                          }
+                        }}
+                        placeholder="192.168.1.45 or :5555"
+                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#121214] border border-black/[0.08] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] placeholder:text-neutral-400 focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <button
+                        type="button"
+                        disabled={isWirelessBusy || !manualIpInput.trim()}
+                        onClick={() => { void handleConnectWireless(); }}
+                        className="shrink-0 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
+                      >
+                        {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <span>Connect</span>}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div>
               <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed] mb-2">
                 Stream quality presets
@@ -2044,13 +2343,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 },
                 {
                   label: 'Keep device awake',
-                  desc: 'Prevent auto-sleep during USB sessions',
+                  desc: 'Prevent auto-sleep during mirror sessions',
                   checked: stayAwake,
                   onChange: handleToggleStayAwake
                 },
                 {
                   label: 'Route phone audio to PC',
-                  desc: 'Android 11+ low-latency USB audio stream',
+                  desc: 'Android 11+ low-latency audio stream',
                   checked: audioForward,
                   onChange: handleToggleAudio
                 },
