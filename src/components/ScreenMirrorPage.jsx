@@ -1736,11 +1736,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                         <AdaptiveButtonGroupItem
                           ariaLabel="Record MP4 video"
                           disabled={!isAdbReady || !mirrorStatus.ready || isBusy || isRecordingBusy}
+                          clearClassName="[&_svg.pulsoicon-video]:!size-[17px]"
                           onClick={() => { void handleToggleRecording(); }}
                         >
                           {isRecordingBusy
                             ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            : <Video className="w-3.5 h-3.5 stroke-[1.75] text-rose-500" />}
+                            : <Video className="w-[17px] h-[17px] stroke-[1.45]" />}
                         </AdaptiveButtonGroupItem>
                       </CleanTooltip>
                     )
@@ -1865,9 +1866,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                           type="button"
                           onClick={() => { void handleToggleRecording(); }}
                           disabled={!isAdbReady || !mirrorStatus.ready || isBusy || isRecordingBusy}
-                          className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-rose-500/[0.06] hover:border-rose-500/30 text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                          className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
                         >
-                          {isRecordingBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Video className="w-3 h-3 stroke-[1.75] text-rose-500" />}
+                          {isRecordingBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Video className="w-[15px] h-[15px] stroke-[1.45] text-neutral-500 dark:text-[#85858b]" />}
                           <span>Rec</span>
                         </button>
                       </CleanTooltip>
