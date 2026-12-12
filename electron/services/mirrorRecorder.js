@@ -216,6 +216,7 @@ export class MirrorMp4Recorder {
   constructor(options = {}) {
     this.outputDir = options.outputDir;
     this.includeAudio = options.includeAudio !== false;
+    this.composedMode = Boolean(options.composedMode);
     this.onStateChanged = typeof options.onStateChanged === 'function' ? options.onStateChanged : null;
     this.onSplitSegment = typeof options.onSplitSegment === 'function' ? options.onSplitSegment : null;
 
@@ -327,7 +328,9 @@ export class MirrorMp4Recorder {
     this.state = 'waiting_keyframe';
     this.segmentClockAnchorWallMs = Date.now();
     this.preAudioQueue = [];
-    this._armWarmStart();
+    if (!this.composedMode) {
+      this._armWarmStart();
+    }
     this._emitState(true);
     return this.getPublicState();
   }
@@ -408,6 +411,9 @@ export class MirrorMp4Recorder {
     let dur = 16667;
     if (typeof nextNormTsUs === 'number') {
       dur = Math.max(1000, Math.min(60_000_000, nextNormTsUs - item.tsUs));
+    } else if (this.lastAudioNormTsUs > item.tsUs + 25_000) {
+      // Hold final static video frame right through the end of audio when recording ends on a still screen
+      dur = Math.min(60_000_000, Math.max(16667, this.lastAudioNormTsUs - item.tsUs + 21333));
     }
     const meta = !this.sentVideoMeta && this.avcConfig
       ? { decoderConfig: { codec: 'avc1.42E01F', description: this.avcConfig } }
@@ -524,6 +530,7 @@ export class MirrorMp4Recorder {
   }
 
   onStreamDimensions(width, height) {
+    if (this.composedMode) return;
     const w = Number(width) || 0;
     const h = Number(height) || 0;
     if (!w || !h) return;
@@ -571,29 +578,16 @@ export class MirrorMp4Recorder {
     }
   }
 
-  onVideoFrame(frame) {
-    if (!frame || !frame.data) return;
-
-    if (frame.isConfig) {
-      const parsedAvcc = buildAvccDescriptionFromAnnexB(frame.data);
-      if (parsedAvcc) {
-        this.avcConfig = parsedAvcc;
-      }
-      return;
+  _ingestReadyAvccFrame({ avccBytes, isKey, ptsUs, inlineAvcConfig = null }) {
+    if (inlineAvcConfig) {
+      this.avcConfig = inlineAvcConfig;
     }
-
+    if (!avccBytes || avccBytes.length === 0) return;
     if (this.state === 'idle' || this.state === 'paused' || this.state === 'finalizing') {
       return;
     }
 
-    const conv = convertAnnexBToAvccPacket(frame.data);
-    if (conv.inlineAvcConfig) {
-      this.avcConfig = conv.inlineAvcConfig;
-    }
-    if (!conv.data || !conv.hasSlice) return;
-
-    const isKey = Boolean(frame.isKey) || conv.hasKeyFrame;
-    const rawPtsUs = Number(frame.ptsUs) || 0;
+    const rawPtsUs = Number(ptsUs) || 0;
 
     if (this.state === 'waiting_keyframe') {
       if (!isKey || !this.avcConfig || !this.width || !this.height) {
@@ -617,7 +611,7 @@ export class MirrorMp4Recorder {
       this.state = 'recording';
       this.activeSegmentStartWallMs = Date.now();
 
-      this._enqueueVideoSample(conv.data, true, this.timelineBaseOffsetUs + Math.max(0, rawPtsUs - origin));
+      this._enqueueVideoSample(avccBytes, true, this.timelineBaseOffsetUs + Math.max(0, rawPtsUs - origin));
       for (const a of keptAudio) {
         this._enqueueAudioSample(a.data, this.timelineBaseOffsetUs + Math.max(0, a.ptsUs - origin));
       }
@@ -627,14 +621,60 @@ export class MirrorMp4Recorder {
 
     if (this.state === 'recording') {
       if (this.timelineOriginPtsUs === null) {
-        // Warm-started on static screen before any audio/live frame established Android PTS anchor
         const wallElapsedUs = Math.max(20_000, (Date.now() - this.segmentClockAnchorWallMs) * 1000);
         this.timelineOriginPtsUs = Math.max(0, rawPtsUs - wallElapsedUs);
       }
       const normTsUs = this.timelineBaseOffsetUs + Math.max(0, rawPtsUs - this.timelineOriginPtsUs);
-      this._enqueueVideoSample(conv.data, isKey, normTsUs);
+      this._enqueueVideoSample(avccBytes, isKey, normTsUs);
       this._emitState(false);
     }
+  }
+
+  onVideoFrame(frame) {
+    if (this.composedMode || !frame || !frame.data) return;
+
+    if (frame.isConfig) {
+      const parsedAvcc = buildAvccDescriptionFromAnnexB(frame.data);
+      if (parsedAvcc) {
+        this.avcConfig = parsedAvcc;
+      }
+      return;
+    }
+
+    if (this.state === 'idle' || this.state === 'paused' || this.state === 'finalizing') {
+      return;
+    }
+
+    const conv = convertAnnexBToAvccPacket(frame.data);
+    if (!conv.data || !conv.hasSlice) {
+      if (conv.inlineAvcConfig) this.avcConfig = conv.inlineAvcConfig;
+      return;
+    }
+
+    this._ingestReadyAvccFrame({
+      avccBytes: conv.data,
+      isKey: Boolean(frame.isKey) || conv.hasKeyFrame,
+      ptsUs: frame.ptsUs,
+      inlineAvcConfig: conv.inlineAvcConfig
+    });
+  }
+
+  onComposedAvccChunk({ data, isKey = false, ptsUs = 0, avcConfig = null, width = 0, height = 0 }) {
+    if (!this.composedMode || !data) return;
+    if (width > 0 && height > 0 && !this.muxer) {
+      this.width = Number(width);
+      this.height = Number(height);
+    }
+    const avccBytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    const nextConfig = avcConfig
+      ? (avcConfig instanceof Uint8Array ? avcConfig : new Uint8Array(avcConfig))
+      : null;
+    this._ingestReadyAvccFrame({
+      avccBytes,
+      isKey: Boolean(isKey),
+      ptsUs,
+      inlineAvcConfig: nextConfig
+    });
   }
 
   onAudioPacket(packet) {
@@ -701,18 +741,20 @@ export class MirrorMp4Recorder {
     this.timelineOriginPtsUs = null;
     this.segmentClockAnchorWallMs = Date.now();
     this.state = 'waiting_keyframe';
-    if (this.muxer) {
-      // Muxer already open -> keep writing seamlessly into same MP4 file starting from next keyframe!
-      this.warmStartTimer = setTimeout(() => {
-        this.warmStartTimer = null;
-        if (this.state !== 'waiting_keyframe') return;
-        this._resumeWarmStartIntoOpenMuxer();
-      }, 280);
-      if (typeof this.warmStartTimer.unref === 'function') {
-        this.warmStartTimer.unref();
+    if (!this.composedMode) {
+      if (this.muxer) {
+        // Muxer already open -> keep writing seamlessly into same MP4 file starting from next keyframe!
+        this.warmStartTimer = setTimeout(() => {
+          this.warmStartTimer = null;
+          if (this.state !== 'waiting_keyframe') return;
+          this._resumeWarmStartIntoOpenMuxer();
+        }, 280);
+        if (typeof this.warmStartTimer.unref === 'function') {
+          this.warmStartTimer.unref();
+        }
+      } else {
+        this._armWarmStart();
       }
-    } else {
-      this._armWarmStart();
     }
     this._emitState(true);
     return this.getPublicState();
@@ -806,7 +848,7 @@ export class MirrorMp4Recorder {
     this._clearWarmStartTimer();
 
     // Last chance warm-start if stopped immediately while static
-    if (this.state === 'waiting_keyframe' && !this.muxer && this.cachedGop.length > 0) {
+    if (!this.composedMode && this.state === 'waiting_keyframe' && !this.muxer && this.cachedGop.length > 0) {
       this._triggerWarmStartFromCache();
     }
 

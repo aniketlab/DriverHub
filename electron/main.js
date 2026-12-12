@@ -32,6 +32,7 @@ import {
   pauseMirrorRecording,
   resumeMirrorRecording,
   stopMirrorRecording,
+  pushRecordedVideoChunk,
   resolveSafeCapturePath
 } from './services/screenMirrorService.js';
 import {
@@ -823,6 +824,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:rec-stop', async (event) => {
     return stopMirrorRecording(event.sender);
+  });
+
+  ipcMain.handle('mirror:rec-video-chunk', async (_event, payload) => {
+    return pushRecordedVideoChunk(payload);
   });
 
   ipcMain.handle('mirror:open-capture', async (_event, filePath) => {

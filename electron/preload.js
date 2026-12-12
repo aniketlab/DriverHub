@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pauseMirrorRecording: () => ipcRenderer.invoke('mirror:rec-pause'),
   resumeMirrorRecording: () => ipcRenderer.invoke('mirror:rec-resume'),
   stopMirrorRecording: () => ipcRenderer.invoke('mirror:rec-stop'),
+  pushMirrorRecordedVideo: (payload) => ipcRenderer.invoke('mirror:rec-video-chunk', payload),
   openMirrorCapture: (filePath) => ipcRenderer.invoke('mirror:open-capture', filePath),
   syncScrcpyEngine: () => ipcRenderer.invoke('mirror:sync-engine'),
   logMirrorClient: (msg, meta = null) => ipcRenderer.send('mirror:client-log', { msg, meta }),

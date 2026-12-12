@@ -2637,13 +2637,17 @@ export function startMirrorRecording(options = {}, sender = null) {
 
   const targetSender = sender || activeSession.sender || null;
   const includeAudio = options.includeAudio !== false;
+  const composedMode = Boolean(options.composedMode);
+  const recWidth = Number(options.width) || mirrorSessionInfo.width || 0;
+  const recHeight = Number(options.height) || mirrorSessionInfo.height || 0;
   const recorder = new MirrorMp4Recorder({
     outputDir: CAPTURES_DIR,
     includeAudio,
-    width: mirrorSessionInfo.width || 0,
-    height: mirrorSessionInfo.height || 0,
-    avcConfig: activeSession.latestAvcConfig,
-    cachedGop: activeSession.latestVideoGop,
+    composedMode,
+    width: recWidth,
+    height: recHeight,
+    avcConfig: composedMode ? null : activeSession.latestAvcConfig,
+    cachedGop: composedMode ? [] : activeSession.latestVideoGop,
     audioAvailable: activeSession.audioAvailable,
     audioConfig: activeSession.latestAudioConfig,
     audioMeta: activeSession.audioMeta,
@@ -2663,14 +2667,21 @@ export function startMirrorRecording(options = {}, sender = null) {
   activeSession.recorder = recorder;
   const state = recorder.start();
   emitRecordingState(targetSender, state);
-  appendLog(`Recording started (${includeAudio && activeSession.audioAvailable ? 'H.264 + AAC Audio' : 'H.264 Video'}) -> ${CAPTURES_DIR}`);
+  appendLog(`Recording started (${composedMode ? 'Single MP4 · Auto-fit' : 'H.264'}, ${includeAudio && activeSession.audioAvailable ? 'AAC Audio' : 'Video Only'}) -> ${CAPTURES_DIR}`);
   logMirrorDiag('RECORD', 'recording started', {
     includeAudio,
+    composedMode,
     audioAvailable: Boolean(activeSession.audioAvailable),
-    width: mirrorSessionInfo.width,
-    height: mirrorSessionInfo.height
+    width: recWidth,
+    height: recHeight
   });
   return { success: true, ...state };
+}
+
+export function pushRecordedVideoChunk(payload) {
+  if (!activeSession?.recorder || !payload) return { success: false };
+  activeSession.recorder.onComposedAvccChunk(payload);
+  return { success: true };
 }
 
 export function pauseMirrorRecording(sender = null) {

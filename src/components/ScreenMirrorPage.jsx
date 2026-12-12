@@ -36,12 +36,14 @@ import {
   AdaptiveButtonGroupItem,
   AdaptiveButtonGroupSeparator,
   AdaptiveSwitch,
+  AdaptiveTabs,
   useAdaptiveGlass
 } from './clear-glass';
 import { haptic } from '../utils/soundEffects';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { MirrorAudioPlayer } from '../utils/mirrorAudioPlayer';
+import { MirrorComposedRecorder, computeComposedCanvasConfig } from '../utils/mirrorComposedRecorder';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -136,6 +138,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [stayAwake, setStayAwake] = useState(true);
   const [audioForward, setAudioForward] = useState(true);
   const [recordAudio, setRecordAudio] = useState(true);
+  const [recordFraming, setRecordFraming] = useState('match');
   const [isBusy, setIsBusy] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isRecordingBusy, setIsRecordingBusy] = useState(false);
@@ -194,6 +197,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   useEffect(() => {
     recordAudioRef.current = recordAudio;
   }, [recordAudio]);
+  const recordFramingRef = useRef(recordFraming);
+  useEffect(() => {
+    recordFramingRef.current = recordFraming;
+  }, [recordFraming]);
+  const composedRecorderRef = useRef(null);
+  const lastDecodedPtsUsRef = useRef(0);
   const recSyncedAtRef = useRef({ elapsedMs: 0, at: 0 });
   const powerHoldTimerRef = useRef(null);
   const powerHoldTriggeredRef = useRef(false);
@@ -300,6 +309,13 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               window.electronAPI?.logMirrorClient?.('First decoded video frame rendered', { width: fw, height: fh, codec: configuredCodecRef.current });
             }
           }
+          const frameTs = Number(frame.timestamp) || 0;
+          if (frameTs > 0) {
+            lastDecodedPtsUsRef.current = frameTs;
+          }
+          if (composedRecorderRef.current?.active) {
+            composedRecorderRef.current.onDecodedFrame(frame, canvas);
+          }
           const now = performance.now();
           lastFrameAtRef.current = now;
           const list = fpsTimestampsRef.current;
@@ -382,6 +398,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           lastToastedErrRef.current = null;
         }
         if (!next.running) {
+          if (composedRecorderRef.current?.active) {
+            void composedRecorderRef.current.stop();
+          }
           setRecStatus(null);
           if (!isStartingRef.current) {
             resetDecoder();
@@ -558,6 +577,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       window.removeEventListener('drop', preventWindowDropNav);
       document.removeEventListener('visibilitychange', handleVisibilityRecovery);
       api?.removeMirrorListeners?.();
+      void composedRecorderRef.current?.stop();
+      composedRecorderRef.current = null;
       audioPlayerRef.current?.destroy();
       audioPlayerRef.current = null;
       resetDecoder();
@@ -662,11 +683,21 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     try {
       if (wantStop) {
         isStartingRef.current = false;
+        if (composedRecorderRef.current?.active) {
+          await composedRecorderRef.current.stop();
+          composedRecorderRef.current = null;
+          await window.electronAPI?.stopMirrorRecording?.();
+        }
         const res = await window.electronAPI?.stopScreenMirror?.();
         if (res) setMirrorStatus((prev) => ({ ...prev, ...res }));
         resetDecoder();
         addLog?.('info', 'Screen Mirror session stopped.');
       } else {
+        if (composedRecorderRef.current?.active) {
+          await composedRecorderRef.current.stop();
+          composedRecorderRef.current = null;
+          await window.electronAPI?.stopMirrorRecording?.();
+        }
         isStartingRef.current = true;
         lastToastedErrRef.current = null;
         setCapturedPreview(null);
@@ -850,6 +881,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     setIsBusy(true);
     isStartingRef.current = true;
     try {
+      if (composedRecorderRef.current?.active) {
+        await composedRecorderRef.current.stop();
+        composedRecorderRef.current = null;
+        await window.electronAPI?.stopMirrorRecording?.();
+      }
       lastToastedErrRef.current = null;
       setCapturedPreview(null);
       resetDecoder();
@@ -925,12 +961,25 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     }
   };
 
+  const waitForStreamFrameReady = async (timeoutMs = 5500) => {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (hasRenderedRef.current && streamSizeRef.current.width > 0 && streamSizeRef.current.height > 0) {
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    return streamSizeRef.current.width > 0 && streamSizeRef.current.height > 0;
+  };
+
   const handleToggleRecording = async () => {
     if (isRecordingBusy) return;
     haptic.tick();
     setIsRecordingBusy(true);
     try {
-      if (recStatus?.active) {
+      if (recStatus?.active || composedRecorderRef.current?.active) {
+        await composedRecorderRef.current?.stop();
+        composedRecorderRef.current = null;
         const res = await window.electronAPI?.stopMirrorRecording?.();
         if (res?.success) {
           setRecStatus(null);
@@ -972,14 +1021,61 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         }
       }
 
-      const recRes = await window.electronAPI?.startMirrorRecording?.({ includeAudio: recordAudioRef.current });
-      if (recRes?.success) {
-        recSyncedAtRef.current = { elapsedMs: recRes.elapsedMs || 0, at: Date.now() };
-        setRecStatus(recRes);
-        addLog?.('info', 'Started 60 FPS MP4 screen recording.');
-      } else if (recRes?.error) {
-        onNotifyToast?.({ uniqueID: 'mirror-rec-err', type: 'warning', body: recRes.error });
+      const ready = await waitForStreamFrameReady(5500);
+      if (!ready) {
+        onNotifyToast?.({
+          uniqueID: 'mirror-rec-err',
+          type: 'warning',
+          body: 'Waiting for first display frame timed out. Keep screen unlocked and retry.'
+        });
+        return;
       }
+
+      const srcW = streamSizeRef.current.width || mirrorStatus.width || 720;
+      const srcH = streamSizeRef.current.height || mirrorStatus.height || 1600;
+      const compCfg = computeComposedCanvasConfig(srcW, srcH, recordFramingRef.current, preset);
+
+      const composer = new MirrorComposedRecorder({
+        onChunk: (payload) => window.electronAPI?.pushMirrorRecordedVideo?.(payload),
+        onError: (err) => {
+          console.warn('Composed recorder error:', err?.message || err);
+        }
+      });
+
+      try {
+        await composer.start({
+          width: compCfg.width,
+          height: compCfg.height,
+          bitrate: compCfg.bitrate,
+          previewCanvas: canvasRef.current,
+          initialPtsUs: lastDecodedPtsUsRef.current
+        });
+      } catch (encErr) {
+        onNotifyToast?.({
+          uniqueID: 'mirror-rec-err',
+          type: 'warning',
+          body: encErr?.message || 'Could not initialize MP4 encoder.'
+        });
+        return;
+      }
+
+      const recRes = await window.electronAPI?.startMirrorRecording?.({
+        includeAudio: recordAudioRef.current,
+        composedMode: true,
+        width: compCfg.width,
+        height: compCfg.height
+      });
+
+      if (!recRes?.success) {
+        await composer.stop().catch(() => {});
+        onNotifyToast?.({ uniqueID: 'mirror-rec-err', type: 'warning', body: recRes?.error || 'Could not start recording.' });
+        return;
+      }
+
+      composedRecorderRef.current = composer;
+      recSyncedAtRef.current = { elapsedMs: recRes.elapsedMs || 0, at: Date.now() };
+      setRecStatus(recRes);
+      addLog?.('info', `Started single-MP4 screen recording (${compCfg.width}x${compCfg.height}).`);
     } finally {
       setIsRecordingBusy(false);
     }
@@ -988,12 +1084,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const handlePauseResumeRecording = async () => {
     if (!recStatus?.active || isRecordingBusy) return;
     haptic.tick();
-    const res = recStatus.paused
-      ? await window.electronAPI?.resumeMirrorRecording?.()
-      : await window.electronAPI?.pauseMirrorRecording?.();
-    if (res?.success) {
-      recSyncedAtRef.current = { elapsedMs: res.elapsedMs || 0, at: Date.now() };
-      setRecStatus(res);
+    if (recStatus.paused) {
+      const res = await window.electronAPI?.resumeMirrorRecording?.();
+      if (res?.success) {
+        composedRecorderRef.current?.resume();
+        recSyncedAtRef.current = { elapsedMs: res.elapsedMs || 0, at: Date.now() };
+        setRecStatus(res);
+      }
+    } else {
+      composedRecorderRef.current?.pause();
+      const res = await window.electronAPI?.pauseMirrorRecording?.();
+      if (res?.success) {
+        recSyncedAtRef.current = { elapsedMs: res.elapsedMs || 0, at: Date.now() };
+        setRecStatus(res);
+      }
     }
   };
 
@@ -1974,6 +2078,30 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   />
                 </div>
               ))}
+
+              <div className="py-3 flex items-center justify-between gap-3 overflow-visible">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Recording frame</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">
+                    Keep one continuous .mp4 when phone rotates
+                  </div>
+                </div>
+                <div className={cn('shrink-0', recStatus?.active && 'opacity-50 pointer-events-none')}>
+                  <AdaptiveTabs
+                    ariaLabel="Recording frame style"
+                    value={recordFraming}
+                    onChange={(val) => {
+                      haptic.tick();
+                      setRecordFraming(val);
+                    }}
+                    size="sm"
+                    options={[
+                      { value: 'match', label: 'Match screen' },
+                      { value: '16:9', label: '16:9' }
+                    ]}
+                  />
+                </div>
+              </div>
             </div>
 
             {embeddedLive && (
