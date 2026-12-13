@@ -823,6 +823,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     if (!mirrorStatus.running || mirrorStatus.mode !== 'embedded') return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
+      e.stopPropagation();
       captureShotActionRef.current?.();
       return;
     }
