@@ -2433,7 +2433,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 },
                 {
                   label: 'Copy screenshots to clipboard',
-                  desc: 'Ready for instant Ctrl+V paste in Windows apps',
+                  desc: 'Ready for Ctrl+V in folders, WhatsApp, or Paint',
                   checked: copyShotsToClipboard,
                   onChange: setCopyShotsToClipboard
                 }

@@ -2241,19 +2241,197 @@ export async function sendMirrorKey(keyName) {
   }
 }
 
-async function writePngToSystemClipboard(pngBuffer) {
+const WIN_CLIPBOARD_WORKER_SCRIPT = [
+  "$ProgressPreference = 'SilentlyContinue'",
+  'Add-Type -AssemblyName System.Windows.Forms, System.Drawing',
+  'while ($null -ne ($line = [Console]::In.ReadLine())) {',
+  '  $trimmed = $line.Trim()',
+  '  if (-not $trimmed) { continue }',
+  '  $img = $null; $ms = $null; $pngStream = $null',
+  '  try {',
+  '    $p = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($trimmed))',
+  '    $bytes = [System.IO.File]::ReadAllBytes($p)',
+  '    $ms = New-Object System.IO.MemoryStream(,$bytes)',
+  '    $img = [System.Drawing.Image]::FromStream($ms)',
+  '    $pngStream = New-Object System.IO.MemoryStream(,$bytes)',
+  '    $data = New-Object System.Windows.Forms.DataObject',
+  '    $data.SetImage($img)',
+  "    $data.SetData('PNG', $false, $pngStream)",
+  '    $files = New-Object System.Collections.Specialized.StringCollection',
+  '    [void]$files.Add($p)',
+  '    $data.SetFileDropList($files)',
+  '    [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 5, 40)',
+  "    [Console]::Out.WriteLine('OK')",
+  '  } catch {',
+  "    [Console]::Out.WriteLine('ERR:' + $_.Exception.Message)",
+  '  } finally {',
+  '    if ($pngStream) { $pngStream.Dispose() }',
+  '    if ($img) { $img.Dispose() }',
+  '    if ($ms) { $ms.Dispose() }',
+  '  }',
+  '}'
+].join('\n');
+
+let clipboardWorkerState = null;
+let clipboardQueueTail = Promise.resolve();
+let clipboardQuitHooked = false;
+let clipboardAppQuitHooked = false;
+
+function disposeWindowsClipboardWorker() {
+  const st = clipboardWorkerState;
+  clipboardWorkerState = null;
+  if (!st) return;
+  if (st.idleTimer) {
+    clearTimeout(st.idleTimer);
+    st.idleTimer = null;
+  }
+  const err = new Error('Clipboard worker disposed.');
+  while (st.waiters.length > 0) {
+    const w = st.waiters.shift();
+    clearTimeout(w.timer);
+    w.reject(err);
+  }
+  try { st.proc.stdin?.end(); } catch {}
+  try {
+    if (!st.proc.killed) st.proc.kill();
+  } catch {}
+}
+
+function getWindowsClipboardWorker() {
+  if (clipboardWorkerState?.proc && !clipboardWorkerState.proc.killed && clipboardWorkerState.proc.exitCode === null) {
+    return clipboardWorkerState;
+  }
+  disposeWindowsClipboardWorker();
+
+  const sysRoot = process.env.SystemRoot || 'C:\\Windows';
+  const psCandidate = path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const psExe = fs.existsSync(psCandidate) ? psCandidate : 'powershell.exe';
+  const encoded = Buffer.from(WIN_CLIPBOARD_WORKER_SCRIPT, 'utf16le').toString('base64');
+
+  const proc = spawn(
+    psExe,
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-STA', '-EncodedCommand', encoded],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }
+  );
+
+  const st = { proc, lineBuf: '', waiters: [], idleTimer: null };
+  clipboardWorkerState = st;
+
+  const resetIdle = () => {
+    if (st.idleTimer) clearTimeout(st.idleTimer);
+    st.idleTimer = setTimeout(() => {
+      if (clipboardWorkerState === st && st.waiters.length === 0) {
+        disposeWindowsClipboardWorker();
+      }
+    }, 90000);
+    st.idleTimer.unref?.();
+  };
+  st.resetIdle = resetIdle;
+  resetIdle();
+
+  proc.stdout.on('data', (chunk) => {
+    st.lineBuf += chunk.toString('utf8');
+    let idx;
+    while ((idx = st.lineBuf.indexOf('\n')) !== -1) {
+      const rawLine = st.lineBuf.slice(0, idx).trim();
+      st.lineBuf = st.lineBuf.slice(idx + 1);
+      if (!rawLine) continue;
+      const waiter = st.waiters.shift();
+      if (!waiter) continue;
+      clearTimeout(waiter.timer);
+      if (rawLine === 'OK') waiter.resolve(true);
+      else waiter.reject(new Error(rawLine.replace(/^ERR:/, '') || 'Windows clipboard worker failed.'));
+    }
+  });
+
+  const handleClose = () => {
+    if (clipboardWorkerState === st) {
+      disposeWindowsClipboardWorker();
+    }
+  };
+  proc.on('error', handleClose);
+  proc.on('exit', handleClose);
+
+  if (!clipboardQuitHooked) {
+    clipboardQuitHooked = true;
+    process.once('exit', disposeWindowsClipboardWorker);
+  }
+  return st;
+}
+
+function writeFileAndBitmapViaWindowsWorker(filePath) {
+  const runTask = () => new Promise((resolve, reject) => {
+    if (process.platform !== 'win32' || !filePath || !fs.existsSync(filePath)) {
+      reject(new Error('Clipboard file unavailable.'));
+      return;
+    }
+    const st = getWindowsClipboardWorker();
+    st.resetIdle?.();
+    const timer = setTimeout(() => {
+      const idx = st.waiters.findIndex((w) => w.timer === timer);
+      if (idx !== -1) st.waiters.splice(idx, 1);
+      disposeWindowsClipboardWorker();
+      reject(new Error('Windows clipboard helper timed out.'));
+    }, 4500);
+
+    st.waiters.push({ resolve, reject, timer });
+    try {
+      const b64Path = Buffer.from(filePath, 'utf8').toString('base64');
+      st.proc.stdin.write(`${b64Path}\n`, 'utf8');
+    } catch (err) {
+      const idx = st.waiters.findIndex((w) => w.timer === timer);
+      if (idx !== -1) st.waiters.splice(idx, 1);
+      clearTimeout(timer);
+      disposeWindowsClipboardWorker();
+      reject(err);
+    }
+  });
+
+  const next = clipboardQueueTail.then(runTask, runTask);
+  clipboardQueueTail = next.catch(() => {});
+  return next;
+}
+
+async function writePngToSystemClipboard(pngBuffer, filePath = null) {
   if (!Buffer.isBuffer(pngBuffer) || pngBuffer.length === 0) {
     return { ok: false, error: 'Empty image buffer.' };
   }
   try {
-    const { clipboard, nativeImage } = await import('electron');
+    const electronMod = await import('electron');
+    const { app: electronApp, clipboard, nativeImage } = electronMod;
+    if (electronApp?.once && !clipboardAppQuitHooked) {
+      try {
+        electronApp.once('before-quit', disposeWindowsClipboardWorker);
+        clipboardAppQuitHooked = true;
+      } catch {}
+    }
+
     const img = nativeImage.createFromBuffer(pngBuffer);
     if (!img || img.isEmpty()) {
       return { ok: false, error: 'Decoded image was empty.' };
     }
-    clipboard.writeImage(img);
     const sz = img.getSize();
-    return { ok: true, width: sz?.width || 0, height: sz?.height || 0 };
+
+    // On Windows, populate Image + PNG + CF_HDROP (FileDrop) together so Ctrl+V / Paste
+    // works both inside image/chat apps (Paint, WhatsApp, Discord) AND Windows Explorer / Desktop.
+    if (process.platform === 'win32' && filePath && fs.existsSync(filePath)) {
+      try {
+        const startMs = Date.now();
+        await writeFileAndBitmapViaWindowsWorker(filePath);
+        logMirrorDiag('SHOT', `clipboard image+filedrop ready (${Date.now() - startMs}ms)`, {
+          width: sz?.width || 0,
+          height: sz?.height || 0
+        });
+        return { ok: true, width: sz?.width || 0, height: sz?.height || 0, hasFileDrop: true };
+      } catch (winErr) {
+        logMirrorDiag('SHOT', 'STA clipboard helper fallback to Electron image-only', {
+          error: winErr?.message || String(winErr)
+        });
+      }
+    }
+
+    clipboard.writeImage(img);
+    return { ok: true, width: sz?.width || 0, height: sz?.height || 0, hasFileDrop: false };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
@@ -2264,6 +2442,7 @@ async function writePngToSystemClipboard(pngBuffer) {
  */
 export async function copyMirrorImageToClipboard(imageSource) {
   let pngBuffer = null;
+  let safeFilePath = null;
   if (typeof imageSource === 'string' && imageSource.startsWith('data:image/png;base64,')) {
     const b64 = imageSource.slice('data:image/png;base64,'.length);
     const decoded = Buffer.from(b64, 'base64');
@@ -2271,13 +2450,14 @@ export async function copyMirrorImageToClipboard(imageSource) {
   } else if (typeof imageSource === 'string') {
     const safePath = resolveSafeCapturePath(imageSource);
     if (safePath && /\.png$/i.test(safePath)) {
+      safeFilePath = safePath;
       pngBuffer = fs.readFileSync(safePath);
     }
   }
   if (!pngBuffer) {
     return { success: false, error: 'Valid PNG image not found to copy.' };
   }
-  const clipRes = await writePngToSystemClipboard(pngBuffer);
+  const clipRes = await writePngToSystemClipboard(pngBuffer, safeFilePath);
   if (!clipRes.ok) {
     return { success: false, error: clipRes.error || 'Could not write image to clipboard.' };
   }
@@ -2360,7 +2540,7 @@ export async function captureMirrorScreenshot(canvasDataUrl = null, options = {}
     let clipboardWidth = 0;
     let clipboardHeight = 0;
     if (wantClipboard) {
-      const clipRes = await writePngToSystemClipboard(pngBuffer);
+      const clipRes = await writePngToSystemClipboard(pngBuffer, filePath);
       copiedToClipboard = Boolean(clipRes.ok);
       clipboardWidth = clipRes.width || 0;
       clipboardHeight = clipRes.height || 0;
