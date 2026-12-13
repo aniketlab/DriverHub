@@ -2241,15 +2241,61 @@ export async function sendMirrorKey(keyName) {
   }
 }
 
+async function writePngToSystemClipboard(pngBuffer) {
+  if (!Buffer.isBuffer(pngBuffer) || pngBuffer.length === 0) {
+    return { ok: false, error: 'Empty image buffer.' };
+  }
+  try {
+    const { clipboard, nativeImage } = await import('electron');
+    const img = nativeImage.createFromBuffer(pngBuffer);
+    if (!img || img.isEmpty()) {
+      return { ok: false, error: 'Decoded image was empty.' };
+    }
+    clipboard.writeImage(img);
+    const sz = img.getSize();
+    return { ok: true, width: sz?.width || 0, height: sz?.height || 0 };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+/**
+ * Copy a PNG data URL or an existing capture file inside CAPTURES_DIR to the Windows clipboard.
+ */
+export async function copyMirrorImageToClipboard(imageSource) {
+  let pngBuffer = null;
+  if (typeof imageSource === 'string' && imageSource.startsWith('data:image/png;base64,')) {
+    const b64 = imageSource.slice('data:image/png;base64,'.length);
+    const decoded = Buffer.from(b64, 'base64');
+    if (decoded.length > 32) pngBuffer = decoded;
+  } else if (typeof imageSource === 'string') {
+    const safePath = resolveSafeCapturePath(imageSource);
+    if (safePath && /\.png$/i.test(safePath)) {
+      pngBuffer = fs.readFileSync(safePath);
+    }
+  }
+  if (!pngBuffer) {
+    return { success: false, error: 'Valid PNG image not found to copy.' };
+  }
+  const clipRes = await writePngToSystemClipboard(pngBuffer);
+  if (!clipRes.ok) {
+    return { success: false, error: clipRes.error || 'Could not write image to clipboard.' };
+  }
+  return { success: true, width: clipRes.width, height: clipRes.height, sizeBytes: pngBuffer.length };
+}
+
 /**
  * Capture full native lossless display resolution PNG via `adb -s <serial> exec-out screencap -p` first,
- * falling back seamlessly to live embedded <canvas> PNG only if ADB screenshot fails/times out.
+ * falling back seamlessly to live embedded <canvas> PNG only if ADB screenshot fails/times out,
+ * and copying cleanly to the Windows clipboard when requested.
  */
-export async function captureMirrorScreenshot(canvasDataUrl = null) {
+export async function captureMirrorScreenshot(canvasDataUrl = null, options = {}) {
+  const wantClipboard = options?.copyToClipboard !== false;
   try {
     let pngBuffer = null;
     let outputDataUrl = null;
     let adbErr = null;
+    let usedWifi = false;
 
     try {
       const adb = getAdbPath();
@@ -2261,12 +2307,15 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
       if (!serial) {
         throw new Error('No authorized ADB device detected.');
       }
+      usedWifi = isWirelessSerial(serial);
       const hasCanvasFallback = typeof canvasDataUrl === 'string' && canvasDataUrl.startsWith('data:image/png;base64,');
       const screencapStart = Date.now();
       const { stdout } = await execFilePromise(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], {
         encoding: 'buffer',
         maxBuffer: 25 * 1024 * 1024,
-        timeout: activeSession && hasCanvasFallback ? 3600 : 5500,
+        timeout: activeSession && hasCanvasFallback
+          ? (usedWifi ? 5200 : 3600)
+          : (usedWifi ? 7500 : 5500),
         windowsHide: true
       });
       logMirrorDiag('SHOT', `adb screencap succeeded (${Date.now() - screencapStart}ms)`, {
@@ -2307,14 +2356,30 @@ export async function captureMirrorScreenshot(canvasDataUrl = null) {
     const filePath = path.join(CAPTURES_DIR, `driverhub-capture-${stamp}.png`);
     fs.writeFileSync(filePath, pngBuffer);
 
+    let copiedToClipboard = false;
+    let clipboardWidth = 0;
+    let clipboardHeight = 0;
+    if (wantClipboard) {
+      const clipRes = await writePngToSystemClipboard(pngBuffer);
+      copiedToClipboard = Boolean(clipRes.ok);
+      clipboardWidth = clipRes.width || 0;
+      clipboardHeight = clipRes.height || 0;
+      if (!clipRes.ok) {
+        logMirrorDiag('SHOT', 'clipboard write skipped/failed', { error: clipRes.error });
+      }
+    }
+
     return {
       success: true,
       filePath,
       sizeBytes: pngBuffer.length,
-      dataUrl: outputDataUrl
+      dataUrl: outputDataUrl,
+      copiedToClipboard,
+      width: clipboardWidth,
+      height: clipboardHeight
     };
   } catch (err) {
-    return { success: false, error: formatFriendlyMirrorError(err) };
+    return { success: false, error: formatFriendlyMirrorError(err, false) };
   }
 }
 

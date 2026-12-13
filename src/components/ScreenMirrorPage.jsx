@@ -27,6 +27,8 @@ import {
   Film,
   Wifi,
   WifiOff,
+  Copy,
+  Check,
   X
 } from 'pulsoicon-react';
 import clsx from 'clsx';
@@ -140,6 +142,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [stayAwake, setStayAwake] = useState(true);
   const [audioForward, setAudioForward] = useState(true);
   const [recordAudio, setRecordAudio] = useState(true);
+  const [copyShotsToClipboard, setCopyShotsToClipboard] = useState(true);
+  const [copiedShotFeedback, setCopiedShotFeedback] = useState(false);
   const [recordFraming, setRecordFraming] = useState('match');
   const [isBusy, setIsBusy] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -206,6 +210,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   useEffect(() => {
     recordFramingRef.current = recordFraming;
   }, [recordFraming]);
+  const copyShotsRef = useRef(copyShotsToClipboard);
+  useEffect(() => {
+    copyShotsRef.current = copyShotsToClipboard;
+  }, [copyShotsToClipboard]);
+  const captureShotActionRef = useRef(null);
+  const copyFeedbackTimerRef = useRef(null);
   const composedRecorderRef = useRef(null);
   const lastDecodedPtsUsRef = useRef(0);
   const recSyncedAtRef = useRef({ elapsedMs: 0, at: 0 });
@@ -621,6 +631,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         powerHoldTimerRef.current = null;
       }
       setIsPowerHolding(false);
+      setCopiedShotFeedback(false);
+      if (copyFeedbackTimerRef.current) {
+        clearTimeout(copyFeedbackTimerRef.current);
+        copyFeedbackTimerRef.current = null;
+      }
       if (!mirrorRunningRef.current) {
         setCapturedPreview(null);
         setLastRecordedClip(null);
@@ -669,6 +684,18 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     window.addEventListener('keydown', onWinKey);
     return () => window.removeEventListener('keydown', onWinKey);
   }, [isExpandedStage]);
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+    const onShortcutKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        captureShotActionRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onShortcutKey);
+    return () => window.removeEventListener('keydown', onShortcutKey);
+  }, [isActive]);
 
   useEffect(() => {
     if (!mirrorStatus.running || !mirrorStatus.startedAt) {
@@ -794,6 +821,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
   const handleCanvasKeyDown = async (e) => {
     if (!mirrorStatus.running || mirrorStatus.mode !== 'embedded') return;
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      captureShotActionRef.current?.();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
       e.preventDefault();
       try {
@@ -1130,7 +1162,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   };
 
   const handleCaptureScreenshot = async () => {
-    if (isCapturing) return;
+    if (!isAdbReady || isCapturing) return;
     haptic.tick();
     setIsCapturing(true);
     try {
@@ -1140,16 +1172,23 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           canvasDataUrl = canvasRef.current.toDataURL('image/png');
         } catch {}
       }
-      const res = await window.electronAPI?.captureMirrorScreenshot?.(canvasDataUrl);
+      const res = await window.electronAPI?.captureMirrorScreenshot?.(canvasDataUrl, {
+        copyToClipboard: copyShotsRef.current
+      });
       if (res?.success) {
         if (!mirrorStatus.running) {
           setCapturedPreview(res);
         }
-        addLog?.('success', `Saved device screenshot: ${res.filePath}`);
+        addLog?.(
+          'success',
+          `Saved device screenshot${res.copiedToClipboard ? ' & copied to clipboard' : ''}: ${res.filePath}`
+        );
         onNotifyToast?.({
           uniqueID: 'mirror-shot-ok',
           type: 'success',
-          body: 'Screenshot saved cleanly'
+          body: res.copiedToClipboard
+            ? 'Screenshot saved & copied — ready to Ctrl+V'
+            : 'Screenshot saved cleanly'
         });
       } else {
         onNotifyToast?.({
@@ -1160,6 +1199,33 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       }
     } finally {
       setIsCapturing(false);
+    }
+  };
+  useEffect(() => {
+    captureShotActionRef.current = handleCaptureScreenshot;
+  });
+
+  const handleCopyCapturedPreview = async () => {
+    if (!capturedPreview) return;
+    haptic.tick();
+    const res = await window.electronAPI?.copyMirrorImage?.(capturedPreview.filePath || capturedPreview.dataUrl);
+    if (res?.success) {
+      setCopiedShotFeedback(true);
+      if (copyFeedbackTimerRef.current) clearTimeout(copyFeedbackTimerRef.current);
+      copyFeedbackTimerRef.current = setTimeout(() => {
+        setCopiedShotFeedback(false);
+      }, 1800);
+      onNotifyToast?.({
+        uniqueID: 'mirror-shot-copy',
+        type: 'success',
+        body: 'Copied to Windows clipboard — ready to Ctrl+V'
+      });
+    } else {
+      onNotifyToast?.({
+        uniqueID: 'mirror-shot-copy-err',
+        type: 'warning',
+        body: res?.error || 'Could not copy screenshot to clipboard'
+      });
     }
   };
 
@@ -1749,11 +1815,31 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 {/* Idle / Pop-Out / Screenshot Overlay */}
                 {!embeddedLive && (
                   capturedPreview?.dataUrl ? (
-                    <img
-                      src={capturedPreview.dataUrl}
-                      alt="Device screen capture"
-                      className="w-full h-full object-contain rounded-[17px] bg-black"
-                    />
+                    <div className="relative w-full h-full">
+                      <img
+                        src={capturedPreview.dataUrl}
+                        alt="Device screen capture"
+                        className="w-full h-full object-contain rounded-[17px] bg-black"
+                      />
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => { void handleCopyCapturedPreview(); }}
+                          className="h-7 px-2.5 rounded-lg bg-black/70 hover:bg-black/85 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          {copiedShotFeedback ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedShotFeedback ? 'Copied' : 'Copy'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Close snapshot preview"
+                          onClick={() => setCapturedPreview(null)}
+                          className="w-7 h-7 rounded-lg bg-black/70 hover:bg-black/85 backdrop-blur-md border border-white/15 text-white/85 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex-1 flex flex-col items-center justify-center text-center px-3 gap-3 bg-gradient-to-b from-[#0f241c] to-[#08120e] rounded-[17px]">
                       <div
@@ -1844,7 +1930,10 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     </CleanTooltip>
                   )}
 
-                  <CleanTooltip content="Take phone screenshot" placement="above">
+                  <CleanTooltip
+                    content={copyShotsToClipboard ? 'Take screenshot & copy for Ctrl+V (Ctrl+Shift+S)' : 'Take phone screenshot (Ctrl+Shift+S)'}
+                    placement="above"
+                  >
                     <AdaptiveButtonGroupItem
                       ariaLabel="Take screenshot"
                       disabled={!isAdbReady || isCapturing}
@@ -1973,15 +2062,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={handleCaptureScreenshot}
-                    disabled={!isAdbReady || isCapturing}
-                    className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                  <CleanTooltip
+                    content={copyShotsToClipboard ? 'Save & copy for Ctrl+V (Ctrl+Shift+S)' : 'Take screenshot (Ctrl+Shift+S)'}
+                    placement="above"
                   >
-                    {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
-                    <span>Shot</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleCaptureScreenshot}
+                      disabled={!isAdbReady || isCapturing}
+                      className="h-7 px-2 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-[10.5px] font-medium text-neutral-700 dark:text-[#ededed] inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                    >
+                      {isCapturing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3 stroke-[1.75] text-neutral-500 dark:text-[#85858b]" />}
+                      <span>Shot</span>
+                    </button>
+                  </CleanTooltip>
 
                   {mirrorStatus.mode !== 'popout' && (
                     recStatus?.active ? (
@@ -2336,6 +2430,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                   desc: 'Capture device sound in .mp4 clips even when muted on PC',
                   checked: recordAudio,
                   onChange: setRecordAudio
+                },
+                {
+                  label: 'Copy screenshots to clipboard',
+                  desc: 'Ready for instant Ctrl+V paste in Windows apps',
+                  checked: copyShotsToClipboard,
+                  onChange: setCopyShotsToClipboard
                 }
               ].map((opt) => (
                 <div key={opt.label} className="py-3 flex items-center justify-between gap-3 overflow-visible">

@@ -27,6 +27,7 @@ import {
   handleDroppedMirrorFiles,
   cancelMirrorTransfer,
   captureMirrorScreenshot,
+  copyMirrorImageToClipboard,
   syncScrcpyOnline,
   startMirrorRecording,
   pauseMirrorRecording,
@@ -810,8 +811,12 @@ function setupIpc() {
     return await handleDroppedMirrorFiles(res.filePaths, event.sender);
   });
 
-  ipcMain.handle('mirror:screenshot', async (_event, canvasDataUrl) => {
-    return await captureMirrorScreenshot(canvasDataUrl || null);
+  ipcMain.handle('mirror:screenshot', async (_event, canvasDataUrl, options) => {
+    return await captureMirrorScreenshot(canvasDataUrl || null, options || {});
+  });
+
+  ipcMain.handle('mirror:copy-image', async (_event, imageSource) => {
+    return await copyMirrorImageToClipboard(imageSource);
   });
 
   ipcMain.handle('mirror:rec-start', async (event, options) => {
