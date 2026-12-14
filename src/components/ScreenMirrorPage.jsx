@@ -53,6 +53,12 @@ import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { isEcoPowerMode, setPowerIdleLock } from '../utils/powerIdleManager';
 import { MirrorAudioPlayer } from '../utils/mirrorAudioPlayer';
 import { MirrorComposedRecorder, computeComposedCanvasConfig } from '../utils/mirrorComposedRecorder';
+import {
+  extractAvcCodecFromAnnexB,
+  isAnnexBKeyframe,
+  concatUint8,
+  formatTransferBytes
+} from '../utils/mirrorStreamUtils';
 import { useLanguage } from '../utils/i18n.jsx';
 
 function cn(...inputs) {
@@ -65,50 +71,25 @@ const QUALITY_PRESETS = [
   { id: 'original', label: 'Original', detail: 'Native · 20 Mbps' }
 ];
 
-function extractAvcCodecFromAnnexB(data) {
-  for (let i = 0; i < data.length - 6; i++) {
-    const isStart4 = data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] === 1;
-    const isStart3 = !isStart4 && data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1;
-    if (!isStart4 && !isStart3) continue;
-    const nalStart = i + (isStart4 ? 4 : 3);
-    if (nalStart + 3 >= data.length) break;
-    if ((data[nalStart] & 0x1f) === 7) {
-      const hex = (b) => b.toString(16).padStart(2, '0');
-      return `avc1.${hex(data[nalStart + 1])}${hex(data[nalStart + 2])}${hex(data[nalStart + 3])}`;
-    }
+function normalizeDisplayMirrorStatus(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.running && raw.sourceMode === 'camera') {
+    return {
+      ...raw,
+      running: false,
+      mode: 'embedded',
+      pid: null,
+      startedAt: null,
+      resolution: null,
+      width: 0,
+      height: 0,
+      audioActive: false,
+      audioAvailable: false,
+      recording: null,
+      webcamActiveElsewhere: true
+    };
   }
-  return 'avc1.42E01F';
-}
-
-function isAnnexBKeyframe(bytes) {
-  if (!bytes || bytes.length < 5) return false;
-  for (let i = 0; i < bytes.length - 4; i++) {
-    let scLen = 0;
-    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1) scLen = 3;
-    else if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 0 && bytes[i + 3] === 1) scLen = 4;
-    if (scLen === 0) continue;
-    const nalIdx = i + scLen;
-    if (nalIdx < bytes.length && (bytes[nalIdx] & 0x1f) === 5) {
-      return true;
-    }
-    i = nalIdx;
-  }
-  return false;
-}
-
-function concatUint8(a, b) {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
-}
-
-function formatTransferBytes(bytes) {
-  const val = Number(bytes) || 0;
-  if (val < 1024) return `${val} B`;
-  if (val < 1024 * 1024) return `${(val / 1024).toFixed(0)} KB`;
-  if (val < 1024 * 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(val / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return { ...raw, webcamActiveElsewhere: false };
 }
 
 function formatTransferEta(secs) {
@@ -400,7 +381,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     try {
       if (window.electronAPI?.getMirrorStatus) {
         const res = await window.electronAPI.getMirrorStatus();
-        if (res) setMirrorStatus(res);
+        const normalized = normalizeDisplayMirrorStatus(res);
+        if (normalized) setMirrorStatus(normalized);
       }
     } catch {}
   }, []);
@@ -413,9 +395,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
     refreshStatus();
     const api = window.electronAPI;
+    const unsubs = [];
     if (api?.onMirrorStateChanged) {
-      api.onMirrorStateChanged((next) => {
-        if (!next) return;
+      unsubs.push(api.onMirrorStateChanged((rawNext) => {
+        if (!rawNext) return;
+        const isCamSession = (rawNext.sourceMode || 'display') === 'camera';
+        const next = normalizeDisplayMirrorStatus(rawNext);
         setMirrorStatus((prev) => ({ ...prev, ...next }));
         if (next.recording !== undefined) {
           if (next.recording?.active) {
@@ -436,7 +421,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           if (!isStartingRef.current) {
             resetDecoder();
           }
-          if (next.lastError && lastToastedErrRef.current !== next.lastError) {
+          if (!isCamSession && next.lastError && lastToastedErrRef.current !== next.lastError) {
             lastToastedErrRef.current = next.lastError;
             onNotifyToastRef.current?.({
               uniqueID: 'mirror-error',
@@ -445,22 +430,25 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             });
           }
         }
-      });
+      }));
     }
     if (api?.onMirrorAudioMeta) {
-      api.onMirrorAudioMeta((meta) => {
+      unsubs.push(api.onMirrorAudioMeta((meta) => {
+        if ((meta?.sourceMode || 'display') !== 'display') return;
         audioPlayerRef.current?.setMuted(!audioForwardRef.current);
         void audioPlayerRef.current?.configure(meta);
-      });
+      }));
     }
     if (api?.onMirrorAudioChunk) {
-      api.onMirrorAudioChunk((packet) => {
+      unsubs.push(api.onMirrorAudioChunk((packet) => {
+        if ((packet?.sourceMode || 'display') !== 'display') return;
         if (!audioForwardRef.current) return;
         audioPlayerRef.current?.decodeChunk(packet);
-      });
+      }));
     }
     if (api?.onMirrorRecordingState) {
-      api.onMirrorRecordingState((state) => {
+      unsubs.push(api.onMirrorRecordingState((state) => {
+        if (state && (state.sourceMode || 'display') !== 'display') return;
         if (state?.active) {
           recSyncedAtRef.current = { elapsedMs: state.elapsedMs || 0, at: Date.now() };
           setRecStatus(state);
@@ -469,10 +457,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           setRecStatus(null);
           setRecDisplaySecs(0);
         }
-      });
+      }));
     }
     if (api?.onMirrorRecordingFinished) {
-      api.onMirrorRecordingFinished((clip) => {
+      unsubs.push(api.onMirrorRecordingFinished((clip) => {
+        if ((clip?.sourceMode || 'display') !== 'display') return;
         setRecStatus(null);
         setRecDisplaySecs(0);
         if (clip?.success) {
@@ -486,10 +475,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             body: `Saved ${fpsTag} clip (${mb})${clip.hasAudio ? ' with phone audio' : ''}`
           });
         }
-      });
+      }));
     }
     if (api?.onMirrorRecordingSplit) {
-      api.onMirrorRecordingSplit((split) => {
+      unsubs.push(api.onMirrorRecordingSplit((split) => {
+        if ((split?.sourceMode || 'display') !== 'display') return;
         if (split?.finishedFile?.fileName) {
           addLogRef.current?.('info', `Rotation split saved ${split.finishedFile.fileName}; recording part ${split.nextSegmentIndex}.`);
           onNotifyToastRef.current?.({
@@ -498,10 +488,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             body: `Orientation changed · Saved Part ${split.nextSegmentIndex - 1}, recording Part ${split.nextSegmentIndex}`
           });
         }
-      });
+      }));
     }
     if (api?.onMirrorStreamMeta) {
-      api.onMirrorStreamMeta((meta) => {
+      unsubs.push(api.onMirrorStreamMeta((meta) => {
+        if ((meta?.sourceMode || 'display') !== 'display') return;
         if (meta?.width && meta?.height) {
           streamSizeRef.current = { width: meta.width, height: meta.height };
           setStreamSize({ width: meta.width, height: meta.height });
@@ -511,11 +502,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             setRotateToggled(nextLandscape);
           }
         }
-      });
+      }));
     }
     if (api?.onMirrorVideoChunk) {
-      api.onMirrorVideoChunk((packet) => {
+      unsubs.push(api.onMirrorVideoChunk((packet) => {
         if (!packet || !packet.data) return;
+        if ((packet.sourceMode || 'display') !== 'display') return;
         const bytes = packet.data instanceof Uint8Array ? packet.data : new Uint8Array(packet.data);
 
         if (packet.isConfig) {
@@ -573,17 +565,17 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
           } catch {}
           decoderRef.current = null;
         }
-      });
+      }));
     }
     if (api?.onMirrorDownloadProgress) {
-      api.onMirrorDownloadProgress((prog) => {
+      unsubs.push(api.onMirrorDownloadProgress((prog) => {
         setSyncProgress(prog);
-      });
+      }));
     }
     if (api?.onMirrorDropProgress) {
-      api.onMirrorDropProgress((prog) => {
+      unsubs.push(api.onMirrorDropProgress((prog) => {
         setDropStatus(prog?.active ? prog : null);
-      });
+      }));
     }
     const preventWindowDropNav = (e) => {
       if (e.dataTransfer?.types?.includes('Files')) {
@@ -607,7 +599,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       window.removeEventListener('dragover', preventWindowDropNav);
       window.removeEventListener('drop', preventWindowDropNav);
       document.removeEventListener('visibilitychange', handleVisibilityRecovery);
-      api?.removeMirrorListeners?.();
+      unsubs.forEach((fn) => fn?.());
       void composedRecorderRef.current?.stop();
       composedRecorderRef.current = null;
       audioPlayerRef.current?.destroy();
@@ -2024,16 +2016,20 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                         <div className="text-xs font-semibold text-white">
                           {mirrorStatus.running
                             ? 'Pop-Out Window Active'
-                            : isAdbReady
-                              ? 'Ready to Mirror Live'
-                              : 'Waiting for ADB Phone'}
+                            : mirrorStatus.webcamActiveElsewhere
+                              ? 'Phone Webcam Active'
+                              : isAdbReady
+                                ? 'Ready to Mirror Live'
+                                : 'Waiting for ADB Phone'}
                         </div>
                         <p className="text-[10.5px] text-neutral-300/75 mt-1 leading-snug">
                           {mirrorStatus.running
                             ? 'Streaming in detached SDL window.'
-                            : isAdbReady
-                              ? 'Click Start Mirror to display & control your phone right here.'
-                              : 'Plug phone via USB with USB Debugging enabled.'}
+                            : mirrorStatus.webcamActiveElsewhere
+                              ? 'Camera stream is active under Phone Webcam. Starting Mirror will switch modes.'
+                              : isAdbReady
+                                ? 'Click Start Mirror to display & control your phone right here.'
+                                : 'Plug phone via USB with USB Debugging enabled.'}
                         </p>
                       </div>
                     </div>

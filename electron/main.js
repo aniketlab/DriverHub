@@ -39,7 +39,8 @@ import {
   connectWirelessMirror,
   disconnectWirelessMirror,
   setMirrorTransportPreference,
-  getMirrorTelemetry
+  getMirrorTelemetry,
+  listPhoneCameras
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -822,6 +823,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:telemetry', async () => {
     return await getMirrorTelemetry();
+  });
+
+  ipcMain.handle('mirror:list-cameras', async () => {
+    return await listPhoneCameras();
   });
 
   ipcMain.handle('mirror:rec-start', async (event, options) => {

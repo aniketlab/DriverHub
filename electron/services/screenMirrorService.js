@@ -271,6 +271,7 @@ async function pushScrcpyServerWithRecovery(adb, serial, serverPath, alreadyCach
 let mirrorSessionInfo = {
   running: false,
   mode: 'embedded',
+  sourceMode: 'display',
   transport: null,
   pid: null,
   startedAt: null,
@@ -640,10 +641,13 @@ function connectVideoSocketWithDummyByte(port, host = '127.0.0.1', attempts = 55
 }
 
 function emitRecordingState(sender, recState) {
-  mirrorSessionInfo.recording = recState || null;
+  const tagged = recState
+    ? { ...recState, sourceMode: activeSession?.sourceMode || mirrorSessionInfo.sourceMode || 'display' }
+    : null;
+  mirrorSessionInfo.recording = tagged;
   if (sender && !sender.isDestroyed()) {
     try {
-      sender.send('mirror:recording-state', recState);
+      sender.send('mirror:recording-state', tagged);
     } catch {}
   }
 }
@@ -939,6 +943,7 @@ export function setMirrorAudio(enabled, sender = null) {
   if (want && activeSession.latestAudioConfig && activeSession.audioMeta && targetSender && !targetSender.isDestroyed()) {
     try {
       targetSender.send('mirror:audio-meta', {
+        sourceMode: activeSession.sourceMode || 'display',
         sampleRate: activeSession.audioMeta.sampleRate,
         numberOfChannels: activeSession.audioMeta.numberOfChannels,
         description: activeSession.latestAudioConfig
@@ -971,14 +976,26 @@ export async function startMirrorSession(options = {}, sender = null) {
   setMirrorActiveState(true);
 
   const serverVersion = readLocalScrcpyVersion(assets.dir);
+  const sourceMode = options.sourceMode === 'camera' ? 'camera' : 'display';
+  const isCameraMode = sourceMode === 'camera';
   const preset = options.preset || 'hd';
+  const cameraFacing = options.cameraFacing === 'front' ? 'front' : 'back';
+  const rawCamSize = String(options.cameraSize || '').trim();
+  const cameraSize = /^\d{3,4}x\d{3,4}$/.test(rawCamSize)
+    ? rawCamSize
+    : (preset === 'fast' ? '1280x720' : preset === 'original' ? '3840x2160' : '1920x1080');
+  const cameraFps = Number(options.cameraFps) === 60 ? 60 : 30;
+  const cameraTorch = Boolean(options.cameraTorch && cameraFacing === 'back');
   const maxSize = preset === 'fast' ? 1024 : preset === 'original' ? 0 : 1440;
-  const bitRate = preset === 'fast' ? 4_000_000 : preset === 'original' ? 20_000_000 : 8_000_000;
+  const bitRate = isCameraMode
+    ? (cameraSize.startsWith('3840') ? 22_000_000 : cameraSize.startsWith('1920') ? 12_000_000 : 6_000_000)
+    : (preset === 'fast' ? 4_000_000 : preset === 'original' ? 20_000_000 : 8_000_000);
   const scid = crypto.randomInt(1, 0x7fffffff).toString(16).padStart(8, '0');
   const socketName = `scrcpy_${scid}`;
 
   const sessionObj = {
     aborted: false,
+    sourceMode,
     serial: adbCheck.serial,
     transport: adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb'),
     localPort: null,
@@ -1001,10 +1018,19 @@ export async function startMirrorSession(options = {}, sender = null) {
   mirrorSessionInfo = {
     running: true,
     mode: 'embedded',
+    sourceMode,
     transport: sessionObj.transport,
     pid: null,
     startedAt: Date.now(),
-    options: { ...options, preset },
+    options: {
+      ...options,
+      sourceMode,
+      preset,
+      cameraFacing,
+      cameraSize,
+      cameraFps,
+      cameraTorch
+    },
     resolution: null,
     width: 0,
     height: 0,
@@ -1014,7 +1040,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     recording: null,
     deviceName: adbCheck.serial,
     lastError: null,
-    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial} (${sessionObj.transport === 'wifi' ? 'Wi-Fi' : 'USB'})...`]
+    logs: [`Pushing scrcpy-server v${serverVersion} to ${adbCheck.serial} (${sessionObj.transport === 'wifi' ? 'Wi-Fi' : 'USB'}${isCameraMode ? ` · ${cameraFacing} cam` : ''})...`]
   };
   emitMirrorState(sender);
 
@@ -1024,20 +1050,30 @@ export async function startMirrorSession(options = {}, sender = null) {
     prep = await prepareMirrorDeviceSession(adb, adbCheck.serial, assets.serverPath);
   } catch (prepErr) {
     if (sessionObj.aborted || activeSession !== sessionObj) {
-      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+      return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
     }
     const msg = formatFriendlyMirrorError(prepErr);
     mirrorSessionInfo.lastError = msg;
-    appendLog(`Mirror pre-flight failed: ${msg}`);
+    appendLog(`${isCameraMode ? 'Camera' : 'Mirror'} pre-flight failed: ${msg}`);
     await stopMirrorSession(sender);
     return { success: false, error: msg };
   }
   if (sessionObj.aborted || activeSession !== sessionObj) {
-    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
+  }
+
+  if (isCameraMode && prep.androidSdk !== null && prep.androidSdk < 31) {
+    const errMsg = 'Phone Webcam requires Android 12 or newer (scrcpy Camera2 API).';
+    mirrorSessionInfo.lastError = errMsg;
+    appendLog(errMsg);
+    await stopMirrorSession(sender);
+    return { success: false, error: errMsg };
   }
 
   const refreshRateHz = prep.refreshRateHz;
-  const maxFps = Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60);
+  const maxFps = isCameraMode
+    ? cameraFps
+    : (Number(options.maxFps) || (refreshRateHz && refreshRateHz >= 90 ? Math.min(120, refreshRateHz) : 60));
   mirrorSessionInfo.refreshRateHz = refreshRateHz;
   let localPort;
   try {
@@ -1047,11 +1083,11 @@ export async function startMirrorSession(options = {}, sender = null) {
     return { success: false, error: portErr.message };
   }
   if (sessionObj.aborted || activeSession !== sessionObj) {
-    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
   }
   sessionObj.localPort = localPort;
 
-  if (options.turnScreenOff === true) {
+  if (!isCameraMode && options.turnScreenOff === true) {
     savePendingPhoneState({ serial: adbCheck.serial, turnScreenOff: true });
   }
 
@@ -1064,7 +1100,10 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
-    const wantAudioStream = options.audioForward !== false && (prep.androidSdk === null || prep.androidSdk >= 30);
+    const wantAudioStream = isCameraMode
+      ? (options.cameraMic === true && (prep.androidSdk === null || prep.androidSdk >= 30))
+      : (options.audioForward !== false && (prep.androidSdk === null || prep.androidSdk >= 30));
+    const wantControlSocket = !isCameraMode;
     const serverArgs = [
       '-s', adbCheck.serial,
       'shell',
@@ -1077,37 +1116,58 @@ export async function startMirrorSession(options = {}, sender = null) {
       'log_level=info',
       'video=true',
       `audio=${wantAudioStream ? 'true' : 'false'}`,
-      'control=true',
+      `control=${wantControlSocket ? 'true' : 'false'}`,
       'video_codec=h264',
-      `max_fps=${maxFps}`,
       `video_bit_rate=${bitRate}`,
       'video_codec_options=priority=0',
       'tunnel_forward=true',
       'send_dummy_byte=true',
       'send_device_meta=true',
       'send_frame_meta=true',
-      `stay_awake=${options.stayAwake !== false ? 'true' : 'false'}`,
+      `stay_awake=${!isCameraMode && options.stayAwake !== false ? 'true' : 'false'}`,
       'clipboard_autosync=false',
-      'power_off_on_close=false'
+      'power_off_on_close=false',
+      'cleanup=false'
     ];
-    if (wantAudioStream) {
-      serverArgs.push('audio_source=output', 'audio_codec=aac', 'audio_bit_rate=128000');
-    } else if (options.audioForward === false) {
-      appendLog('Audio output left on phone speakers (PC routing off).');
+    if (isCameraMode) {
+      serverArgs.push(
+        'video_source=camera',
+        `camera_facing=${cameraFacing}`,
+        `camera_size=${cameraSize}`,
+        `camera_fps=${cameraFps}`
+      );
+      if (cameraTorch) {
+        serverArgs.push('camera_torch=true');
+      }
+    } else {
+      serverArgs.push(`max_fps=${maxFps}`);
+      if (maxSize > 0) {
+        serverArgs.push(`max_size=${maxSize}`);
+      }
     }
-    if (maxSize > 0) {
-      serverArgs.push(`max_size=${maxSize}`);
+    if (wantAudioStream) {
+      serverArgs.push(
+        isCameraMode ? 'audio_source=mic-voice-communication' : 'audio_source=output',
+        'audio_codec=aac',
+        'audio_bit_rate=128000'
+      );
+    } else if (!isCameraMode && options.audioForward === false) {
+      appendLog('Audio output left on phone speakers (PC routing off).');
     }
 
     logMirrorDiag('START', `launching scrcpy-server`, {
       serial: adbCheck.serial,
+      sourceMode,
       preset,
       maxSize,
       maxFps,
+      cameraFacing: isCameraMode ? cameraFacing : null,
+      cameraSize: isCameraMode ? cameraSize : null,
+      cameraTorch: isCameraMode ? cameraTorch : false,
       bitRate,
       audioForward: options.audioForward !== false,
-      turnScreenOff: Boolean(options.turnScreenOff),
-      stayAwake: options.stayAwake !== false,
+      turnScreenOff: Boolean(!isCameraMode && options.turnScreenOff),
+      stayAwake: !isCameraMode && options.stayAwake !== false,
       localPort
     });
 
@@ -1134,8 +1194,8 @@ export async function startMirrorSession(options = {}, sender = null) {
     serverProc.on('exit', (code) => {
       if (activeSession === sessionObj && !sessionObj.aborted) {
         const reason = code && code !== 0
-          ? `USB ADB mirror ended unexpectedly (scrcpy exit ${code}). Phone adbd may have dropped.`
-          : 'Mirror stream ended from device.';
+          ? `${isCameraMode ? 'Phone Webcam' : 'USB ADB mirror'} ended unexpectedly (scrcpy exit ${code}).`
+          : `${isCameraMode ? 'Camera' : 'Mirror'} stream ended from device.`;
         if (!mirrorSessionInfo.lastError) {
           mirrorSessionInfo.lastError = reason;
         }
@@ -1144,7 +1204,7 @@ export async function startMirrorSession(options = {}, sender = null) {
       }
     });
 
-    // Connect Video -> Audio (when SDK>=30) -> Control sockets in exact DesktopConnection.open() accept order
+    // Connect Video -> Audio (when requested & SDK>=30) -> Control (display mode) in exact DesktopConnection.open() accept order
     const isCancelled = () => activeSession !== sessionObj || sessionObj.aborted;
     const { sock: videoSocket, firstChunk } = await connectVideoSocketWithDummyByte(localPort, '127.0.0.1', 55, 80, isCancelled);
     sessionObj.videoSocket = videoSocket;
@@ -1155,20 +1215,23 @@ export async function startMirrorSession(options = {}, sender = null) {
       sessionObj.audioSocket = audioSocket;
     }
 
-    const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65, isCancelled);
-    controlSocket.on('error', (cErr) => {
-      logMirrorDiag('SOCKET', `controlSocket error`, { error: cErr?.message || String(cErr) });
-    });
-    controlSocket.on('close', () => {
-      logMirrorDiag('SOCKET', `controlSocket closed`, { aborted: Boolean(sessionObj.aborted) });
-    });
-    sessionObj.controlSocket = controlSocket;
-    logMirrorDiag('SOCKET', `video, audio=${Boolean(audioSocket)} & control sockets connected cleanly`, {
+    if (wantControlSocket) {
+      const controlSocket = await connectSocketWithRetry(localPort, '127.0.0.1', 25, 65, isCancelled);
+      controlSocket.on('error', (cErr) => {
+        logMirrorDiag('SOCKET', `controlSocket error`, { error: cErr?.message || String(cErr) });
+      });
+      controlSocket.on('close', () => {
+        logMirrorDiag('SOCKET', `controlSocket closed`, { aborted: Boolean(sessionObj.aborted) });
+      });
+      sessionObj.controlSocket = controlSocket;
+    }
+    logMirrorDiag('SOCKET', `video, audio=${Boolean(audioSocket)} & control=${wantControlSocket} connected cleanly`, {
       firstChunkBytes: firstChunk?.length || 0,
-      serial: adbCheck.serial
+      serial: adbCheck.serial,
+      sourceMode
     });
 
-    if (options.turnScreenOff === true) {
+    if (!isCameraMode && options.turnScreenOff === true) {
       sendDisplayPower(false);
     }
 
@@ -1204,6 +1267,7 @@ export async function startMirrorSession(options = {}, sender = null) {
             if (sender && !sender.isDestroyed()) {
               try {
                 sender.send('mirror:audio-meta', {
+                  sourceMode,
                   sampleRate: sessionObj.audioMeta.sampleRate,
                   numberOfChannels: sessionObj.audioMeta.numberOfChannels,
                   description: aFrame.data
@@ -1218,7 +1282,7 @@ export async function startMirrorSession(options = {}, sender = null) {
           }
           if (mirrorSessionInfo.options?.audioForward !== false && sender && !sender.isDestroyed()) {
             try {
-              sender.send('mirror:audio-chunk', aFrame);
+              sender.send('mirror:audio-chunk', { ...aFrame, sourceMode });
             } catch {}
           }
         }
@@ -1266,6 +1330,7 @@ export async function startMirrorSession(options = {}, sender = null) {
           if (sender && !sender.isDestroyed()) {
             try {
               sender.send('mirror:stream-meta', {
+                sourceMode,
                 deviceName: mirrorSessionInfo.deviceName,
                 width: meta.width,
                 height: meta.height
@@ -1300,7 +1365,7 @@ export async function startMirrorSession(options = {}, sender = null) {
         }
         if (sender && !sender.isDestroyed()) {
           try {
-            sender.send('mirror:video-chunk', frame);
+            sender.send('mirror:video-chunk', { ...frame, sourceMode });
           } catch {}
         }
       }
@@ -1351,8 +1416,8 @@ export async function startMirrorSession(options = {}, sender = null) {
     }
     videoSocket.resume();
 
-    // Non-invasive ADB session watchdog: polls local adb server (0 USB traffic) and only probes USB if video silent >= 12s
-    attachSessionHealthWatchdog(sessionObj, sender, true);
+    // Non-invasive ADB session watchdog: polls local adb server (0 USB traffic) and only probes USB if stream silent >= 12s
+    attachSessionHealthWatchdog(sessionObj, sender, !isCameraMode);
 
     return { success: true, ...mirrorSessionInfo };
   } catch (err) {
@@ -1381,37 +1446,50 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: adbCheck.reason };
   }
 
+  const sourceMode = options.sourceMode === 'camera' ? 'camera' : 'display';
+  const isCameraMode = sourceMode === 'camera';
+  const preset = options.preset || 'hd';
+  const cameraFacing = options.cameraFacing === 'front' ? 'front' : 'back';
+  const rawCamSize = String(options.cameraSize || '').trim();
+  const cameraSize = /^\d{3,4}x\d{3,4}$/.test(rawCamSize)
+    ? rawCamSize
+    : (preset === 'fast' ? '1280x720' : preset === 'original' ? '3840x2160' : '1920x1080');
+  const cameraFps = Number(options.cameraFps) === 60 ? 60 : 30;
+  const cameraTorch = Boolean(options.cameraTorch && cameraFacing === 'back');
+
   const hadActive = Boolean(activeSession);
   await stopMirrorSession(sender);
   setMirrorActiveState(true);
-  const preset = options.preset || 'hd';
   const popoutTransport = adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb');
-  const preflightSession = { aborted: false, serial: adbCheck.serial, transport: popoutTransport, serverProc: null, sender };
+  const preflightSession = { aborted: false, sourceMode, serial: adbCheck.serial, transport: popoutTransport, serverProc: null, sender };
   activeSession = preflightSession;
   mirrorSessionInfo = {
     running: true,
     mode: 'popout',
+    sourceMode,
     transport: popoutTransport,
     pid: null,
     startedAt: Date.now(),
-    options: { ...options, preset },
+    options: { ...options, sourceMode, preset, cameraFacing, cameraSize, cameraFps, cameraTorch },
     resolution: null,
     width: 0,
     height: 0,
     audioActive: false,
     deviceName: adbCheck.serial,
     lastError: null,
-    logs: [`Preparing Pop-Out scrcpy session on ${adbCheck.serial} (${popoutTransport === 'wifi' ? 'Wi-Fi' : 'USB'})...`]
+    logs: [`Preparing Pop-Out ${isCameraMode ? 'Phone Webcam' : 'scrcpy'} session on ${adbCheck.serial} (${popoutTransport === 'wifi' ? 'Wi-Fi' : 'USB'})...`]
   };
   emitMirrorState(sender);
 
   let popoutRefreshHz = null;
+  let popoutAndroidSdk = null;
   try {
     const prep = await prepareMirrorDeviceSession(getAdbPath(), adbCheck.serial, null);
     popoutRefreshHz = prep.refreshRateHz;
+    popoutAndroidSdk = prep.androidSdk;
   } catch (prepErr) {
     if (preflightSession.aborted || activeSession !== preflightSession) {
-      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+      return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
     }
     const msg = formatFriendlyMirrorError(prepErr);
     mirrorSessionInfo.lastError = msg;
@@ -1420,32 +1498,60 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     return { success: false, error: msg };
   }
   if (preflightSession.aborted || activeSession !== preflightSession) {
-    return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+    return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
+  }
+  if (isCameraMode && popoutAndroidSdk !== null && popoutAndroidSdk < 31) {
+    const errMsg = 'Phone Webcam requires Android 12 or newer (scrcpy Camera2 API).';
+    mirrorSessionInfo.lastError = errMsg;
+    appendLog(errMsg);
+    await stopMirrorSession(sender);
+    return { success: false, error: errMsg };
   }
   if (hadActive) {
     await new Promise((r) => setTimeout(r, 220));
     if (preflightSession.aborted || activeSession !== preflightSession) {
-      return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
+      return { success: false, cancelled: true, error: `${isCameraMode ? 'Phone Webcam' : 'Screen Mirror'} stopped.` };
     }
   }
   const buildArgs = (allowAudio, maxFpsOverride = null) => {
     const args = [
       '--window-title',
-      'Driver Hub — Screen Mirror (Pop-Out)',
+      isCameraMode ? 'Driver Hub — Phone Webcam' : 'Driver Hub — Screen Mirror (Pop-Out)',
       '--shortcut-mod=lctrl,rctrl'
     ];
-    const autoFps = popoutRefreshHz && popoutRefreshHz >= 90 ? Math.min(120, popoutRefreshHz) : 60;
-    if (preset === 'fast') {
-      args.push('--max-size=1024', '--video-bit-rate=4M', `--max-fps=${maxFpsOverride || 60}`);
-    } else if (preset === 'original') {
-      args.push('--video-bit-rate=20M', `--max-fps=${maxFpsOverride || autoFps}`);
+    if (isCameraMode) {
+      const camBitRate = cameraSize.startsWith('3840') ? '22M' : cameraSize.startsWith('1920') ? '12M' : '6M';
+      args.push(
+        '--video-source=camera',
+        `--camera-facing=${cameraFacing}`,
+        `--camera-size=${cameraSize}`,
+        `--camera-fps=${maxFpsOverride || cameraFps}`,
+        `--video-bit-rate=${camBitRate}`,
+        '--no-control'
+      );
+      if (cameraTorch) args.push('--camera-torch');
+      if (options.mirrorFlip) args.push('--capture-orientation=flip0');
     } else {
-      args.push('--max-size=1440', '--video-bit-rate=8M', `--max-fps=${maxFpsOverride || 60}`);
+      const autoFps = popoutRefreshHz && popoutRefreshHz >= 90 ? Math.min(120, popoutRefreshHz) : 60;
+      if (preset === 'fast') {
+        args.push('--max-size=1024', '--video-bit-rate=4M', `--max-fps=${maxFpsOverride || 60}`);
+      } else if (preset === 'original') {
+        args.push('--video-bit-rate=20M', `--max-fps=${maxFpsOverride || autoFps}`);
+      } else {
+        args.push('--max-size=1440', '--video-bit-rate=8M', `--max-fps=${maxFpsOverride || 60}`);
+      }
+      if (options.turnScreenOff) args.push('--turn-screen-off');
+      if (options.stayAwake !== false) args.push('--stay-awake');
     }
-    if (options.turnScreenOff) args.push('--turn-screen-off');
-    if (options.stayAwake !== false) args.push('--stay-awake');
     if (!allowAudio) args.push('--no-audio');
-    else {
+    else if (isCameraMode) {
+      args.push(
+        '--audio-source=mic-voice-communication',
+        '--audio-codec=aac',
+        '--audio-bit-rate=128K',
+        '--audio-buffer=35'
+      );
+    } else {
       const isWifiAudio = adbCheck.transport === 'wifi' || isWirelessSerial(adbCheck.serial);
       args.push(
         '--audio-source=output',
@@ -1465,19 +1571,21 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     mirrorSessionInfo = {
       running: true,
       mode: 'popout',
+      sourceMode,
+      transport: popoutTransport,
       pid: null,
       startedAt: Date.now(),
-      options: { ...options, preset, audioForward: allowAudio },
+      options: { ...options, sourceMode, preset, audioForward: allowAudio, cameraFacing, cameraSize, cameraFps, cameraTorch },
       resolution: null,
       width: 0,
       height: 0,
       audioActive: Boolean(allowAudio),
       deviceName: adbCheck.serial,
       lastError: null,
-      logs: [`Launched Pop-Out scrcpy window (${preset}${allowAudio ? '' : ', no-audio'}) on ${adbCheck.serial}...`]
+      logs: [`Launched Pop-Out ${isCameraMode ? `webcam (${cameraFacing} · ${cameraSize} · ${cameraFps}fps` : `scrcpy window (${preset}`}${allowAudio ? (isCameraMode ? ', mic' : '') : ', no-audio'}) on ${adbCheck.serial}...`]
     };
 
-    const sessionObj = { aborted: false, serial: adbCheck.serial, serverProc: null, sender };
+    const sessionObj = { aborted: false, sourceMode, serial: adbCheck.serial, transport: popoutTransport, serverProc: null, sender };
     activeSession = sessionObj;
 
     let child;
@@ -1589,16 +1697,18 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     });
   });
 
-  const wantAudio = options.audioForward !== false;
+  const wantAudio = isCameraMode
+    ? Boolean(options.cameraMic && options.audioForward !== false)
+    : (options.audioForward !== false);
   let result = await launchAttempt(wantAudio);
   if (!result.started && wantAudio && !/unauthorized|not found|offline/i.test(result.rawLogs || '')) {
-    appendLog('Retrying Pop-Out without audio forwarding for device compatibility...');
-    result = await launchAttempt(false, 60);
+    appendLog(`Retrying Pop-Out without ${isCameraMode ? 'mic audio' : 'audio forwarding'} for device compatibility...`);
+    result = await launchAttempt(false, isCameraMode ? cameraFps : 60);
   }
   if (!result.started) {
     return {
       success: false,
-      error: result.error || 'Could not launch Pop-Out scrcpy window on this device.'
+      error: result.error || `Could not launch Pop-Out ${isCameraMode ? 'webcam' : 'scrcpy'} window on this device.`
     };
   }
   if (activeSession && !activeSession.aborted) {
@@ -1699,7 +1809,7 @@ export async function stopMirrorSession(sender = null) {
           const autoRecRes = session.recorder.stop();
           emitRecordingState(targetSender, null);
           if (autoRecRes?.success && targetSender && !targetSender.isDestroyed()) {
-            targetSender.send('mirror:recording-finished', { ...autoRecRes, autoSavedOnStop: true });
+            targetSender.send('mirror:recording-finished', { ...autoRecRes, sourceMode: session.sourceMode || 'display', autoSavedOnStop: true });
           }
         } catch (recStopErr) {
           logMirrorDiag('RECORD', `auto finalize failed on stopMirrorSession`, { error: recStopErr?.message || String(recStopErr) });
@@ -1798,6 +1908,7 @@ export async function stopMirrorSession(sender = null) {
     }
 
     mirrorSessionInfo.running = false;
+    mirrorSessionInfo.sourceMode = 'display';
     mirrorSessionInfo.transport = null;
     mirrorSessionInfo.audioActive = false;
     mirrorSessionInfo.audioAvailable = false;
@@ -3022,7 +3133,10 @@ export function startMirrorRecording(options = {}, sender = null) {
       appendLog(`Orientation changed during recording -> saved ${splitInfo.finishedFile.fileName}, starting part ${splitInfo.nextSegmentIndex}.`);
       if (targetSender && !targetSender.isDestroyed()) {
         try {
-          targetSender.send('mirror:recording-split', splitInfo);
+          targetSender.send('mirror:recording-split', {
+            ...splitInfo,
+            sourceMode: activeSession?.sourceMode || mirrorSessionInfo.sourceMode || 'display'
+          });
         } catch {}
       }
     }
@@ -3091,7 +3205,11 @@ export function stopMirrorRecording(sender = null) {
     });
     if (targetSender && !targetSender.isDestroyed()) {
       try {
-        targetSender.send('mirror:recording-finished', { ...res, autoSavedOnStop: false });
+        targetSender.send('mirror:recording-finished', {
+          ...res,
+          sourceMode: activeSession?.sourceMode || mirrorSessionInfo.sourceMode || 'display',
+          autoSavedOnStop: false
+        });
       } catch {}
     }
   }
@@ -3695,6 +3813,154 @@ export async function getMirrorTelemetry() {
     return {
       connected: false,
       error: formatFriendlyMirrorError(err, false)
+    };
+  }
+}
+
+let cachedCameraProbe = null;
+
+function parseScrcpyCameraList(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const cameras = [];
+  let current = null;
+  let inHighSpeedBlock = false;
+
+  for (const rawLine of lines) {
+    const camMatch = rawLine.match(/--camera-id=(\d+)\s+\(([^)]+)\)/);
+    if (camMatch) {
+      const id = camMatch[1];
+      const meta = camMatch[2];
+      const facingMatch = meta.match(/\b(front|back|external)\b/i);
+      const maxResMatch = meta.match(/\b(\d{3,4})x(\d{3,4})\b/);
+      const fpsMatch = meta.match(/fps=\{([^}]+)\}/i);
+      const fpsList = fpsMatch
+        ? fpsMatch[1].split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0)
+        : [30];
+      current = {
+        id,
+        facing: facingMatch ? facingMatch[1].toLowerCase() : 'back',
+        maxResolution: maxResMatch ? `${maxResMatch[1]}x${maxResMatch[2]}` : null,
+        maxWidth: maxResMatch ? parseInt(maxResMatch[1], 10) : 0,
+        maxHeight: maxResMatch ? parseInt(maxResMatch[2], 10) : 0,
+        fps: fpsList.length > 0 ? fpsList : [30],
+        sizes: []
+      };
+      cameras.push(current);
+      inHighSpeedBlock = false;
+      continue;
+    }
+
+    if (!current) continue;
+    if (/High speed capture/i.test(rawLine)) {
+      inHighSpeedBlock = true;
+      continue;
+    }
+    if (inHighSpeedBlock) continue;
+
+    const sizeMatch = rawLine.match(/^\s*-\s+(\d{3,4}x\d{3,4})\s*$/);
+    if (sizeMatch && !current.sizes.includes(sizeMatch[1])) {
+      current.sizes.push(sizeMatch[1]);
+    }
+  }
+
+  return cameras;
+}
+
+/**
+ * Query Android 12+ physical cameras (facing, max sensor size, supported FPS & resolutions) via scrcpy-server.
+ */
+export async function listPhoneCameras(options = {}) {
+  const force = Boolean(options.force);
+  const assets = resolveScrcpyAssets();
+  if (!assets?.serverPath) {
+    return {
+      success: false,
+      supported: false,
+      cameras: [],
+      error: 'scrcpy-server binary is missing. Check for scrcpy updates in Mirror or Webcam Settings.'
+    };
+  }
+
+  const adb = getAdbPath();
+  const adbCheck = await queryAuthorizedAdbDevice({
+    allowReconnect: true,
+    preferredMode: options.transport || null,
+    serialOverride: activeSession?.serial || null
+  }).catch((err) => ({ ok: false, reason: formatFriendlyMirrorError(err) }));
+
+  if (!adbCheck.ok || !adbCheck.serial) {
+    return {
+      success: false,
+      supported: false,
+      cameras: [],
+      error: adbCheck.reason || 'Connect an authorized Android 12+ phone via USB or Wi-Fi ADB.'
+    };
+  }
+
+  const serial = adbCheck.serial;
+  const transport = adbCheck.transport || (isWirelessSerial(serial) ? 'wifi' : 'usb');
+  if (!force && cachedCameraProbe && cachedCameraProbe.serial === serial && cachedCameraProbe.cameras.length > 0) {
+    return {
+      success: true,
+      supported: true,
+      cached: true,
+      serial,
+      transport,
+      androidSdk: cachedCameraProbe.androidSdk,
+      cameras: cachedCameraProbe.cameras
+    };
+  }
+
+  try {
+    const isWifi = transport === 'wifi';
+    const { stdout: sdkOut } = await execFilePromise(
+      adb,
+      ['-s', serial, 'shell', 'getprop ro.build.version.sdk'],
+      { timeout: isWifi ? 4200 : 2200, windowsHide: true }
+    );
+    const parsedSdk = parseInt(String(sdkOut || '').trim(), 10);
+    const androidSdk = Number.isFinite(parsedSdk) && parsedSdk > 0 ? parsedSdk : null;
+    if (androidSdk !== null && androidSdk < 31) {
+      return {
+        success: true,
+        supported: false,
+        serial,
+        transport,
+        androidSdk,
+        cameras: [],
+        error: `Phone Webcam requires Android 12+ (detected API ${androidSdk}).`
+      };
+    }
+
+    await pushScrcpyServerWithRecovery(adb, serial, assets.serverPath, null);
+    const serverVersion = readLocalScrcpyVersion(assets.dir);
+    const shellCmd = `CLASSPATH=/data/local/tmp/scrcpy-server.jar app_process / com.genymobile.scrcpy.Server ${serverVersion} list_camera_sizes=true cleanup=false 2>&1`;
+    const { stdout } = await execFilePromise(adb, ['-s', serial, 'shell', shellCmd], {
+      timeout: isWifi ? 9000 : 6500,
+      maxBuffer: 256 * 1024,
+      windowsHide: true
+    });
+
+    const cameras = parseScrcpyCameraList(stdout);
+    if (cameras.length > 0) {
+      cachedCameraProbe = { serial, androidSdk, cameras, ts: Date.now() };
+    }
+    return {
+      success: true,
+      supported: cameras.length > 0,
+      serial,
+      transport,
+      androidSdk,
+      cameras
+    };
+  } catch (err) {
+    return {
+      success: false,
+      supported: false,
+      serial,
+      transport,
+      cameras: [],
+      error: formatFriendlyMirrorError(err, transport === 'wifi')
     };
   }
 }

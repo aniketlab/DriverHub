@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   captureMirrorScreenshot: (canvasDataUrl, options) => ipcRenderer.invoke('mirror:screenshot', canvasDataUrl, options),
   copyMirrorImage: (imageSource) => ipcRenderer.invoke('mirror:copy-image', imageSource),
   getMirrorTelemetry: () => ipcRenderer.invoke('mirror:telemetry'),
+  listPhoneCameras: () => ipcRenderer.invoke('mirror:list-cameras'),
   startMirrorRecording: (options) => ipcRenderer.invoke('mirror:rec-start', options),
   pauseMirrorRecording: () => ipcRenderer.invoke('mirror:rec-pause'),
   resumeMirrorRecording: () => ipcRenderer.invoke('mirror:rec-resume'),
@@ -93,16 +94,56 @@ contextBridge.exposeInMainWorld('electronAPI', {
   disconnectWirelessMirror: (target) => ipcRenderer.invoke('mirror:wireless-disconnect', target),
   setMirrorTransport: (mode) => ipcRenderer.invoke('mirror:set-transport', mode),
   logMirrorClient: (msg, meta = null) => ipcRenderer.send('mirror:client-log', { msg, meta }),
-  onMirrorStateChanged: (callback) => ipcRenderer.on('mirror:state-changed', (_e, val) => callback(val)),
-  onMirrorStreamMeta: (callback) => ipcRenderer.on('mirror:stream-meta', (_e, val) => callback(val)),
-  onMirrorVideoChunk: (callback) => ipcRenderer.on('mirror:video-chunk', (_e, val) => callback(val)),
-  onMirrorAudioMeta: (callback) => ipcRenderer.on('mirror:audio-meta', (_e, val) => callback(val)),
-  onMirrorAudioChunk: (callback) => ipcRenderer.on('mirror:audio-chunk', (_e, val) => callback(val)),
-  onMirrorRecordingState: (callback) => ipcRenderer.on('mirror:recording-state', (_e, val) => callback(val)),
-  onMirrorRecordingFinished: (callback) => ipcRenderer.on('mirror:recording-finished', (_e, val) => callback(val)),
-  onMirrorRecordingSplit: (callback) => ipcRenderer.on('mirror:recording-split', (_e, val) => callback(val)),
-  onMirrorDropProgress: (callback) => ipcRenderer.on('mirror:drop-progress', (_e, val) => callback(val)),
-  onMirrorDownloadProgress: (callback) => ipcRenderer.on('mirror:download-progress', (_e, val) => callback(val)),
+  onMirrorStateChanged: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:state-changed', fn);
+    return () => ipcRenderer.removeListener('mirror:state-changed', fn);
+  },
+  onMirrorStreamMeta: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:stream-meta', fn);
+    return () => ipcRenderer.removeListener('mirror:stream-meta', fn);
+  },
+  onMirrorVideoChunk: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:video-chunk', fn);
+    return () => ipcRenderer.removeListener('mirror:video-chunk', fn);
+  },
+  onMirrorAudioMeta: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:audio-meta', fn);
+    return () => ipcRenderer.removeListener('mirror:audio-meta', fn);
+  },
+  onMirrorAudioChunk: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:audio-chunk', fn);
+    return () => ipcRenderer.removeListener('mirror:audio-chunk', fn);
+  },
+  onMirrorRecordingState: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:recording-state', fn);
+    return () => ipcRenderer.removeListener('mirror:recording-state', fn);
+  },
+  onMirrorRecordingFinished: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:recording-finished', fn);
+    return () => ipcRenderer.removeListener('mirror:recording-finished', fn);
+  },
+  onMirrorRecordingSplit: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:recording-split', fn);
+    return () => ipcRenderer.removeListener('mirror:recording-split', fn);
+  },
+  onMirrorDropProgress: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:drop-progress', fn);
+    return () => ipcRenderer.removeListener('mirror:drop-progress', fn);
+  },
+  onMirrorDownloadProgress: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('mirror:download-progress', fn);
+    return () => ipcRenderer.removeListener('mirror:download-progress', fn);
+  },
   removeMirrorListeners: () => {
     ipcRenderer.removeAllListeners('mirror:state-changed');
     ipcRenderer.removeAllListeners('mirror:stream-meta');

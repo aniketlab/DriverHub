@@ -20,6 +20,7 @@ export const translations = {
     'nav.drivers': 'Drivers',
     'nav.deviceExplorer': 'Device Explorer',
     'nav.screenMirror': 'Screen Mirror',
+    'nav.phoneWebcam': 'Phone Webcam',
     'nav.powerToolbox': 'Power Toolbox',
     'nav.platformTools': 'Platform Tools',
     'nav.deviceMonitor': 'Device Monitor',

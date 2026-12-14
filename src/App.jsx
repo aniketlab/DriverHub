@@ -24,6 +24,7 @@ import {
   Search,
   Smartphone,
   TvMinimalPlay,
+  Webcam,
   Toolbox
 } from 'pulsoicon-react';
 import { Theme } from '@astryxdesign/core/theme';
@@ -67,6 +68,7 @@ const loadDeviceMonitorPage = () => import('./components/DeviceMonitorPage').the
 const loadDriversPage = () => import('./components/DriversPage').then(m => ({ default: m.DriversPage }));
 const loadDeviceExplorerPage = () => import('./components/DeviceExplorerPage').then(m => ({ default: m.DeviceExplorerPage }));
 const loadScreenMirrorPage = () => import('./components/ScreenMirrorPage').then(m => ({ default: m.ScreenMirrorPage }));
+const loadPhoneWebcamPage = () => import('./components/PhoneWebcamPage').then(m => ({ default: m.PhoneWebcamPage }));
 const loadPowerToolboxPage = () => import('./components/PowerToolboxPage').then(m => ({ default: m.PowerToolboxPage }));
 const loadPlatformToolsPage = () => import('./components/PlatformToolsPage').then(m => ({ default: m.PlatformToolsPage }));
 const loadSettingsPage = () => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage }));
@@ -76,6 +78,7 @@ const DeviceMonitorPage = lazy(loadDeviceMonitorPage);
 const DriversPage = lazy(loadDriversPage);
 const DeviceExplorerPage = lazy(loadDeviceExplorerPage);
 const ScreenMirrorPage = lazy(loadScreenMirrorPage);
+const PhoneWebcamPage = lazy(loadPhoneWebcamPage);
 const PowerToolboxPage = lazy(loadPowerToolboxPage);
 const PlatformToolsPage = lazy(loadPlatformToolsPage);
 const SettingsPage = lazy(loadSettingsPage);
@@ -208,6 +211,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       loadDeviceExplorerPage().catch(() => {});
       loadDeviceMonitorPage().catch(() => {});
       loadScreenMirrorPage().catch(() => {});
+      loadPhoneWebcamPage().catch(() => {});
       loadPowerToolboxPage().catch(() => {});
       loadPlatformToolsPage().catch(() => {});
       loadSettingsPage().catch(() => {});
@@ -1448,6 +1452,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       { id: 'nav:Drivers', label: 'Go to Drivers', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['packages', 'adb', 'mtk', 'qualcomm', 'unisoc', 'restore'] } },
       { id: 'nav:Device Explorer', label: 'Go to Device Explorer', auxiliaryData: { group: 'Navigation', hint: '17k+ DB', aliases: ['explorer', 'phones', 'catalog', 'search', 'mfdl', 'chipset'] } },
       { id: 'nav:Screen Mirror', label: 'Go to Screen Mirror', auxiliaryData: { group: 'Navigation', hint: 'scrcpy', aliases: ['mirror', 'scrcpy', 'display', 'cast', 'screen', 'screenshot'] } },
+      { id: 'nav:Phone Webcam', label: 'Go to Phone Webcam', auxiliaryData: { group: 'Navigation', hint: 'Camera', aliases: ['webcam', 'camera', 'cam', 'obs', 'zoom', 'meet', 'mic'] } },
       { id: 'nav:Power Toolbox', label: 'Go to Power Toolbox', auxiliaryData: { group: 'Navigation', hint: 'Health & Debloat', aliases: ['toolbox', 'battery', 'health', 'debloat', 'bloatware', 'cycles', 'ram'] } },
       { id: 'nav:Platform Tools', label: 'Go to Platform Tools', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['adb', 'fastboot', 'terminal', 'shell', 'path'] } },
       { id: 'nav:Device Monitor', label: 'Go to Device Monitor', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['usb', 'diagnostics', 'live', 'phone', 'reboot'] } },
@@ -1665,6 +1670,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                 </span>
                 <nav className="flex flex-col gap-0.5">
                   <NavItem icon={TvMinimalPlay} label={t('nav.screenMirror', 'Screen Mirror')} active={activeTab === 'Screen Mirror'} onClick={() => setActiveTab('Screen Mirror')} />
+                  <NavItem icon={Webcam} label={t('nav.phoneWebcam', 'Phone Webcam')} active={activeTab === 'Phone Webcam'} onClick={() => setActiveTab('Phone Webcam')} />
                   <NavItem icon={Toolbox} label={t('nav.powerToolbox', 'Power Toolbox')} active={activeTab === 'Power Toolbox'} onClick={() => setActiveTab('Power Toolbox')} />
                   <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
                   <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
@@ -1821,6 +1827,24 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   onNotifyToast={notifyToast}
                   addLog={addLog}
                   isActive={activeTab === 'Screen Mirror'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
+        )}
+
+        {/* VIEW 2C-2: Phone Webcam (Independent Camera2 Studio Engine) */}
+        {(visitedTabs.has('Phone Webcam') || activeTab === 'Phone Webcam') && (
+          <ClearGlassScope active={activeTab === 'Phone Webcam'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Phone Webcam' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <PhoneWebcamPage
+                  deviceStatus={deviceStatus}
+                  isAdmin={isAdmin}
+                  onNavigateToMonitor={stableCallbacks.navMonitor}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
+                  isActive={activeTab === 'Phone Webcam'}
                 />
               </Suspense>
             </div>

@@ -62,6 +62,7 @@ export class MirrorComposedRecorder {
     this.hasEncodedAnyFrame = false;
     this.lastKnownPtsUs = 0;
     this.lastSrcCanvas = null;
+    this.mirrorFlip = false;
 
     this.warmTimer = null;
     this.pendingSends = new Set();
@@ -95,13 +96,14 @@ export class MirrorComposedRecorder {
     throw new Error('No H.264 encoder configuration is supported at this resolution.');
   }
 
-  async start({ width, height, bitrate, previewCanvas = null, initialPtsUs = 0 }) {
+  async start({ width, height, bitrate, previewCanvas = null, initialPtsUs = 0, mirrorFlip = false }) {
     if (this.active) return;
 
     this.width = toEvenDim(width);
     this.height = toEvenDim(height);
     this.bitrate = Number(bitrate) || 8_500_000;
     this.lastSrcCanvas = previewCanvas || null;
+    this.mirrorFlip = Boolean(mirrorFlip);
     this.lastKnownPtsUs = Math.max(0, Number(initialPtsUs) || 0);
     this.frameCount = 0;
     this.lastTsUs = -1;
@@ -199,7 +201,15 @@ export class MirrorComposedRecorder {
 
     this.ctx.fillStyle = '#000000';
     this.ctx.fillRect(0, 0, W, H);
-    this.ctx.drawImage(source, dx, dy, dw, dh);
+    if (this.mirrorFlip) {
+      this.ctx.save();
+      this.ctx.translate(W, 0);
+      this.ctx.scale(-1, 1);
+      this.ctx.drawImage(source, dx, dy, dw, dh);
+      this.ctx.restore();
+    } else {
+      this.ctx.drawImage(source, dx, dy, dw, dh);
+    }
 
     let ts = Math.max(0, Math.round(Number(rawPtsUs) || 0));
     if (this.lastTsUs >= 0) {
