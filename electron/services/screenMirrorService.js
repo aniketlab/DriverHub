@@ -3384,7 +3384,47 @@ const KNOWN_APP_LABELS = {
   'com.roblox.client': 'Roblox',
   'com.instagram.android': 'Instagram',
   'com.spotify.music': 'Spotify',
-  'com.android.vending': 'Play Store'
+  'com.android.vending': 'Play Store',
+  'com.google.android.apps.youtube.music': 'YouTube Music',
+  'com.google.android.GoogleCamera': 'Camera',
+  'com.google.android.apps.photos': 'Photos',
+  'com.google.android.apps.maps': 'Maps',
+  'com.google.android.gm': 'Gmail',
+  'com.google.android.apps.docs': 'Google Drive',
+  'com.google.android.apps.docs.editors.docs': 'Google Docs',
+  'com.google.android.apps.messaging': 'Messages',
+  'com.google.android.dialer': 'Phone',
+  'com.google.android.contacts': 'Contacts',
+  'com.google.android.deskclock': 'Clock',
+  'com.google.android.calculator': 'Calculator',
+  'com.google.android.calendar': 'Calendar',
+  'com.google.android.apps.nbu.files': 'Files',
+  'com.google.android.apps.nbu.paisa.user': 'Google Pay',
+  'in.org.npci.upiapp': 'BHIM',
+  'com.phonepe.app': 'PhonePe',
+  'net.one97.paytm': 'Paytm',
+  'com.google.android.apps.tachyon': 'Google Meet',
+  'com.google.android.videos': 'Google TV',
+  'com.google.android.apps.recorder': 'Recorder',
+  'com.google.android.apps.weather': 'Weather',
+  'com.google.android.googlequicksearchbox': 'Google',
+  'com.google.android.apps.chromecast.app': 'Google Home',
+  'com.google.android.apps.subscriptions.red': 'Google One',
+  'com.aurora.store': 'Aurora Store',
+  'com.ghostlock.app.fork': 'GhostLock',
+  'com.joeykrim.rootcheck': 'Root Checker',
+  'org.frknkrc44.hma_oss': 'HMA OSS',
+  'com.kreditbee.android': 'KreditBee',
+  'com.flipkart.android': 'Flipkart',
+  'com.amazon.mShop.android.shopping': 'Amazon',
+  'com.application.zomato': 'Zomato',
+  'in.swiggy.android': 'Swiggy',
+  'com.truecaller': 'Truecaller',
+  'com.netflix.mediaclient': 'Netflix',
+  'com.facebook.katana': 'Facebook',
+  'com.twitter.android': 'X (Twitter)',
+  'com.snapchat.android': 'Snapchat',
+  'com.zhiliaoapp.musically': 'TikTok'
 };
 
 const APP_ACRONYM_MAP = {
@@ -3393,8 +3433,62 @@ const APP_ACRONYM_MAP = {
   cod: 'COD',
   apk: 'APK',
   ui: 'UI',
-  tv: 'TV'
+  tv: 'TV',
+  upi: 'UPI',
+  oss: 'OSS'
 };
+
+const GENERIC_PKG_TAILS = new Set([
+  'android', 'app', 'apps', 'mobile', 'client', 'user', 'main', 'free', 'pro',
+  'lite', 'plus', 'global', 'in', 'intl', 'fork', 'official', 'home', 'launcher', 'release'
+]);
+
+const GENERIC_PKG_HEADS = new Set(['com', 'org', 'net', 'io', 'in', 'co', 'me', 'app', 'dev', 'tv', 'ai', 'xyz']);
+
+async function resolveActiveMirrorTarget(fallbackError = 'Connect an authorized ADB phone.') {
+  let targetSerial = activeSession?.serial || null;
+  let transport = targetSerial ? (isWirelessSerial(targetSerial) ? 'wifi' : 'usb') : null;
+  if (!targetSerial) {
+    const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+    if (!adbCheck.ok || !adbCheck.serial) {
+      return { ok: false, error: adbCheck.reason || fallbackError };
+    }
+    targetSerial = adbCheck.serial;
+    transport = adbCheck.transport || (isWirelessSerial(targetSerial) ? 'wifi' : 'usb');
+  }
+  return {
+    ok: true,
+    serial: targetSerial,
+    transport,
+    timeout: transport === 'wifi' ? 5200 : 3500
+  };
+}
+
+function normalizePhoneUrlInput(rawInput) {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) return { ok: false, error: 'Enter a URL or deep-link first.' };
+  if (/[\r\n\x00-\x1f]/.test(trimmed)) {
+    return { ok: false, error: 'URL contains unsupported control characters.' };
+  }
+  if (/\s/.test(trimmed)) {
+    return { ok: false, error: 'URL cannot contain spaces.' };
+  }
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) {
+    if (/^[^\s/]+\.[^\s/]{2,}(?:\/.*)?$/i.test(candidate)) {
+      candidate = `https://${candidate}`;
+    } else {
+      return { ok: false, error: 'Enter a valid URL (e.g. https://youtube.com) or deep-link.' };
+    }
+  }
+  if (/^file:/i.test(candidate)) {
+    return { ok: false, error: 'Local file:// links are blocked. Drag files onto the phone display instead.' };
+  }
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]{1,24}:[^\s]+$/.test(candidate)) {
+    return { ok: false, error: 'Enter a valid URL or deep-link scheme.' };
+  }
+  return { ok: true, url: candidate };
+}
 
 function splitTelemetrySection(text, tag, nextTag) {
   const startMarker = `===START_${tag}===`;
@@ -3412,7 +3506,14 @@ function formatAndroidAppLabel(pkgName) {
   if (!clean) return 'Idle / Unknown';
   if (KNOWN_APP_LABELS[clean]) return KNOWN_APP_LABELS[clean];
   const parts = clean.split('.').filter(Boolean);
-  const tail = parts[parts.length - 1] || clean;
+  let tail = parts[parts.length - 1] || clean;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const seg = parts[i].toLowerCase();
+    if (!GENERIC_PKG_TAILS.has(seg) && (i === 0 || !GENERIC_PKG_HEADS.has(seg))) {
+      tail = parts[i];
+      break;
+    }
+  }
   const spaced = tail
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
@@ -3492,19 +3593,12 @@ export async function getMirrorTelemetry() {
   const startedAt = Date.now();
   const adb = getAdbPath();
   try {
-    let targetSerial = activeSession?.serial || null;
-    let transport = targetSerial ? (isWirelessSerial(targetSerial) ? 'wifi' : 'usb') : null;
-    if (!targetSerial) {
-      const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
-      if (!adbCheck.ok || !adbCheck.serial) {
-        return {
-          connected: false,
-          error: adbCheck.reason || 'Connect an authorized ADB phone to sample live telemetry.'
-        };
-      }
-      targetSerial = adbCheck.serial;
-      transport = adbCheck.transport || (isWirelessSerial(targetSerial) ? 'wifi' : 'usb');
+    const target = await resolveActiveMirrorTarget('Connect an authorized ADB phone to sample live telemetry.');
+    if (!target.ok) {
+      return { connected: false, error: target.error };
     }
+    const targetSerial = target.serial;
+    const transport = target.transport;
 
     const shellScript = [
       'echo ===START_BATT===',
@@ -3628,5 +3722,185 @@ export async function getMirrorTelemetry() {
       connected: false,
       error: formatFriendlyMirrorError(err, false)
     };
+  }
+}
+
+/**
+ * Open any HTTP/HTTPS URL or Android deep-link directly on the connected phone via ACTION_VIEW.
+ */
+export async function openMirrorUrl(rawUrl) {
+  const parsed = normalizePhoneUrlInput(rawUrl);
+  if (!parsed.ok) {
+    return { success: false, error: parsed.error };
+  }
+
+  const target = await resolveActiveMirrorTarget('Connect an authorized ADB phone to open links.');
+  if (!target.ok) {
+    return { success: false, error: target.error };
+  }
+
+  const adb = getAdbPath();
+  try {
+    const { stdout, stderr } = await execFilePromise(
+      adb,
+      ['-s', target.serial, 'shell', `am start -a android.intent.action.VIEW -d ${shellQuoteAndroid(parsed.url)}`],
+      { timeout: target.timeout, maxBuffer: 64 * 1024, windowsHide: true }
+    );
+    const out = `${stdout || ''} ${stderr || ''}`.trim();
+    if (/Error:|unable to resolve Intent|Activity not found/i.test(out)) {
+      return { success: false, error: 'No app on the phone can handle this URL or scheme.' };
+    }
+    if (activeSession?.serial === target.serial) {
+      appendLog(`Opened link on device: ${parsed.url}`);
+    }
+    logMirrorDiag('APPS', 'opened URL on device', { serial: target.serial, url: parsed.url });
+    return { success: true, url: parsed.url, serial: target.serial };
+  } catch (err) {
+    return { success: false, error: formatFriendlyMirrorError(err, target.transport === 'wifi') };
+  }
+}
+
+/**
+ * Enumerate launchable Android apps (preferring MAIN/LAUNCHER components with 3rd-party flags).
+ */
+export async function listMirrorApps() {
+  const startedAt = Date.now();
+  const target = await resolveActiveMirrorTarget('Connect an authorized ADB phone to browse apps.');
+  if (!target.ok) {
+    return { success: false, connected: false, apps: [], error: target.error };
+  }
+
+  const adb = getAdbPath();
+  const shellScript = [
+    'echo ===START_LAUNCH===',
+    '(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null || pm query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null || true)',
+    'echo ===START_USER===',
+    'pm list packages -3 2>/dev/null || true'
+  ].join('; ');
+
+  try {
+    const { stdout } = await execFilePromise(
+      adb,
+      ['-s', target.serial, 'shell', shellScript],
+      { timeout: target.transport === 'wifi' ? 6500 : 4500, maxBuffer: 512 * 1024, windowsHide: true }
+    );
+    const raw = String(stdout || '');
+    const launchText = splitTelemetrySection(raw, 'LAUNCH', 'USER');
+    const userText = splitTelemetrySection(raw, 'USER', null);
+
+    const userPkgs = new Set();
+    for (const line of userText.split(/\r?\n/)) {
+      const m = line.trim().match(/^package:([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)$/);
+      if (m) userPkgs.add(m[1]);
+    }
+
+    const byPkg = new Map();
+    for (const line of launchText.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      const compMatch = trimmed.match(/^([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\/([a-zA-Z0-9_.$]+)$/);
+      if (!compMatch) continue;
+      const pkg = compMatch[1];
+      const act = compMatch[2];
+      if (!byPkg.has(pkg)) {
+        byPkg.set(pkg, {
+          packageName: pkg,
+          component: `${pkg}/${act}`,
+          label: formatAndroidAppLabel(pkg),
+          isUser: userPkgs.has(pkg)
+        });
+      }
+    }
+
+    if (byPkg.size === 0 && userPkgs.size > 0) {
+      for (const pkg of userPkgs) {
+        byPkg.set(pkg, {
+          packageName: pkg,
+          component: null,
+          label: formatAndroidAppLabel(pkg),
+          isUser: true
+        });
+      }
+    }
+
+    const apps = Array.from(byPkg.values()).sort((a, b) => {
+      if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
+      return a.label.localeCompare(b.label);
+    });
+
+    logMirrorDiag('APPS', `listed ${apps.length} launchable apps (${Date.now() - startedAt}ms)`, {
+      serial: target.serial,
+      userCount: apps.filter((a) => a.isUser).length
+    });
+
+    return {
+      success: true,
+      connected: true,
+      serial: target.serial,
+      transport: target.transport,
+      probeMs: Date.now() - startedAt,
+      apps
+    };
+  } catch (err) {
+    return {
+      success: false,
+      connected: false,
+      apps: [],
+      error: formatFriendlyMirrorError(err, target.transport === 'wifi')
+    };
+  }
+}
+
+/**
+ * Launch an installed Android app via explicit MAIN/LAUNCHER component or monkey fallback.
+ */
+export async function launchMirrorApp(packageName, component = null) {
+  const cleanPkg = String(packageName || '').trim();
+  if (!/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(cleanPkg)) {
+    return { success: false, error: 'Invalid Android package name.' };
+  }
+
+  const target = await resolveActiveMirrorTarget('Connect an authorized ADB phone to launch apps.');
+  if (!target.ok) {
+    return { success: false, error: target.error };
+  }
+
+  const adb = getAdbPath();
+  const cleanComp = String(component || '').trim();
+  const hasValidComp = new RegExp(`^${cleanPkg.replace(/\./g, '\\.')}/[a-zA-Z0-9_.$]+$`).test(cleanComp);
+  const label = formatAndroidAppLabel(cleanPkg);
+
+  try {
+    let launched = false;
+    if (hasValidComp) {
+      const { stdout, stderr } = await execFilePromise(
+        adb,
+        ['-s', target.serial, 'shell', `am start -n ${shellQuoteAndroid(cleanComp)}`],
+        { timeout: target.timeout, maxBuffer: 64 * 1024, windowsHide: true }
+      );
+      const out = `${stdout || ''} ${stderr || ''}`.trim();
+      if (!/Error:|does not exist|Unable to resolve/i.test(out)) {
+        launched = true;
+      }
+    }
+
+    if (!launched) {
+      const { stdout, stderr } = await execFilePromise(
+        adb,
+        ['-s', target.serial, 'shell', `monkey -p ${shellQuoteAndroid(cleanPkg)} -c android.intent.category.LAUNCHER 1`],
+        { timeout: target.timeout, maxBuffer: 64 * 1024, windowsHide: true }
+      );
+      const out = `${stdout || ''} ${stderr || ''}`.trim();
+      if (/No activities found|monkey aborted/i.test(out)) {
+        return { success: false, error: `${label} has no launchable activity on this device.` };
+      }
+    }
+
+    if (activeSession?.serial === target.serial) {
+      appendLog(`Launched app on device: ${label} (${cleanPkg})`);
+    }
+    logMirrorDiag('APPS', 'launched app on device', { serial: target.serial, packageName: cleanPkg, label });
+    return { success: true, packageName: cleanPkg, label, serial: target.serial };
+  } catch (err) {
+    return { success: false, error: formatFriendlyMirrorError(err, target.transport === 'wifi') };
   }
 }
