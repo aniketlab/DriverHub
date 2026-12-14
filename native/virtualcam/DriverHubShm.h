@@ -18,6 +18,7 @@
 #define DRIVERHUB_FLAG_FLIP   (1u << 2)
 #define DRIVERHUB_FLAG_STOP   (1u << 3)
 #define DRIVERHUB_FLAG_HB     (1u << 4)
+#define DRIVERHUB_FLAG_DETACH (1u << 5)
 
 #pragma pack(push, 8)
 struct DriverHubWebcamShmHeader {

@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
+#include <mftransform.h>
+#include <mfvirtualcamera.h>
 #include <mferror.h>
 #include <ks.h>
 #include <ksmedia.h>
@@ -9,6 +11,67 @@
 #include <vector>
 #include <deque>
 #include <algorithm>
+
+static inline void DhPopulateSensorProfiles(IMFAttributes* dst) {
+    if (!dst) return;
+    typedef HRESULT(STDAPICALLTYPE* FnCreateCol)(IMFSensorProfileCollection**);
+    typedef HRESULT(STDAPICALLTYPE* FnCreateProf)(REFGUID, UINT32, LPCWSTR, IMFSensorProfile**);
+    HMODULE hMod = LoadLibraryW(L"Mfsensorgroup.dll");
+    if (!hMod) return;
+    auto pCreateCol = (FnCreateCol)GetProcAddress(hMod, "MFCreateSensorProfileCollection");
+    auto pCreateProf = (FnCreateProf)GetProcAddress(hMod, "MFCreateSensorProfile");
+    if (!pCreateCol || !pCreateProf) return;
+
+    IMFSensorProfileCollection* col = nullptr;
+    if (SUCCEEDED(pCreateCol(&col)) && col) {
+        IMFSensorProfile* p1 = nullptr;
+        if (SUCCEEDED(pCreateProf(KSCAMERAPROFILE_Legacy, 0, nullptr, &p1)) && p1) {
+            p1->AddProfileFilter(0, L"((RES==;FRT<=30,1;SUT==))");
+            col->AddProfile(p1);
+            p1->Release();
+        }
+        IMFSensorProfile* p2 = nullptr;
+        if (SUCCEEDED(pCreateProf(KSCAMERAPROFILE_HighFrameRate, 0, nullptr, &p2)) && p2) {
+            p2->AddProfileFilter(0, L"((RES==;FRT>=60,1;SUT==))");
+            col->AddProfile(p2);
+            p2->Release();
+        }
+        dst->SetUnknown(MF_DEVICEMFT_SENSORPROFILE_COLLECTION, col);
+        col->Release();
+    }
+}
+
+#define DH_DELEGATE_MF_ATTRIBUTES(TAG) \
+    HRESULT STDMETHODCALLTYPE GetItem(REFGUID k, PROPVARIANT* v) override { return m_attrs->GetItem(k, v); } \
+    HRESULT STDMETHODCALLTYPE GetItemType(REFGUID k, MF_ATTRIBUTE_TYPE* t) override { return m_attrs->GetItemType(k, t); } \
+    HRESULT STDMETHODCALLTYPE CompareItem(REFGUID k, REFPROPVARIANT v, BOOL* b) override { return m_attrs->CompareItem(k, v, b); } \
+    HRESULT STDMETHODCALLTYPE Compare(IMFAttributes* p, MF_ATTRIBUTES_MATCH_TYPE m, BOOL* b) override { return m_attrs->Compare(p, m, b); } \
+    HRESULT STDMETHODCALLTYPE GetUINT32(REFGUID k, UINT32* v) override { return m_attrs->GetUINT32(k, v); } \
+    HRESULT STDMETHODCALLTYPE GetUINT64(REFGUID k, UINT64* v) override { return m_attrs->GetUINT64(k, v); } \
+    HRESULT STDMETHODCALLTYPE GetDouble(REFGUID k, double* v) override { return m_attrs->GetDouble(k, v); } \
+    HRESULT STDMETHODCALLTYPE GetGUID(REFGUID k, GUID* v) override { return m_attrs->GetGUID(k, v); } \
+    HRESULT STDMETHODCALLTYPE GetStringLength(REFGUID k, UINT32* l) override { return m_attrs->GetStringLength(k, l); } \
+    HRESULT STDMETHODCALLTYPE GetString(REFGUID k, LPWSTR s, UINT32 b, UINT32* l) override { return m_attrs->GetString(k, s, b, l); } \
+    HRESULT STDMETHODCALLTYPE GetAllocatedString(REFGUID k, LPWSTR* s, UINT32* l) override { return m_attrs->GetAllocatedString(k, s, l); } \
+    HRESULT STDMETHODCALLTYPE GetBlobSize(REFGUID k, UINT32* s) override { return m_attrs->GetBlobSize(k, s); } \
+    HRESULT STDMETHODCALLTYPE GetBlob(REFGUID k, UINT8* p, UINT32 s, UINT32* out) override { return m_attrs->GetBlob(k, p, s, out); } \
+    HRESULT STDMETHODCALLTYPE GetAllocatedBlob(REFGUID k, UINT8** p, UINT32* s) override { return m_attrs->GetAllocatedBlob(k, p, s); } \
+    HRESULT STDMETHODCALLTYPE GetUnknown(REFGUID k, REFIID riid, LPVOID* ppv) override { return m_attrs->GetUnknown(k, riid, ppv); } \
+    HRESULT STDMETHODCALLTYPE SetItem(REFGUID k, REFPROPVARIANT v) override { return m_attrs->SetItem(k, v); } \
+    HRESULT STDMETHODCALLTYPE DeleteItem(REFGUID k) override { return m_attrs->DeleteItem(k); } \
+    HRESULT STDMETHODCALLTYPE DeleteAllItems() override { return m_attrs->DeleteAllItems(); } \
+    HRESULT STDMETHODCALLTYPE SetUINT32(REFGUID k, UINT32 v) override { return m_attrs->SetUINT32(k, v); } \
+    HRESULT STDMETHODCALLTYPE SetUINT64(REFGUID k, UINT64 v) override { return m_attrs->SetUINT64(k, v); } \
+    HRESULT STDMETHODCALLTYPE SetDouble(REFGUID k, double v) override { return m_attrs->SetDouble(k, v); } \
+    HRESULT STDMETHODCALLTYPE SetGUID(REFGUID k, REFGUID v) override { return m_attrs->SetGUID(k, v); } \
+    HRESULT STDMETHODCALLTYPE SetString(REFGUID k, LPCWSTR v) override { return m_attrs->SetString(k, v); } \
+    HRESULT STDMETHODCALLTYPE SetBlob(REFGUID k, const UINT8* p, UINT32 s) override { return m_attrs->SetBlob(k, p, s); } \
+    HRESULT STDMETHODCALLTYPE SetUnknown(REFGUID k, IUnknown* p) override { return m_attrs->SetUnknown(k, p); } \
+    HRESULT STDMETHODCALLTYPE LockStore() override { return m_attrs->LockStore(); } \
+    HRESULT STDMETHODCALLTYPE UnlockStore() override { return m_attrs->UnlockStore(); } \
+    HRESULT STDMETHODCALLTYPE GetCount(UINT32* c) override { return m_attrs->GetCount(c); } \
+    HRESULT STDMETHODCALLTYPE GetItemByIndex(UINT32 i, GUID* k, PROPVARIANT* v) override { return m_attrs->GetItemByIndex(i, k, v); } \
+    HRESULT STDMETHODCALLTYPE CopyAllItems(IMFAttributes* d) override { return m_attrs->CopyAllItems(d); }
 
 #include "DriverHubPixelUtils.hpp"
 
@@ -59,15 +122,17 @@ static HRESULT CreateMfVideoType(const MfFormatDef& f, IMFMediaType** outMt) {
     MFSetAttributeRatio(mt, MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
     mt->SetUINT32(MF_MT_DEFAULT_STRIDE, stride);
     mt->SetUINT32(MF_MT_SAMPLE_SIZE, imgSize);
+    mt->SetUINT32(MF_MT_AVG_BITRATE, imgSize * 8 * (DWORD)f.fps);
     mt->SetUINT32(MF_MT_FIXED_SIZE_SAMPLES, TRUE);
     *outMt = mt;
     return S_OK;
 }
 
-class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
+class CMfVirtualStream final : public IMFMediaStream2, public IMFAttributes, public IKsControl {
     LONG m_ref = 1;
     IMFMediaSource* m_source = nullptr; // weak ref broken by Shutdown
     IMFMediaEventQueue* m_queue = nullptr;
+    IMFAttributes* m_attrs = nullptr;
     IMFStreamDescriptor* m_sd = nullptr;
     CRITICAL_SECTION m_lock{};
 
@@ -104,6 +169,7 @@ class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
         uint64_t frameIdx = 0;
 
         while (InterlockedCompareExchange(&m_workerStop, 0, 0) == 0) {
+            bool hasReq = false;
             IUnknown* token = nullptr;
             int w, h, fps, kind;
             bool active = false;
@@ -111,6 +177,7 @@ class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
             EnterCriticalSection(&m_lock);
             active = (!m_shutdown && m_state == MF_STREAM_STATE_RUNNING);
             if (active && !m_tokens.empty()) {
+                hasReq = true;
                 token = m_tokens.front();
                 m_tokens.pop_front();
             }
@@ -120,7 +187,7 @@ class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
             kind = m_outKind;
             LeaveCriticalSection(&m_lock);
 
-            if (!active || !token) {
+            if (!active || !hasReq) {
                 WaitForSingleObject(m_wakeEvent, 200);
                 continue;
             }
@@ -138,7 +205,7 @@ class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
             lastFrameTime = now100ns;
 
             if (InterlockedCompareExchange(&m_workerStop, 0, 0) != 0) {
-                token->Release();
+                if (token) token->Release();
                 break;
             }
 
@@ -173,7 +240,7 @@ class CMfVirtualStream final : public IMFMediaStream2, public IKsControl {
             }
             if (buf) buf->Release();
             if (sample) sample->Release();
-            token->Release();
+            if (token) token->Release();
         }
     }
 
@@ -183,6 +250,13 @@ public:
         InitializeCriticalSection(&m_lock);
         if (m_sd) m_sd->AddRef();
         MFCreateEventQueue(&m_queue);
+        MFCreateAttributes(&m_attrs, 8);
+        if (m_attrs) {
+            m_attrs->SetGUID(MF_DEVICESTREAM_STREAM_CATEGORY, PINNAME_VIDEO_CAPTURE);
+            m_attrs->SetUINT32(MF_DEVICESTREAM_STREAM_ID, 0);
+            m_attrs->SetUINT32(MF_DEVICESTREAM_FRAMESERVER_SHARED, 1);
+            m_attrs->SetUINT32(MF_DEVICESTREAM_ATTRIBUTE_FRAMESOURCE_TYPES, MFFrameSourceTypes_Color);
+        }
         m_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         m_workerThread = CreateThread(nullptr, 0, WorkerProc, this, 0, nullptr);
     }
@@ -195,6 +269,7 @@ public:
             m_workerThread = nullptr;
         }
         if (m_wakeEvent) CloseHandle(m_wakeEvent);
+        if (m_attrs) m_attrs->Release();
         if (m_sd) m_sd->Release();
         if (m_queue) m_queue->Release();
         DeleteCriticalSection(&m_lock);
@@ -268,6 +343,11 @@ public:
         }
         if (riid == __uuidof(IKsControl)) {
             *ppv = static_cast<IKsControl*>(this);
+            AddRef();
+            return S_OK;
+        }
+        if (riid == IID_IMFAttributes) {
+            *ppv = static_cast<IMFAttributes*>(this);
             AddRef();
             return S_OK;
         }
@@ -373,9 +453,11 @@ public:
         LeaveCriticalSection(&m_lock);
         return S_OK;
     }
+
+    DH_DELEGATE_MF_ATTRIBUTES("STRM_ATTR")
 };
 
-class CMfVirtualSource final : public IMFMediaSourceEx, public IMFGetService, public IMFAttributes, public IKsControl {
+class CMfVirtualSource final : public IMFMediaSourceEx, public IMFGetService, public IMFAttributes, public IKsControl, public IMFSampleAllocatorControl {
     LONG m_ref = 1;
     CRITICAL_SECTION m_lock{};
     IMFMediaEventQueue* m_queue = nullptr;
@@ -386,6 +468,7 @@ class CMfVirtualSource final : public IMFMediaSourceEx, public IMFGetService, pu
     bool m_shutdown = false;
     bool m_startedOnce = false;
     bool m_running = false;
+    bool m_attrsInitialized = false;
 
     HRESULT EnsureDescriptors() {
         if (m_pd && m_sd && m_stream) return S_OK;
@@ -407,6 +490,7 @@ class CMfVirtualSource final : public IMFMediaSourceEx, public IMFGetService, pu
             m_sd->SetUINT32(MF_DEVICESTREAM_STREAM_ID, 0);
             m_sd->SetGUID(MF_DEVICESTREAM_STREAM_CATEGORY, PINNAME_VIDEO_CAPTURE);
             m_sd->SetUINT32(MF_DEVICESTREAM_ATTRIBUTE_FRAMESOURCE_TYPES, MFFrameSourceTypes_Color);
+            m_sd->SetUINT32(MF_DEVICESTREAM_FRAMESERVER_SHARED, 1);
         }
         for (auto* p : mts) if (p) p->Release();
         if (FAILED(hr)) return hr;
@@ -424,8 +508,24 @@ public:
         MFStartup(MF_VERSION);
         InitializeCriticalSection(&m_lock);
         MFCreateEventQueue(&m_queue);
-        MFCreateAttributes(&m_attrs, 4);
+        MFCreateAttributes(&m_attrs, 8);
+        if (m_attrs) {
+            m_attrs->SetUINT32(MF_VIRTUALCAMERA_PROVIDE_ASSOCIATED_CAMERA_SOURCES, 1);
+            DhPopulateSensorProfiles(m_attrs);
+        }
         EnsureDescriptors();
+    }
+
+    void InitializeAttributes(IMFAttributes* parentAttrs) {
+        EnterCriticalSection(&m_lock);
+        if (m_attrs && !m_attrsInitialized) {
+            m_attrsInitialized = true;
+            if (parentAttrs) {
+                parentAttrs->CopyAllItems(m_attrs);
+            }
+            DhPopulateSensorProfiles(m_attrs);
+        }
+        LeaveCriticalSection(&m_lock);
     }
 
     ~CMfVirtualSource() {
@@ -450,6 +550,8 @@ public:
             *ppv = static_cast<IMFAttributes*>(this);
         } else if (riid == __uuidof(IKsControl)) {
             *ppv = static_cast<IKsControl*>(this);
+        } else if (riid == IID_IMFSampleAllocatorControl) {
+            *ppv = static_cast<IMFSampleAllocatorControl*>(this);
         } else {
             *ppv = nullptr;
             return E_NOINTERFACE;
@@ -600,8 +702,8 @@ public:
         if (!ppAttributes) return E_POINTER;
         EnterCriticalSection(&m_lock);
         if (m_shutdown || !m_attrs) { LeaveCriticalSection(&m_lock); return MF_E_SHUTDOWN; }
-        *ppAttributes = m_attrs;
-        m_attrs->AddRef();
+        *ppAttributes = static_cast<IMFAttributes*>(this);
+        (*ppAttributes)->AddRef();
         LeaveCriticalSection(&m_lock);
         return S_OK;
     }
@@ -609,48 +711,33 @@ public:
         if (!ppAttributes) return E_POINTER;
         if (dwStreamIdentifier != 0) return MF_E_INVALIDSTREAMNUMBER;
         EnterCriticalSection(&m_lock);
-        if (m_shutdown || !m_sd) { LeaveCriticalSection(&m_lock); return MF_E_SHUTDOWN; }
-        *ppAttributes = static_cast<IMFAttributes*>(m_sd);
-        (*ppAttributes)->AddRef();
+        if (m_shutdown || !m_stream) { LeaveCriticalSection(&m_lock); return MF_E_SHUTDOWN; }
+        HRESULT hr = m_stream->QueryInterface(IID_IMFAttributes, (void**)ppAttributes);
         LeaveCriticalSection(&m_lock);
+        return hr;
+    }
+    HRESULT STDMETHODCALLTYPE SetD3DManager(IUnknown* pMgr) override {
         return S_OK;
     }
-    HRESULT STDMETHODCALLTYPE SetD3DManager(IUnknown*) override { return S_OK; }
+
+    // IMFSampleAllocatorControl
+    HRESULT STDMETHODCALLTYPE SetDefaultAllocator(DWORD dwOutputStreamID, IUnknown*) override {
+        return (dwOutputStreamID == 0) ? S_OK : MF_E_INVALIDSTREAMNUMBER;
+    }
+    HRESULT STDMETHODCALLTYPE GetAllocatorUsage(DWORD dwOutputStreamID, DWORD* pdwInputStreamID, MFSampleAllocatorUsage* peUsage) override {
+        if (!pdwInputStreamID || !peUsage) return E_POINTER;
+        if (dwOutputStreamID != 0) return MF_E_INVALIDSTREAMNUMBER;
+        *pdwInputStreamID = 0;
+        *peUsage = MFSampleAllocatorUsage_DoesNotAllocate;
+        return S_OK;
+    }
 
     // IMFGetService
-    HRESULT STDMETHODCALLTYPE GetService(REFGUID, REFIID, LPVOID*) override { return MF_E_UNSUPPORTED_SERVICE; }
+    HRESULT STDMETHODCALLTYPE GetService(REFGUID guidService, REFIID riid, LPVOID*) override {
+        return MF_E_UNSUPPORTED_SERVICE;
+    }
 
-    // IMFAttributes delegation to m_attrs
-    HRESULT STDMETHODCALLTYPE GetItem(REFGUID k, PROPVARIANT* v) override { return m_attrs->GetItem(k, v); }
-    HRESULT STDMETHODCALLTYPE GetItemType(REFGUID k, MF_ATTRIBUTE_TYPE* t) override { return m_attrs->GetItemType(k, t); }
-    HRESULT STDMETHODCALLTYPE CompareItem(REFGUID k, REFPROPVARIANT v, BOOL* b) override { return m_attrs->CompareItem(k, v, b); }
-    HRESULT STDMETHODCALLTYPE Compare(IMFAttributes* p, MF_ATTRIBUTES_MATCH_TYPE m, BOOL* b) override { return m_attrs->Compare(p, m, b); }
-    HRESULT STDMETHODCALLTYPE GetUINT32(REFGUID k, UINT32* v) override { return m_attrs->GetUINT32(k, v); }
-    HRESULT STDMETHODCALLTYPE GetUINT64(REFGUID k, UINT64* v) override { return m_attrs->GetUINT64(k, v); }
-    HRESULT STDMETHODCALLTYPE GetDouble(REFGUID k, double* v) override { return m_attrs->GetDouble(k, v); }
-    HRESULT STDMETHODCALLTYPE GetGUID(REFGUID k, GUID* v) override { return m_attrs->GetGUID(k, v); }
-    HRESULT STDMETHODCALLTYPE GetStringLength(REFGUID k, UINT32* l) override { return m_attrs->GetStringLength(k, l); }
-    HRESULT STDMETHODCALLTYPE GetString(REFGUID k, LPWSTR s, UINT32 b, UINT32* l) override { return m_attrs->GetString(k, s, b, l); }
-    HRESULT STDMETHODCALLTYPE GetAllocatedString(REFGUID k, LPWSTR* s, UINT32* l) override { return m_attrs->GetAllocatedString(k, s, l); }
-    HRESULT STDMETHODCALLTYPE GetBlobSize(REFGUID k, UINT32* s) override { return m_attrs->GetBlobSize(k, s); }
-    HRESULT STDMETHODCALLTYPE GetBlob(REFGUID k, UINT8* p, UINT32 s, UINT32* out) override { return m_attrs->GetBlob(k, p, s, out); }
-    HRESULT STDMETHODCALLTYPE GetAllocatedBlob(REFGUID k, UINT8** p, UINT32* s) override { return m_attrs->GetAllocatedBlob(k, p, s); }
-    HRESULT STDMETHODCALLTYPE GetUnknown(REFGUID k, REFIID riid, LPVOID* ppv) override { return m_attrs->GetUnknown(k, riid, ppv); }
-    HRESULT STDMETHODCALLTYPE SetItem(REFGUID k, REFPROPVARIANT v) override { return m_attrs->SetItem(k, v); }
-    HRESULT STDMETHODCALLTYPE DeleteItem(REFGUID k) override { return m_attrs->DeleteItem(k); }
-    HRESULT STDMETHODCALLTYPE DeleteAllItems() override { return m_attrs->DeleteAllItems(); }
-    HRESULT STDMETHODCALLTYPE SetUINT32(REFGUID k, UINT32 v) override { return m_attrs->SetUINT32(k, v); }
-    HRESULT STDMETHODCALLTYPE SetUINT64(REFGUID k, UINT64 v) override { return m_attrs->SetUINT64(k, v); }
-    HRESULT STDMETHODCALLTYPE SetDouble(REFGUID k, double v) override { return m_attrs->SetDouble(k, v); }
-    HRESULT STDMETHODCALLTYPE SetGUID(REFGUID k, REFGUID v) override { return m_attrs->SetGUID(k, v); }
-    HRESULT STDMETHODCALLTYPE SetString(REFGUID k, LPCWSTR v) override { return m_attrs->SetString(k, v); }
-    HRESULT STDMETHODCALLTYPE SetBlob(REFGUID k, const UINT8* p, UINT32 s) override { return m_attrs->SetBlob(k, p, s); }
-    HRESULT STDMETHODCALLTYPE SetUnknown(REFGUID k, IUnknown* p) override { return m_attrs->SetUnknown(k, p); }
-    HRESULT STDMETHODCALLTYPE LockStore() override { return m_attrs->LockStore(); }
-    HRESULT STDMETHODCALLTYPE UnlockStore() override { return m_attrs->UnlockStore(); }
-    HRESULT STDMETHODCALLTYPE GetCount(UINT32* c) override { return m_attrs->GetCount(c); }
-    HRESULT STDMETHODCALLTYPE GetItemByIndex(UINT32 i, GUID* k, PROPVARIANT* v) override { return m_attrs->GetItemByIndex(i, k, v); }
-    HRESULT STDMETHODCALLTYPE CopyAllItems(IMFAttributes* d) override { return m_attrs->CopyAllItems(d); }
+    DH_DELEGATE_MF_ATTRIBUTES("SRC_ATTR")
 };
 
 class CMfVirtualActivate final : public IMFActivate {
@@ -663,10 +750,14 @@ public:
         DhDllAddRef();
         MFStartup(MF_VERSION);
         InitializeCriticalSection(&m_lock);
-        MFCreateAttributes(&m_attrs, 4);
+        MFCreateAttributes(&m_attrs, 8);
+        if (m_attrs) {
+            m_attrs->SetUINT32(MF_VIRTUALCAMERA_PROVIDE_ASSOCIATED_CAMERA_SOURCES, 1);
+            m_attrs->SetGUID(MFT_TRANSFORM_CLSID_Attribute, CLSID_DriverHubMfVirtualSource);
+        }
     }
     ~CMfVirtualActivate() {
-        if (m_source) { m_source->Shutdown(); m_source->Release(); m_source = nullptr; }
+        if (m_source) { m_source->Release(); m_source = nullptr; }
         if (m_attrs) { m_attrs->Release(); m_attrs = nullptr; }
         DeleteCriticalSection(&m_lock);
         MFShutdown();
@@ -699,6 +790,7 @@ public:
         EnterCriticalSection(&m_lock);
         if (!m_source) {
             m_source = new CMfVirtualSource();
+            if (m_source) m_source->InitializeAttributes(m_attrs);
         }
         CMfVirtualSource* src = m_source;
         if (src) src->AddRef();
@@ -709,14 +801,6 @@ public:
         return hr;
     }
     HRESULT STDMETHODCALLTYPE ShutdownObject() override {
-        EnterCriticalSection(&m_lock);
-        CMfVirtualSource* src = m_source;
-        m_source = nullptr;
-        LeaveCriticalSection(&m_lock);
-        if (src) {
-            src->Shutdown();
-            src->Release();
-        }
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE DetachObject() override {
@@ -729,35 +813,5 @@ public:
         return S_OK;
     }
 
-    // IMFAttributes delegation
-    HRESULT STDMETHODCALLTYPE GetItem(REFGUID k, PROPVARIANT* v) override { return m_attrs->GetItem(k, v); }
-    HRESULT STDMETHODCALLTYPE GetItemType(REFGUID k, MF_ATTRIBUTE_TYPE* t) override { return m_attrs->GetItemType(k, t); }
-    HRESULT STDMETHODCALLTYPE CompareItem(REFGUID k, REFPROPVARIANT v, BOOL* b) override { return m_attrs->CompareItem(k, v, b); }
-    HRESULT STDMETHODCALLTYPE Compare(IMFAttributes* p, MF_ATTRIBUTES_MATCH_TYPE m, BOOL* b) override { return m_attrs->Compare(p, m, b); }
-    HRESULT STDMETHODCALLTYPE GetUINT32(REFGUID k, UINT32* v) override { return m_attrs->GetUINT32(k, v); }
-    HRESULT STDMETHODCALLTYPE GetUINT64(REFGUID k, UINT64* v) override { return m_attrs->GetUINT64(k, v); }
-    HRESULT STDMETHODCALLTYPE GetDouble(REFGUID k, double* v) override { return m_attrs->GetDouble(k, v); }
-    HRESULT STDMETHODCALLTYPE GetGUID(REFGUID k, GUID* v) override { return m_attrs->GetGUID(k, v); }
-    HRESULT STDMETHODCALLTYPE GetStringLength(REFGUID k, UINT32* l) override { return m_attrs->GetStringLength(k, l); }
-    HRESULT STDMETHODCALLTYPE GetString(REFGUID k, LPWSTR s, UINT32 b, UINT32* l) override { return m_attrs->GetString(k, s, b, l); }
-    HRESULT STDMETHODCALLTYPE GetAllocatedString(REFGUID k, LPWSTR* s, UINT32* l) override { return m_attrs->GetAllocatedString(k, s, l); }
-    HRESULT STDMETHODCALLTYPE GetBlobSize(REFGUID k, UINT32* s) override { return m_attrs->GetBlobSize(k, s); }
-    HRESULT STDMETHODCALLTYPE GetBlob(REFGUID k, UINT8* p, UINT32 s, UINT32* out) override { return m_attrs->GetBlob(k, p, s, out); }
-    HRESULT STDMETHODCALLTYPE GetAllocatedBlob(REFGUID k, UINT8** p, UINT32* s) override { return m_attrs->GetAllocatedBlob(k, p, s); }
-    HRESULT STDMETHODCALLTYPE GetUnknown(REFGUID k, REFIID riid, LPVOID* ppv) override { return m_attrs->GetUnknown(k, riid, ppv); }
-    HRESULT STDMETHODCALLTYPE SetItem(REFGUID k, REFPROPVARIANT v) override { return m_attrs->SetItem(k, v); }
-    HRESULT STDMETHODCALLTYPE DeleteItem(REFGUID k) override { return m_attrs->DeleteItem(k); }
-    HRESULT STDMETHODCALLTYPE DeleteAllItems() override { return m_attrs->DeleteAllItems(); }
-    HRESULT STDMETHODCALLTYPE SetUINT32(REFGUID k, UINT32 v) override { return m_attrs->SetUINT32(k, v); }
-    HRESULT STDMETHODCALLTYPE SetUINT64(REFGUID k, UINT64 v) override { return m_attrs->SetUINT64(k, v); }
-    HRESULT STDMETHODCALLTYPE SetDouble(REFGUID k, double v) override { return m_attrs->SetDouble(k, v); }
-    HRESULT STDMETHODCALLTYPE SetGUID(REFGUID k, REFGUID v) override { return m_attrs->SetGUID(k, v); }
-    HRESULT STDMETHODCALLTYPE SetString(REFGUID k, LPCWSTR v) override { return m_attrs->SetString(k, v); }
-    HRESULT STDMETHODCALLTYPE SetBlob(REFGUID k, const UINT8* p, UINT32 s) override { return m_attrs->SetBlob(k, p, s); }
-    HRESULT STDMETHODCALLTYPE SetUnknown(REFGUID k, IUnknown* p) override { return m_attrs->SetUnknown(k, p); }
-    HRESULT STDMETHODCALLTYPE LockStore() override { return m_attrs->LockStore(); }
-    HRESULT STDMETHODCALLTYPE UnlockStore() override { return m_attrs->UnlockStore(); }
-    HRESULT STDMETHODCALLTYPE GetCount(UINT32* c) override { return m_attrs->GetCount(c); }
-    HRESULT STDMETHODCALLTYPE GetItemByIndex(UINT32 i, GUID* k, PROPVARIANT* v) override { return m_attrs->GetItemByIndex(i, k, v); }
-    HRESULT STDMETHODCALLTYPE CopyAllItems(IMFAttributes* d) override { return m_attrs->CopyAllItems(d); }
+    DH_DELEGATE_MF_ATTRIBUTES("ACT_ATTR")
 };

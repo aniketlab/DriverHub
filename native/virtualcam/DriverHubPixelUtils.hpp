@@ -1,5 +1,7 @@
 #pragma once
 #include <windows.h>
+#include <objidl.h>
+#include <gdiplus.h>
 #include <stdint.h>
 #include <string.h>
 #include <vector>
@@ -24,7 +26,31 @@ class DhSharedFrameReader {
     std::vector<uint8_t> m_standbyBgra;
     int m_standbyW = 0;
     int m_standbyH = 0;
+    float m_pillDotX = 0.0f;
+    float m_pillDotY = 0.0f;
+    float m_pillDotR = 0.0f;
     std::vector<uint8_t> m_srcScratch;
+    std::vector<uint8_t> m_lastLiveBgra;
+    int m_lastLiveW = 0;
+    int m_lastLiveH = 0;
+    bool m_hasLastLive = false;
+
+    enum class LiveReadResult {
+        Ready,
+        Contended,
+        Standby
+    };
+
+    static void AddRoundRectPath(Gdiplus::GraphicsPath& path, float x, float y, float w, float h, float r) {
+        float d = r * 2.0f;
+        if (d > w) d = w;
+        if (d > h) d = h;
+        path.AddArc(x, y, d, d, 180.0f, 90.0f);
+        path.AddArc(x + w - d, y, d, d, 270.0f, 90.0f);
+        path.AddArc(x + w - d, y + h - d, d, d, 0.0f, 90.0f);
+        path.AddArc(x, y + h - d, d, d, 90.0f, 90.0f);
+        path.CloseFigure();
+    }
 
     void BuildStandby(int w, int h) {
         if (m_standbyW == w && m_standbyH == h && m_standbyBgra.size() == (size_t)w * h * 4) return;
@@ -32,65 +58,199 @@ class DhSharedFrameReader {
         m_standbyH = h;
         m_standbyBgra.assign((size_t)w * h * 4, 0);
 
-        BITMAPINFO bmi{};
-        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bmi.bmiHeader.biWidth = w;
-        bmi.bmiHeader.biHeight = -h;
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        bmi.bmiHeader.biCompression = BI_RGB;
-
-        void* bits = nullptr;
-        HDC screenDc = GetDC(nullptr);
-        HDC memDc = CreateCompatibleDC(screenDc);
-        HBITMAP bmp = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (memDc && bmp && bits) {
-            HGDIOBJ oldBmp = SelectObject(memDc, bmp);
-
-            HBRUSH bgBrush = CreateSolidBrush(RGB(14, 24, 19));
-            RECT fullRect = { 0, 0, w, h };
-            FillRect(memDc, &fullRect, bgBrush);
-            DeleteObject(bgBrush);
-
-            int boxW = (std::min)(w - 40, (int)(w * 0.62));
-            int boxH = (std::min)(h - 40, (int)(h * 0.34));
-            RECT cardRect = { (w - boxW) / 2, (h - boxH) / 2, (w + boxW) / 2, (h + boxH) / 2 };
-            HBRUSH cardBrush = CreateSolidBrush(RGB(22, 36, 29));
-            HPEN cardPen = CreatePen(PS_SOLID, 2, RGB(16, 185, 129));
-            HGDIOBJ oldBr = SelectObject(memDc, cardBrush);
-            HGDIOBJ oldPn = SelectObject(memDc, cardPen);
-            RoundRect(memDc, cardRect.left, cardRect.top, cardRect.right, cardRect.bottom, 22, 22);
-            SelectObject(memDc, oldBr);
-            SelectObject(memDc, oldPn);
-            DeleteObject(cardBrush);
-            DeleteObject(cardPen);
-
-            SetBkMode(memDc, TRANSPARENT);
-            HFONT titleFont = CreateFontW(-(std::max)(22, h / 20), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-            HFONT subFont = CreateFontW(-(std::max)(14, h / 34), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-
-            HGDIOBJ oldFont = SelectObject(memDc, titleFont);
-            SetTextColor(memDc, RGB(236, 253, 245));
-            RECT r1 = { cardRect.left + 16, cardRect.top + boxH / 5, cardRect.right - 16, cardRect.top + (boxH * 3) / 5 };
-            DrawTextW(memDc, L"DriverHub PhoneWebcam", -1, &r1, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-            SelectObject(memDc, subFont);
-            SetTextColor(memDc, RGB(167, 243, 208));
-            RECT r2 = { cardRect.left + 16, cardRect.top + (boxH / 2), cardRect.right - 16, cardRect.bottom - 14 };
-            DrawTextW(memDc, L"Start Phone Webcam in Driver Hub to stream live camera", -1, &r2, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-            SelectObject(memDc, oldFont);
-            DeleteObject(titleFont);
-            DeleteObject(subFont);
-
-            memcpy(m_standbyBgra.data(), bits, (size_t)w * h * 4);
-            SelectObject(memDc, oldBmp);
+        Gdiplus::GdiplusStartupInput gdipInput;
+        ULONG_PTR gdipToken = 0;
+        if (Gdiplus::GdiplusStartup(&gdipToken, &gdipInput, nullptr) != Gdiplus::Ok) {
+            return;
         }
-        if (bmp) DeleteObject(bmp);
-        if (memDc) DeleteDC(memDc);
-        if (screenDc) ReleaseDC(nullptr, screenDc);
+
+        {
+            Gdiplus::Bitmap canvas(w, h, w * 4, PixelFormat32bppARGB, m_standbyBgra.data());
+            Gdiplus::Graphics g(&canvas);
+            g.SetSmoothingMode(Gdiplus::SmoothingModeHighQuality);
+            g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+
+            float fw = (float)w;
+            float fh = (float)h;
+            float s = (std::min)(fw / 1280.0f, fh / 720.0f);
+            if (s < 0.45f) s = 0.45f;
+            float cx = fw * 0.5f;
+            float cy = fh * 0.5f;
+
+            // Studio emerald-obsidian background
+            Gdiplus::LinearGradientBrush bgBrush(
+                Gdiplus::PointF(0.0f, 0.0f),
+                Gdiplus::PointF(0.0f, fh),
+                Gdiplus::Color(255, 6, 11, 9),
+                Gdiplus::Color(255, 5, 9, 8)
+            );
+            Gdiplus::Color bgColors[3] = {
+                Gdiplus::Color(255, 6, 11, 9),
+                Gdiplus::Color(255, 12, 24, 19),
+                Gdiplus::Color(255, 6, 10, 9)
+            };
+            float bgPos[3] = { 0.0f, 0.48f, 1.0f };
+            bgBrush.SetInterpolationColors(bgColors, bgPos, 3);
+            g.FillRectangle(&bgBrush, 0.0f, 0.0f, fw, fh);
+
+            // Soft centered radial aura
+            {
+                Gdiplus::GraphicsPath auraPath;
+                float arw = 920.0f * s, arh = 540.0f * s;
+                auraPath.AddEllipse(cx - arw * 0.5f, cy - arh * 0.5f, arw, arh);
+                Gdiplus::PathGradientBrush auraBrush(&auraPath);
+                auraBrush.SetCenterColor(Gdiplus::Color(46, 16, 185, 129));
+                Gdiplus::Color surr(0, 8, 16, 13);
+                int cnt = 1;
+                auraBrush.SetSurroundColors(&surr, &cnt);
+                g.FillPath(&auraBrush, &auraPath);
+            }
+
+            // Frosted glass center card
+            float cardW = (std::min)(fw - 48.0f * s, 680.0f * s);
+            float cardH = (std::min)(fh - 48.0f * s, 360.0f * s);
+            float cardX = cx - cardW * 0.5f;
+            float cardY = cy - cardH * 0.5f;
+            float cardR = 26.0f * s;
+
+            Gdiplus::GraphicsPath shadowPath;
+            AddRoundRectPath(shadowPath, cardX + 2.0f * s, cardY + 14.0f * s, cardW, cardH, cardR);
+            Gdiplus::SolidBrush shadowBrush(Gdiplus::Color(95, 0, 0, 0));
+            g.FillPath(&shadowBrush, &shadowPath);
+
+            Gdiplus::GraphicsPath cardPath;
+            AddRoundRectPath(cardPath, cardX, cardY, cardW, cardH, cardR);
+            Gdiplus::LinearGradientBrush cardFill(
+                Gdiplus::PointF(cardX, cardY),
+                Gdiplus::PointF(cardX, cardY + cardH),
+                Gdiplus::Color(246, 14, 27, 22),
+                Gdiplus::Color(250, 9, 17, 14)
+            );
+            g.FillPath(&cardFill, &cardPath);
+
+            Gdiplus::LinearGradientBrush borderGrad(
+                Gdiplus::PointF(cardX, cardY),
+                Gdiplus::PointF(cardX + cardW, cardY + cardH),
+                Gdiplus::Color(115, 110, 231, 183),
+                Gdiplus::Color(48, 16, 185, 129)
+            );
+            Gdiplus::Pen borderPen(&borderGrad, 1.5f * s);
+            g.DrawPath(&borderPen, &cardPath);
+
+            // DriverHub Squircle App Icon (matches driverhub_app_icon_squircle.svg)
+            float iconSize = 84.0f * s;
+            float iconX = cx - iconSize * 0.5f;
+            float iconY = cardY + 38.0f * s;
+            float iconR = 22.0f * s;
+
+            Gdiplus::GraphicsPath iconGlow;
+            AddRoundRectPath(iconGlow, iconX - 4.0f * s, iconY + 4.0f * s, iconSize + 8.0f * s, iconSize + 8.0f * s, iconR + 4.0f * s);
+            Gdiplus::SolidBrush iconGlowBrush(Gdiplus::Color(50, 16, 185, 129));
+            g.FillPath(&iconGlowBrush, &iconGlow);
+
+            Gdiplus::GraphicsPath sqPath;
+            AddRoundRectPath(sqPath, iconX, iconY, iconSize, iconSize, iconR);
+            Gdiplus::LinearGradientBrush sqFill(
+                Gdiplus::PointF(iconX, iconY),
+                Gdiplus::PointF(iconX + iconSize, iconY + iconSize),
+                Gdiplus::Color(255, 74, 222, 128),
+                Gdiplus::Color(255, 5, 150, 105)
+            );
+            g.FillPath(&sqFill, &sqPath);
+
+            Gdiplus::LinearGradientBrush sqSheen(
+                Gdiplus::PointF(iconX, iconY),
+                Gdiplus::PointF(iconX + iconSize, iconY + iconSize),
+                Gdiplus::Color(68, 255, 255, 255),
+                Gdiplus::Color(0, 255, 255, 255)
+            );
+            g.FillPath(&sqSheen, &sqPath);
+
+            Gdiplus::Pen sqRim(Gdiplus::Color(175, 236, 252, 203), 1.4f * s);
+            g.DrawPath(&sqRim, &sqPath);
+
+            // Monitor + Smartphone glyph inside Squircle (exact SVG coordinates mapped to gs)
+            float gCx = cx;
+            float gCy = iconY + iconSize * 0.5f;
+            float gs = iconSize / 310.0f;
+
+            Gdiplus::Pen monPen(Gdiplus::Color(250, 255, 255, 255), 20.0f * gs);
+            monPen.SetStartCap(Gdiplus::LineCapRound);
+            monPen.SetEndCap(Gdiplus::LineCapRound);
+            monPen.SetLineJoin(Gdiplus::LineJoinRound);
+            Gdiplus::GraphicsPath monPath;
+            // Exact tangent L-frame: x=[-92..+32], y=[-80..+16], corner radius r=18 -> d=36
+            float mr = 18.0f * gs, md = 36.0f * gs;
+            monPath.AddLine(gCx + 32.0f * gs, gCy - 46.0f * gs, gCx + 32.0f * gs, gCy - (80.0f * gs - mr));
+            monPath.AddArc(gCx + 32.0f * gs - md, gCy - 80.0f * gs, md, md, 0.0f, -90.0f);
+            monPath.AddLine(gCx + 32.0f * gs - mr, gCy - 80.0f * gs, gCx - 92.0f * gs + mr, gCy - 80.0f * gs);
+            monPath.AddArc(gCx - 92.0f * gs, gCy - 80.0f * gs, md, md, 270.0f, -90.0f);
+            monPath.AddLine(gCx - 92.0f * gs, gCy - 80.0f * gs + mr, gCx - 92.0f * gs, gCy + 16.0f * gs - mr);
+            monPath.AddArc(gCx - 92.0f * gs, gCy + 16.0f * gs - md, md, md, 180.0f, -90.0f);
+            monPath.AddLine(gCx - 92.0f * gs + mr, gCy + 16.0f * gs, gCx - 12.0f * gs, gCy + 16.0f * gs);
+            g.DrawPath(&monPen, &monPath);
+            g.DrawLine(&monPen, gCx - 28.0f * gs, gCy + 16.0f * gs, gCx - 28.0f * gs, gCy + 54.0f * gs);
+            g.DrawLine(&monPen, gCx - 60.0f * gs, gCy + 56.0f * gs, gCx + 4.0f * gs, gCy + 56.0f * gs);
+
+            // Overlapping Smartphone on right
+            Gdiplus::GraphicsPath phoneBody;
+            AddRoundRectPath(phoneBody, gCx + 24.0f * gs, gCy - 26.0f * gs, 82.0f * gs, 118.0f * gs, 20.0f * gs);
+            Gdiplus::SolidBrush phoneWhite(Gdiplus::Color(252, 248, 250, 252));
+            g.FillPath(&phoneWhite, &phoneBody);
+
+            Gdiplus::GraphicsPath phoneScr;
+            AddRoundRectPath(phoneScr, gCx + 39.0f * gs, gCy - 8.0f * gs, 52.0f * gs, 80.0f * gs, 10.0f * gs);
+            Gdiplus::SolidBrush phoneScrBrush(Gdiplus::Color(255, 6, 78, 59));
+            g.FillPath(&phoneScrBrush, &phoneScr);
+
+            Gdiplus::GraphicsPath phoneSpk;
+            AddRoundRectPath(phoneSpk, gCx + 54.0f * gs, gCy + 1.0f * gs, 22.0f * gs, 5.0f * gs, 2.5f * gs);
+            Gdiplus::SolidBrush spkBrush(Gdiplus::Color(240, 167, 243, 208));
+            g.FillPath(&spkBrush, &phoneSpk);
+
+            // Status Pill ("Camera Service Off")
+            float pillW = 192.0f * s;
+            float pillH = 30.0f * s;
+            float pillX = cx - pillW * 0.5f;
+            float pillY = iconY + iconSize + 22.0f * s;
+            Gdiplus::GraphicsPath pillPath;
+            AddRoundRectPath(pillPath, pillX, pillY, pillW, pillH, pillH * 0.5f);
+            Gdiplus::SolidBrush pillFill(Gdiplus::Color(255, 20, 39, 31));
+            g.FillPath(&pillFill, &pillPath);
+            Gdiplus::Pen pillPen(Gdiplus::Color(90, 52, 211, 153), 1.0f * s);
+            g.DrawPath(&pillPen, &pillPath);
+
+            m_pillDotR = 4.0f * s;
+            m_pillDotX = pillX + 20.0f * s;
+            m_pillDotY = pillY + pillH * 0.5f;
+            Gdiplus::SolidBrush dotBrush(Gdiplus::Color(255, 251, 191, 36));
+            g.FillEllipse(&dotBrush, m_pillDotX - m_pillDotR, m_pillDotY - m_pillDotR, m_pillDotR * 2.0f, m_pillDotR * 2.0f);
+
+            Gdiplus::FontFamily ff(L"Segoe UI");
+            Gdiplus::StringFormat sf;
+            sf.SetAlignment(Gdiplus::StringAlignmentCenter);
+            sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+
+            Gdiplus::Font pillFont(&ff, 12.5f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::SolidBrush pillTxtBrush(Gdiplus::Color(255, 167, 243, 208));
+            Gdiplus::RectF pillTxtRc(pillX + 14.0f * s, pillY, pillW - 14.0f * s, pillH);
+            g.DrawString(L"Camera Service Off", -1, &pillFont, pillTxtRc, &sf, &pillTxtBrush);
+
+            // Brand Headline
+            Gdiplus::Font titleFont(&ff, 31.0f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::SolidBrush titleBrush(Gdiplus::Color(255, 248, 250, 252));
+            Gdiplus::RectF titleRc(cardX + 24.0f * s, pillY + pillH + 14.0f * s, cardW - 48.0f * s, 44.0f * s);
+            g.DrawString(L"Driver Hub PhoneWebcam", -1, &titleFont, titleRc, &sf, &titleBrush);
+
+            // Friendly status subtitle
+            Gdiplus::Font subFont(&ff, 15.5f * s, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::SolidBrush subBrush(Gdiplus::Color(235, 148, 163, 184));
+            Gdiplus::RectF subRc(cardX + 28.0f * s, pillY + pillH + 62.0f * s, cardW - 56.0f * s, 30.0f * s);
+            g.DrawString(L"Start Phone Webcam in Driver Hub to resume live video", -1, &subFont, subRc, &sf, &subBrush);
+        }
+
+        Gdiplus::GdiplusShutdown(gdipToken);
     }
 
 public:
@@ -99,6 +259,9 @@ public:
     }
 
     void Close() {
+        m_hasLastLive = false;
+        m_lastLiveW = 0;
+        m_lastLiveH = 0;
         if (m_shmView) {
             UnmapViewOfFile(m_shmView);
             m_shmView = nullptr;
@@ -109,7 +272,7 @@ public:
         }
     }
 
-    bool TryReadLiveFrame(int outW, int outH, std::vector<uint8_t>& outBgra) {
+    LiveReadResult TryReadLiveFrame(int outW, int outH, std::vector<uint8_t>& outBgra) {
         DWORD nowTick = GetTickCount();
         if (!m_shmView && (nowTick - m_lastProbeMs) >= 300) {
             m_lastProbeMs = nowTick;
@@ -125,20 +288,30 @@ public:
                 }
             }
         }
-        if (!m_shmView) return false;
+        if (!m_shmView) return LiveReadResult::Standby;
 
         const DriverHubWebcamShmHeader* hdr = (const DriverHubWebcamShmHeader*)m_shmView;
-        if (hdr->magic != DRIVERHUB_SHM_MAGIC || hdr->version != DRIVERHUB_SHM_VERSION) return false;
+        if (hdr->magic != DRIVERHUB_SHM_MAGIC || hdr->version != DRIVERHUB_SHM_VERSION) {
+            Close();
+            return LiveReadResult::Standby;
+        }
 
         uint32_t srcW = 0, srcH = 0, active = 0, mirrorFlip = 0;
         uint64_t hb = 0;
         bool readOk = false;
+        bool sawActiveAndFresh = false;
 
-        for (int attempt = 0; attempt < 3; ++attempt) {
+        for (int attempt = 0; attempt < 16; ++attempt) {
             LONG seq1 = hdr->writeSeq;
             MemoryBarrier();
             if ((seq1 & 1) != 0) {
-                Sleep(0);
+                // Header metadata update in flight; spin/yield briefly
+                if (hdr->active == 1) {
+                    uint64_t nowMs = GetTickCount64();
+                    uint64_t curHb = hdr->lastHeartbeatMs;
+                    if (!(nowMs > curHb && (nowMs - curHb) > 3500ULL)) sawActiveAndFresh = true;
+                }
+                Sleep(attempt >= 3 ? 1 : 0);
                 continue;
             }
             active = hdr->active;
@@ -146,27 +319,41 @@ public:
             srcH = hdr->height;
             mirrorFlip = hdr->mirrorFlip;
             hb = hdr->lastHeartbeatMs;
+            uint32_t slotTag = hdr->reserved[0];
+            uint32_t slotIdx = hdr->reserved[1] & 1u;
+            uint32_t slotStride = hdr->reserved[2];
 
+            uint64_t nowMs = GetTickCount64();
+            if (nowMs > hb && (nowMs - hb) > 3500ULL) {
+                Close();
+                return LiveReadResult::Standby;
+            }
             if (active != 1 || srcW < 2 || srcH < 2 || srcW > DRIVERHUB_SHM_MAX_W || srcH > DRIVERHUB_SHM_MAX_H) {
-                return false;
+                return LiveReadResult::Standby;
             }
-            if ((GetTickCount64() - hb) > 3500ULL) {
-                return false;
-            }
+            sawActiveAndFresh = true;
 
             size_t needBytes = (size_t)srcW * srcH * 4;
+            size_t slotOff = 0;
+            if (slotTag == 0x44485332u && slotStride == needBytes &&
+                ((size_t)slotIdx * slotStride + needBytes) <= DRIVERHUB_SHM_MAX_FRAME_BYTES) {
+                slotOff = (size_t)slotIdx * slotStride;
+            }
             if (m_srcScratch.size() < needBytes) {
                 m_srcScratch.resize(needBytes);
             }
-            memcpy(m_srcScratch.data(), m_shmView + sizeof(DriverHubWebcamShmHeader), needBytes);
+            memcpy(m_srcScratch.data(), m_shmView + sizeof(DriverHubWebcamShmHeader) + slotOff, needBytes);
             MemoryBarrier();
             LONG seq2 = hdr->writeSeq;
             if (seq1 == seq2) {
                 readOk = true;
                 break;
             }
+            Sleep(attempt >= 3 ? 1 : 0);
         }
-        if (!readOk) return false;
+        if (!readOk) {
+            return sawActiveAndFresh ? LiveReadResult::Contended : LiveReadResult::Standby;
+        }
 
         outBgra.resize((size_t)outW * outH * 4);
         const uint8_t* src = m_srcScratch.data();
@@ -185,7 +372,7 @@ public:
 
         if (drawW == (int)srcW && drawH == (int)srcH && !mirrorFlip && offX == 0 && offY == 0) {
             memcpy(outBgra.data(), src, (size_t)outW * outH * 4);
-            return true;
+            return LiveReadResult::Ready;
         }
 
         for (int dy = 0; dy < drawH; ++dy) {
@@ -200,24 +387,39 @@ public:
                 dstRow[dx] = srcRow[sx];
             }
         }
-        return true;
+        return LiveReadResult::Ready;
     }
 
     void FillFrameBgra(int w, int h, uint64_t frameIdx, std::vector<uint8_t>& outBgra) {
-        if (TryReadLiveFrame(w, h, outBgra)) {
+        LiveReadResult res = TryReadLiveFrame(w, h, outBgra);
+        if (res == LiveReadResult::Ready) {
+            m_lastLiveBgra = outBgra;
+            m_lastLiveW = w;
+            m_lastLiveH = h;
+            m_hasLastLive = true;
             return;
         }
+        if (res == LiveReadResult::Contended && m_hasLastLive && m_lastLiveW == w && m_lastLiveH == h) {
+            outBgra = m_lastLiveBgra;
+            return;
+        }
+        m_hasLastLive = false;
         BuildStandby(w, h);
         outBgra = m_standbyBgra;
-        int bx = 22, by = 22;
-        uint8_t pulse = (uint8_t)(120 + (((frameIdx / 2) % 16) * 8));
-        for (int dy = -5; dy <= 5; ++dy) {
-            for (int dx = -5; dx <= 5; ++dx) {
-                if (dx * dx + dy * dy <= 25 && (by + dy) < h && (bx + dx) < w) {
+        int bx = (int)(m_pillDotX + 0.5f);
+        int by = (int)(m_pillDotY + 0.5f);
+        int br = (std::max)(2, (int)(m_pillDotR + 0.5f));
+        int phase = (int)(frameIdx % 40);
+        int dist = phase <= 20 ? phase : (40 - phase);
+        uint8_t greenCh = (uint8_t)(165 + (dist * 45) / 20);
+        uint8_t blueCh = (uint8_t)(28 + (dist * 30) / 20);
+        for (int dy = -br; dy <= br; ++dy) {
+            for (int dx = -br; dx <= br; ++dx) {
+                if (dx * dx + dy * dy <= br * br && (by + dy) >= 0 && (by + dy) < h && (bx + dx) >= 0 && (bx + dx) < w) {
                     uint8_t* p = outBgra.data() + ((size_t)(by + dy) * w + (bx + dx)) * 4;
-                    p[0] = 110;
-                    p[1] = pulse;
-                    p[2] = 16;
+                    p[0] = blueCh;
+                    p[1] = greenCh;
+                    p[2] = 251;
                     p[3] = 255;
                 }
             }

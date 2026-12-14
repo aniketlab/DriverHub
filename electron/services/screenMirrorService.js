@@ -45,6 +45,7 @@ const VIRTUALCAM_FLAG_KEY = 1 << 1;
 const VIRTUALCAM_FLAG_FLIP = 1 << 2;
 const VIRTUALCAM_FLAG_STOP = 1 << 3;
 const VIRTUALCAM_FLAG_HB = 1 << 4;
+const VIRTUALCAM_FLAG_DETACH = 1 << 5;
 const DRIVERHUB_MANIFEST_URL = 'https://raw.githubusercontent.com/aniketlab/DriverHub/master/electron/data/drivers_manifest.json';
 const GITHUB_SCRCPY_LATEST = 'https://api.github.com/repos/Genymobile/scrcpy/releases/latest';
 const FALLBACK_SCRCPY_URL = 'https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip';
@@ -1032,7 +1033,11 @@ export async function startMirrorSession(options = {}, sender = null) {
     return { success: false, error: adbCheck.reason };
   }
 
-  await stopMirrorSession(sender);
+  const isSeamlessCamSwitch = Boolean(
+    options.sourceMode === 'camera' &&
+    (options.preserveVirtualCam || (activeSession?.sourceMode === 'camera' && activeSession?.camHostProc && !activeSession.camHostProc.killed))
+  );
+  await stopMirrorSession(sender, { preserveVirtualCam: isSeamlessCamSwitch });
   setMirrorActiveState(true);
 
   const serverVersion = readLocalScrcpyVersion(assets.dir);
@@ -1252,7 +1257,8 @@ export async function startMirrorSession(options = {}, sender = null) {
           vcamState = await getVirtualCamStatus();
         }
         if (vcamAssets?.hostExePath && vcamState.installed) {
-          const camHostProc = spawn(vcamAssets.hostExePath, [], {
+          const camHostArgs = isSeamlessCamSwitch ? ['--preserve'] : [];
+          const camHostProc = spawn(vcamAssets.hostExePath, camHostArgs, {
             cwd: vcamAssets.dir,
             windowsHide: true,
             stdio: ['pipe', 'ignore', 'ignore']
@@ -1564,7 +1570,11 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
   const cameraTorch = Boolean(options.cameraTorch && cameraFacing === 'back');
 
   const hadActive = Boolean(activeSession);
-  await stopMirrorSession(sender);
+  const isSeamlessCamSwitch = Boolean(
+    options.sourceMode === 'camera' &&
+    (options.preserveVirtualCam || (activeSession?.sourceMode === 'camera' && activeSession?.camHostProc && !activeSession.camHostProc.killed))
+  );
+  await stopMirrorSession(sender, { preserveVirtualCam: isSeamlessCamSwitch });
   setMirrorActiveState(true);
   const popoutTransport = adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb');
   const preflightSession = { aborted: false, sourceMode, serial: adbCheck.serial, transport: popoutTransport, serverProc: null, sender };
@@ -1908,10 +1918,11 @@ function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = fal
 /**
  * Stop active embedded or pop-out mirror session cleanly and restore phone screen/orientation synchronously.
  */
-export async function stopMirrorSession(sender = null) {
+export async function stopMirrorSession(sender = null, stopOptions = {}) {
   if (pendingStopPromise) {
     await pendingStopPromise.catch(() => {});
   }
+  const preserveVirtualCam = Boolean(stopOptions?.preserveVirtualCam);
 
   const runStop = async () => {
     const session = activeSession;
@@ -1963,10 +1974,15 @@ export async function stopMirrorSession(sender = null) {
         }));
       }
 
-      // Shut down DriverHubCamHost cleanly first so Windows Virtual Camera switches immediately to Standby frame
+      // Shut down DriverHubCamHost cleanly first; during lens/transport switch preserve live frame instead of flashing Standby
       if (session.camHostProc) {
         try {
-          writeCamHostPacket(session.camHostProc, VIRTUALCAM_FLAG_STOP, 0, null);
+          writeCamHostPacket(
+            session.camHostProc,
+            preserveVirtualCam ? VIRTUALCAM_FLAG_DETACH : VIRTUALCAM_FLAG_STOP,
+            0,
+            null
+          );
           session.camHostProc.stdin?.end();
         } catch {}
         const hostRef = session.camHostProc;
@@ -3596,8 +3612,9 @@ export async function setMirrorTransportPreference(mode = 'auto', sender = null)
 
   const needRestart = wasRunning && wasEmbedded && ((cleanMode === 'wifi' && !activeWasWifi) || (cleanMode === 'usb' && activeWasWifi));
   if (needRestart && prevOptions) {
-    await stopMirrorSession(sender);
-    const startRes = await startMirrorSession({ ...prevOptions, transport: cleanMode }, sender);
+    const isCamSwitch = Boolean(prevOptions.sourceMode === 'camera' && activeSession?.camHostProc);
+    await stopMirrorSession(sender, { preserveVirtualCam: isCamSwitch });
+    const startRes = await startMirrorSession({ ...prevOptions, transport: cleanMode, preserveVirtualCam: isCamSwitch }, sender);
     return { success: true, preferredTransport: cleanMode, restartedMirror: Boolean(startRes?.success) };
   }
 

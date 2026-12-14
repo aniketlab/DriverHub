@@ -77,10 +77,11 @@ struct ShmWriter {
     HANDLE handle = nullptr;
     BYTE* view = nullptr;
 
-    bool Open() {
+    bool Open(bool preserveExisting = false) {
         size_t totalSize = sizeof(DriverHubWebcamShmHeader) + DRIVERHUB_SHM_MAX_FRAME_BYTES;
         DWORD sizeHigh = (DWORD)((uint64_t)totalSize >> 32);
         DWORD sizeLow = (DWORD)(totalSize & 0xFFFFFFFFu);
+        bool existed = false;
 
         PSECURITY_DESCRIPTOR sd = nullptr;
         SECURITY_ATTRIBUTES sa{};
@@ -92,8 +93,10 @@ struct ShmWriter {
             SDDL_REVISION_1, &sd, nullptr)) {
             sa.lpSecurityDescriptor = sd;
             handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_GLOBAL);
+            existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
             if (!handle) {
                 handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+                existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
             }
             LocalFree(sd);
         }
@@ -101,6 +104,7 @@ struct ShmWriter {
         if (!handle) {
             fprintf(stderr, "SHM global/sd failed err=%lu\n", GetLastError());
             handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+            existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
             if (!handle) fprintf(stderr, "SHM local null failed err=%lu\n", GetLastError());
         }
         if (!handle) return false;
@@ -112,6 +116,7 @@ struct ShmWriter {
             handle = nullptr;
             // Final fallback: recreate Local\ with default security if MapViewOfFile was rejected
             handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+            existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
             if (!handle) return false;
             view = (BYTE*)MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, totalSize);
             if (!view) {
@@ -123,6 +128,14 @@ struct ShmWriter {
         }
 
         DriverHubWebcamShmHeader* hdr = Header();
+        if (preserveExisting && existed &&
+            hdr->magic == DRIVERHUB_SHM_MAGIC &&
+            hdr->version == DRIVERHUB_SHM_VERSION &&
+            hdr->active == 1) {
+            // Preserve live frame during seamless camera lens/resolution/transport switch
+            hdr->lastHeartbeatMs = GetTickCount64();
+            return true;
+        }
         ZeroMemory(hdr, sizeof(*hdr));
         hdr->magic = DRIVERHUB_SHM_MAGIC;
         hdr->version = DRIVERHUB_SHM_VERSION;
@@ -150,9 +163,9 @@ struct ShmWriter {
         Header()->lastHeartbeatMs = GetTickCount64();
     }
 
-    void Close() {
+    void Close(bool markStandby = true) {
         if (view) {
-            MarkStandby();
+            if (markStandby) MarkStandby();
             UnmapViewOfFile(view);
             view = nullptr;
         }
@@ -174,18 +187,29 @@ struct DecoderPipeline {
     int offX = 0;
     int offY = 0;
     LONG stride = 1280;
+    std::vector<uint8_t> bgraStage;
 
     bool Init() {
         HRESULT hr = CoCreateInstance(CLSID_CMSH264DecoderMFT, nullptr, CLSCTX_INPROC_SERVER, IID_IMFTransform, (void**)&mft);
         if (FAILED(hr) || !mft) return false;
 
         // Enable low-latency decoding when supported
+        IMFAttributes* mftAttrs = nullptr;
+        if (SUCCEEDED(mft->GetAttributes(&mftAttrs)) && mftAttrs) {
+            mftAttrs->SetUINT32(MF_LOW_LATENCY, TRUE);
+            mftAttrs->Release();
+        }
         ICodecAPI* codecApi = nullptr;
         if (SUCCEEDED(mft->QueryInterface(IID_ICodecAPI, (void**)&codecApi)) && codecApi) {
             VARIANT var{};
-            var.vt = VT_BOOL;
-            var.boolVal = VARIANT_TRUE;
-            codecApi->SetValue(&CODECAPI_AVLowLatencyMode, &var);
+            var.vt = VT_UI4;
+            var.ulVal = 1;
+            if (FAILED(codecApi->SetValue(&CODECAPI_AVLowLatencyMode, &var))) {
+                VariantInit(&var);
+                var.vt = VT_BOOL;
+                var.boolVal = VARIANT_TRUE;
+                codecApi->SetValue(&CODECAPI_AVLowLatencyMode, &var);
+            }
             codecApi->Release();
         }
 
@@ -247,8 +271,11 @@ struct DecoderPipeline {
                 visH = (std::min)(codedH - offY, (int)area.Area.cy);
             }
         } else {
-            // H.264 macroblock alignment: 1080 becomes 1088 vertically when no aperture attribute present
+            // H.264 macroblock alignment: crop 16px-padded 1080/2160 heights when no aperture attribute present
             if (visW == 1920 && visH == 1088) visH = 1080;
+            else if (visW == 3840 && visH == 2176) visH = 2160;
+            else if (visW == 1088 && visH == 1920) visW = 1080;
+            else if (visW == 2176 && visH == 3840) visW = 2160;
         }
 
         UINT32 rawStride = 0;
@@ -273,8 +300,15 @@ struct DecoderPipeline {
         DWORD need = (std::max<DWORD>)(info.cbSize, (DWORD)(abs(stride) * codedH * 3 / 2 + 4096));
         if (outBuf) {
             DWORD curMax = 0;
-            outBuf->GetMaxLength(&curMax);
-            if (curMax >= need && outSample) return;
+            if (SUCCEEDED(outBuf->GetMaxLength(&curMax)) && curMax >= need) {
+                // Reset length and wrap in a fresh IMFSample so CMSH264DecoderMFT does not reject reused sample state (E_FAIL)
+                outBuf->SetCurrentLength(0);
+                if (outSample) { outSample->Release(); outSample = nullptr; }
+                if (SUCCEEDED(MFCreateSample(&outSample))) {
+                    outSample->AddBuffer(outBuf);
+                }
+                return;
+            }
         }
         if (outSample) { outSample->Release(); outSample = nullptr; }
         if (outBuf) { outBuf->Release(); outBuf = nullptr; }
@@ -284,27 +318,7 @@ struct DecoderPipeline {
         }
     }
 
-    bool DecodeAndPublish(const uint8_t* h264Data, size_t len, uint64_t ptsUs, ShmWriter& shm) {
-        if (!mft || !h264Data || len == 0) return false;
-
-        IMFMediaBuffer* inBuf = nullptr;
-        IMFSample* inSample = nullptr;
-        if (FAILED(MFCreateMemoryBuffer((DWORD)len, &inBuf))) return false;
-        BYTE* inPtr = nullptr;
-        if (SUCCEEDED(inBuf->Lock(&inPtr, nullptr, nullptr))) {
-            memcpy(inPtr, h264Data, len);
-            inBuf->Unlock();
-            inBuf->SetCurrentLength((DWORD)len);
-        }
-        if (SUCCEEDED(MFCreateSample(&inSample))) {
-            inSample->AddBuffer(inBuf);
-            inSample->SetSampleTime((LONGLONG)(ptsUs * 10ULL));
-            inSample->SetSampleDuration(333333LL);
-            mft->ProcessInput(0, inSample, 0);
-            inSample->Release();
-        }
-        inBuf->Release();
-
+    void DrainOutputs(uint64_t ptsUs, ShmWriter& shm) {
         for (;;) {
             EnsureOutputSample();
             MFT_OUTPUT_DATA_BUFFER outData{};
@@ -331,6 +345,34 @@ struct DecoderPipeline {
                 }
             }
         }
+    }
+
+    bool DecodeAndPublish(const uint8_t* h264Data, size_t len, uint64_t ptsUs, ShmWriter& shm) {
+        if (!mft || !h264Data || len == 0) return false;
+
+        IMFMediaBuffer* inBuf = nullptr;
+        IMFSample* inSample = nullptr;
+        if (FAILED(MFCreateMemoryBuffer((DWORD)len, &inBuf))) return false;
+        BYTE* inPtr = nullptr;
+        if (SUCCEEDED(inBuf->Lock(&inPtr, nullptr, nullptr))) {
+            memcpy(inPtr, h264Data, len);
+            inBuf->Unlock();
+            inBuf->SetCurrentLength((DWORD)len);
+        }
+        if (SUCCEEDED(MFCreateSample(&inSample))) {
+            inSample->AddBuffer(inBuf);
+            inSample->SetSampleTime((LONGLONG)(ptsUs * 10ULL));
+            inSample->SetSampleDuration(333333LL);
+            HRESULT hrIn = mft->ProcessInput(0, inSample, 0);
+            if (hrIn == MF_E_NOTACCEPTING) {
+                DrainOutputs(ptsUs, shm);
+                mft->ProcessInput(0, inSample, 0);
+            }
+            inSample->Release();
+        }
+        inBuf->Release();
+
+        DrainOutputs(ptsUs, shm);
         return true;
     }
 
@@ -370,12 +412,27 @@ struct DecoderPipeline {
             const uint8_t* yBase = ptr + (size_t)offY * pAbs + offX;
             const uint8_t* uvBase = ptr + (size_t)codedH * pAbs + (size_t)(offY >> 1) * pAbs + (offX & ~1);
 
+            size_t copyBytes = (size_t)visW * (size_t)visH * 4;
+            if (bgraStage.size() < copyBytes) bgraStage.resize(copyBytes);
+            ConvertNv12ToBgra(yBase, uvBase, pAbs, pAbs, visW, visH, bgraStage.data());
+
             DriverHubWebcamShmHeader* hdr = shm.Header();
             uint8_t* dst = shm.view + sizeof(DriverHubWebcamShmHeader);
 
+            bool doubleBuf = (copyBytes * 2 <= DRIVERHUB_SHM_MAX_FRAME_BYTES);
+            uint32_t nextSlot = 0;
+            if (doubleBuf && hdr->reserved[0] == 0x44485332u && hdr->reserved[2] == (uint32_t)copyBytes) {
+                nextSlot = (hdr->reserved[1] & 1u) ? 0u : 1u;
+            }
+            if (doubleBuf) {
+                memcpy(dst + (size_t)nextSlot * copyBytes, bgraStage.data(), copyBytes);
+                MemoryBarrier();
+            }
             InterlockedIncrement(&hdr->writeSeq);
             MemoryBarrier();
-            ConvertNv12ToBgra(yBase, uvBase, pAbs, pAbs, visW, visH, dst);
+            if (!doubleBuf) {
+                memcpy(dst, bgraStage.data(), copyBytes);
+            }
             hdr->active = 1;
             hdr->width = (uint32_t)visW;
             hdr->height = (uint32_t)visH;
@@ -383,6 +440,15 @@ struct DecoderPipeline {
             hdr->mirrorFlip = (uint32_t)InterlockedCompareExchange(&g_mirrorFlip, 0, 0);
             hdr->timestamp100ns = ptsUs * 10ULL;
             hdr->lastHeartbeatMs = GetTickCount64();
+            if (doubleBuf) {
+                hdr->reserved[0] = 0x44485332u;
+                hdr->reserved[1] = nextSlot;
+                hdr->reserved[2] = (uint32_t)copyBytes;
+            } else {
+                hdr->reserved[0] = 0;
+                hdr->reserved[1] = 0;
+                hdr->reserved[2] = 0;
+            }
             MemoryBarrier();
             InterlockedIncrement(&hdr->writeSeq);
         }
@@ -413,8 +479,12 @@ static DWORD WINAPI HeartbeatProc(LPVOID param) {
     return 0;
 }
 
-int main() {
+int main(int argc, char** argv) {
     _setmode(_fileno(stdin), _O_BINARY);
+    bool preserveOnStart = false;
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--preserve") == 0) preserveOnStart = true;
+    }
 
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
     if (FAILED(MFStartup(MF_VERSION))) {
@@ -423,7 +493,7 @@ int main() {
     }
 
     ShmWriter shm;
-    if (!shm.Open()) {
+    if (!shm.Open(preserveOnStart)) {
         MFShutdown();
         CoUninitialize();
         return 2;
@@ -449,7 +519,11 @@ int main() {
         HMODULE hMfSensor = LoadLibraryW(L"Mfsensorgroup.dll");
         if (hMfSensor) {
             auto pfnCreate = (FnMFCreateVCam)GetProcAddress(hMfSensor, "MFCreateVirtualCamera");
+            auto pfnSupported = (HRESULT(STDAPICALLTYPE*)(MFVirtualCameraType, BOOL*))GetProcAddress(hMfSensor, "MFIsVirtualCameraTypeSupported");
+            BOOL vcamSupported = -1;
+            if (pfnSupported) pfnSupported(MFVirtualCameraType_SoftwareCameraSource, &vcamSupported);
             if (pfnCreate) {
+                ULONGLONG t0 = GetTickCount64();
                 HRESULT hrV = pfnCreate(
                     MFVirtualCameraType_SoftwareCameraSource,
                     MFVirtualCameraLifetime_Session,
@@ -460,10 +534,13 @@ int main() {
                     0,
                     &mfVCam
                 );
+                ULONGLONG t1 = GetTickCount64();
                 if (SUCCEEDED(hrV) && mfVCam) {
                     HRESULT hrStart = mfVCam->Start(nullptr);
+                    ULONGLONG t2 = GetTickCount64();
                     if (FAILED(hrStart)) {
-                        fprintf(stderr, "MFVirtualCamera::Start failed: 0x%08X\n", (unsigned)hrStart);
+                        fprintf(stderr, "MFVirtualCamera::Start (pid=%lu sup=%d dtCreate=%llu dtStart=%llu) failed: 0x%08X\n",
+                            GetCurrentProcessId(), (int)vcamSupported, (unsigned long long)(t1 - t0), (unsigned long long)(t2 - t1), (unsigned)hrStart);
                         mfVCam->Release();
                         mfVCam = nullptr;
                     }
@@ -478,6 +555,7 @@ int main() {
     std::vector<uint8_t> payloadBuf;
     std::vector<uint8_t> combinedBuf;
 
+    bool skipStandbyOnExit = false;
     DriverHubPipeHeader hdr{};
     while (ReadExact(&hdr, sizeof(hdr))) {
         if (hdr.magic != DRIVERHUB_PIPE_MAGIC) break;
@@ -495,6 +573,10 @@ int main() {
             shm.Header()->mirrorFlip = (uint32_t)InterlockedCompareExchange(&g_mirrorFlip, 0, 0);
         }
 
+        if (hdr.flags & DRIVERHUB_FLAG_DETACH) {
+            skipStandbyOnExit = true;
+            break;
+        }
         if (hdr.flags & DRIVERHUB_FLAG_STOP) {
             shm.MarkStandby();
             continue;
@@ -533,7 +615,7 @@ int main() {
     }
 
     dec.Shutdown();
-    shm.Close();
+    shm.Close(!skipStandbyOnExit);
     MFShutdown();
     CoUninitialize();
     return 0;

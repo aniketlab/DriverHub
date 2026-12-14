@@ -11,6 +11,10 @@
 #include <wchar.h>
 #include <algorithm>
 #include <vector>
+#include <objidl.h>
+#include <gdiplus.h>
+
+#pragma comment(lib, "gdiplus.lib")
 
 #include "DriverHubPixelUtils.hpp"
 #include "DriverHubMfSource.hpp"
@@ -704,6 +708,17 @@ public:
         if (!ppv) return E_POINTER;
         if (pUnkOuter) return CLASS_E_NOAGGREGATION;
         if (m_isMfSource) {
+            if (riid == IID_IMFMediaSource || riid == IID_IMFMediaSourceEx ||
+                riid == __uuidof(IMFMediaSource2) ||
+                riid == IID_IMFMediaEventGenerator || riid == IID_IMFGetService ||
+                riid == __uuidof(IKsControl)) {
+                CMfVirtualSource* src = new CMfVirtualSource();
+                if (!src) return E_OUTOFMEMORY;
+                src->InitializeAttributes(nullptr);
+                HRESULT hr = src->QueryInterface(riid, ppv);
+                src->Release();
+                return hr;
+            }
             CMfVirtualActivate* act = new CMfVirtualActivate();
             if (!act) return E_OUTOFMEMORY;
             HRESULT hr = act->QueryInterface(riid, ppv);
