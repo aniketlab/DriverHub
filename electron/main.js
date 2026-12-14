@@ -39,10 +39,7 @@ import {
   connectWirelessMirror,
   disconnectWirelessMirror,
   setMirrorTransportPreference,
-  getMirrorTelemetry,
-  openMirrorUrl,
-  listMirrorApps,
-  launchMirrorApp
+  getMirrorTelemetry
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -825,18 +822,6 @@ function setupIpc() {
 
   ipcMain.handle('mirror:telemetry', async () => {
     return await getMirrorTelemetry();
-  });
-
-  ipcMain.handle('mirror:open-url', async (_event, url) => {
-    return await openMirrorUrl(url);
-  });
-
-  ipcMain.handle('mirror:list-apps', async () => {
-    return await listMirrorApps();
-  });
-
-  ipcMain.handle('mirror:launch-app', async (_event, payload) => {
-    return await launchMirrorApp(payload?.packageName, payload?.component || null);
   });
 
   ipcMain.handle('mirror:rec-start', async (event, options) => {
