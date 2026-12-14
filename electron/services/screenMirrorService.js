@@ -33,7 +33,15 @@ const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
 const SCRCPY_CACHE_DIR = path.join(APP_DATA_DIR, 'scrcpy');
 const CAPTURES_DIR = path.join(APP_DATA_DIR, 'captures');
+const VIRTUALCAM_INSTALL_DIR = path.join(APP_DATA_DIR, 'virtualcam');
 const MIRROR_STATE_FILE = path.join(APP_DATA_DIR, 'mirror_phone_state.json');
+const VIRTUALCAM_CLSID = '{73D6535A-68DD-4E68-96DE-696ECFDFA8AE}';
+const VIRTUALCAM_PIPE_MAGIC = 0x44484631;
+const VIRTUALCAM_FLAG_CONFIG = 1 << 0;
+const VIRTUALCAM_FLAG_KEY = 1 << 1;
+const VIRTUALCAM_FLAG_FLIP = 1 << 2;
+const VIRTUALCAM_FLAG_STOP = 1 << 3;
+const VIRTUALCAM_FLAG_HB = 1 << 4;
 const DRIVERHUB_MANIFEST_URL = 'https://raw.githubusercontent.com/aniketlab/DriverHub/master/electron/data/drivers_manifest.json';
 const GITHUB_SCRCPY_LATEST = 'https://api.github.com/repos/Genymobile/scrcpy/releases/latest';
 const FALLBACK_SCRCPY_URL = 'https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip';
@@ -335,6 +343,51 @@ function resolveScrcpyAssets() {
   return null;
 }
 
+function resolveVirtualCamAssets() {
+  const dirs = [
+    path.join(__dirname, '..', 'bin', 'virtualcam')
+  ];
+  if (process.resourcesPath) {
+    dirs.unshift(
+      path.join(process.resourcesPath, 'app.asar.unpacked', 'electron', 'bin', 'virtualcam'),
+      path.join(process.resourcesPath, 'electron', 'bin', 'virtualcam')
+    );
+  }
+  for (const dir of dirs) {
+    const dll64Path = path.join(dir, 'DriverHubVirtualCam64.dll');
+    const hostExePath = path.join(dir, 'DriverHubCamHost.exe');
+    if (fs.existsSync(dll64Path) && fs.existsSync(hostExePath)) {
+      const dll32Path = path.join(dir, 'DriverHubVirtualCam32.dll');
+      return {
+        dir,
+        dll64Path,
+        dll32Path: fs.existsSync(dll32Path) ? dll32Path : null,
+        hostExePath
+      };
+    }
+  }
+  return null;
+}
+
+function writeCamHostPacket(proc, flags, ptsUs = 0, data = null) {
+  if (!proc || proc.killed || !proc.stdin || !proc.stdin.writable) return false;
+  try {
+    const hdr = Buffer.allocUnsafe(24);
+    hdr.writeUInt32LE(VIRTUALCAM_PIPE_MAGIC, 0);
+    hdr.writeUInt32LE(data ? data.byteLength : 0, 4);
+    hdr.writeUInt32LE(flags >>> 0, 8);
+    hdr.writeUInt32LE(0, 12);
+    hdr.writeBigUInt64LE(BigInt(Math.max(0, Math.round(Number(ptsUs) || 0))), 16);
+    proc.stdin.write(hdr);
+    if (data && data.byteLength > 0) {
+      proc.stdin.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function readLocalScrcpyVersion(dirPath) {
   try {
     const verJson = path.join(dirPath, 'version.json');
@@ -594,7 +647,10 @@ function appendLog(line) {
 function emitMirrorState(sender) {
   if (sender && !sender.isDestroyed()) {
     try {
-      sender.send('mirror:state-changed', { ...mirrorSessionInfo });
+      sender.send('mirror:state-changed', {
+        ...mirrorSessionInfo,
+        virtualCamActive: Boolean(activeSession?.camHostProc && !activeSession.camHostProc.killed)
+      });
     } catch {}
   }
 }
@@ -918,6 +974,7 @@ export async function getScrcpyStatus() {
     capturesDir: CAPTURES_DIR,
     ...mirrorSessionInfo,
     ...transportSnapshot,
+    virtualCamActive: Boolean(activeSession?.camHostProc && !activeSession.camHostProc.killed),
     savedWireless: readSavedWirelessDevice(),
     refreshRateHz
   };
@@ -1000,6 +1057,9 @@ export async function startMirrorSession(options = {}, sender = null) {
     transport: adbCheck.transport || (isWirelessSerial(adbCheck.serial) ? 'wifi' : 'usb'),
     localPort: null,
     serverProc: null,
+    camHostProc: null,
+    camHostMirrorFlip: Boolean(options.mirrorFlip),
+    stopOnPhoneSleep: isCameraMode ? (options.stopOnPhoneSleep !== false) : false,
     videoSocket: null,
     audioSocket: null,
     controlSocket: null,
@@ -1174,6 +1234,30 @@ export async function startMirrorSession(options = {}, sender = null) {
     const serverProc = spawn(adb, serverArgs, { windowsHide: true });
     sessionObj.serverProc = serverProc;
     mirrorSessionInfo.pid = serverProc.pid || null;
+
+    if (isCameraMode && options.virtualCamEnabled !== false) {
+      try {
+        const vcamAssets = resolveVirtualCamAssets();
+        const vcamState = await getVirtualCamStatus();
+        if (vcamAssets?.hostExePath && vcamState.installed) {
+          const camHostProc = spawn(vcamAssets.hostExePath, [], {
+            cwd: vcamAssets.dir,
+            windowsHide: true,
+            stdio: ['pipe', 'ignore', 'ignore']
+          });
+          camHostProc.stdin?.on('error', () => {});
+          camHostProc.on('exit', () => {
+            if (sessionObj.camHostProc === camHostProc) {
+              sessionObj.camHostProc = null;
+            }
+          });
+          sessionObj.camHostProc = camHostProc;
+          appendLog(`Streaming camera feed to "DriverHub PhoneWebcam" Virtual Camera (${vcamState.scope === 'system' ? 'System' : 'User'}).`);
+        }
+      } catch (vcamErr) {
+        logMirrorDiag('VCAM', 'failed to spawn DriverHubCamHost.exe', { error: vcamErr?.message || String(vcamErr) });
+      }
+    }
 
     serverProc.stderr?.on('data', (chunk) => {
       const txt = chunk.toString().trim();
@@ -1363,6 +1447,12 @@ export async function startMirrorSession(options = {}, sender = null) {
         if (sessionObj.recorder) {
           sessionObj.recorder.onVideoFrame(frame);
         }
+        if (sessionObj.camHostProc) {
+          const vFlags = (frame.isConfig ? VIRTUALCAM_FLAG_CONFIG : 0)
+            | (frame.isKey ? VIRTUALCAM_FLAG_KEY : 0)
+            | (sessionObj.camHostMirrorFlip ? VIRTUALCAM_FLAG_FLIP : 0);
+          writeCamHostPacket(sessionObj.camHostProc, vFlags, frame.ptsUs, frame.data);
+        }
         if (sender && !sender.isDestroyed()) {
           try {
             sender.send('mirror:video-chunk', { ...frame, sourceMode });
@@ -1419,7 +1509,11 @@ export async function startMirrorSession(options = {}, sender = null) {
     // Non-invasive ADB session watchdog: polls local adb server (0 USB traffic) and only probes USB if stream silent >= 12s
     attachSessionHealthWatchdog(sessionObj, sender, !isCameraMode);
 
-    return { success: true, ...mirrorSessionInfo };
+    return {
+      success: true,
+      ...mirrorSessionInfo,
+      virtualCamActive: Boolean(sessionObj.camHostProc && !sessionObj.camHostProc.killed)
+    };
   } catch (err) {
     if (sessionObj.aborted || activeSession !== sessionObj) {
       return { success: false, cancelled: true, error: 'Screen Mirror stopped.' };
@@ -1742,6 +1836,26 @@ function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = fal
         }
       }
 
+      // Optional Screen-Lock / Sleep Guard for Phone Webcam so screen-off doesn't silently record unnoticed
+      if (sessionObj.sourceMode === 'camera' && sessionObj.stopOnPhoneSleep && sessionObj.serial) {
+        try {
+          const adb = getAdbPath();
+          const { stdout: pwrOut } = await execFilePromise(
+            adb,
+            ['-s', sessionObj.serial, 'shell', 'dumpsys power 2>/dev/null | grep -m1 mWakefulness='],
+            { timeout: 1700, windowsHide: true }
+          );
+          if (activeSession !== sessionObj || sessionObj.aborted) return;
+          if (/mWakefulness=(?:Asleep|Dozing)/i.test(String(pwrOut || ''))) {
+            const lockMsg = 'Phone screen locked — webcam stopped automatically (Sleep Guard).';
+            mirrorSessionInfo.lastError = lockMsg;
+            appendLog(lockMsg);
+            await stopMirrorSession(sender);
+            return;
+          }
+        } catch {}
+      }
+
       // Only probe over USB if video socket received zero bytes for >=12s (static screens reply in ~18ms; wedged adbd fails)
       if (checkVideoSilence && sessionObj.serial) {
         const now = Date.now();
@@ -1776,7 +1890,7 @@ function attachSessionHealthWatchdog(sessionObj, sender, checkVideoSilence = fal
     } finally {
       probing = false;
     }
-  }, 4000);
+  }, 2500);
 }
 
 /**
@@ -1834,6 +1948,26 @@ export async function stopMirrorSession(sender = null) {
           } catch {
             resolve();
           }
+        }));
+      }
+
+      // Shut down DriverHubCamHost cleanly first so Windows Virtual Camera switches immediately to Standby frame
+      if (session.camHostProc) {
+        try {
+          writeCamHostPacket(session.camHostProc, VIRTUALCAM_FLAG_STOP, 0, null);
+          session.camHostProc.stdin?.end();
+        } catch {}
+        const hostRef = session.camHostProc;
+        session.camHostProc = null;
+        cleanupTasks.push(new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            try { hostRef.kill(); } catch {}
+            resolve();
+          }, 260);
+          hostRef.once('exit', () => {
+            clearTimeout(timer);
+            resolve();
+          });
         }));
       }
 
@@ -1916,7 +2050,11 @@ export async function stopMirrorSession(sender = null) {
     mirrorSessionInfo.pid = null;
     mirrorSessionInfo.startedAt = null;
     emitMirrorState(targetSender);
-    return { success: true, ...mirrorSessionInfo };
+    return {
+      success: true,
+      ...mirrorSessionInfo,
+      virtualCamActive: false
+    };
   };
 
   pendingStopPromise = runStop();
@@ -3963,4 +4101,201 @@ export async function listPhoneCameras(options = {}) {
       error: formatFriendlyMirrorError(err, transport === 'wifi')
     };
   }
+}
+
+async function queryRegInprocServerPath(regKeyPath, viewFlag = null) {
+  try {
+    const args = ['query', regKeyPath, '/ve'];
+    if (viewFlag) args.push('/reg:' + viewFlag);
+    const { stdout } = await execFilePromise('reg.exe', args, { timeout: 2200, windowsHide: true });
+    const match = String(stdout || '').match(/REG_SZ\s+(.+)\s*$/mi);
+    return match ? match[1].trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function stageVirtualCamBinary(srcPath, destDir, fileName) {
+  if (!srcPath || !fs.existsSync(srcPath)) return null;
+  if (!fs.existsSync(destDir)) {
+    fs.mkdirSync(destDir, { recursive: true });
+  }
+  const destPath = path.join(destDir, fileName);
+
+  // Best-effort cleanup of stale renamed backups from prior locked upgrades
+  try {
+    for (const entry of fs.readdirSync(destDir)) {
+      if (entry.startsWith(`${fileName}.old.`)) {
+        try { fs.unlinkSync(path.join(destDir, entry)); } catch {}
+      }
+    }
+  } catch {}
+
+  try {
+    const srcStat = fs.statSync(srcPath);
+    if (fs.existsSync(destPath)) {
+      const dstStat = fs.statSync(destPath);
+      if (dstStat.size === srcStat.size && Math.abs(dstStat.mtimeMs - srcStat.mtimeMs) < 1500) {
+        return destPath;
+      }
+    }
+  } catch {}
+
+  try {
+    fs.copyFileSync(srcPath, destPath);
+    return destPath;
+  } catch {
+    // If Chrome/Zoom has the existing DLL mapped, rename it aside (allowed on Windows) and place updated DLL cleanly
+    try {
+      if (fs.existsSync(destPath)) {
+        fs.renameSync(destPath, path.join(destDir, `${fileName}.old.${Date.now()}`));
+      }
+      fs.copyFileSync(srcPath, destPath);
+      return destPath;
+    } catch {
+      return fs.existsSync(destPath) ? destPath : null;
+    }
+  }
+}
+
+export async function getVirtualCamStatus() {
+  const assets = resolveVirtualCamAssets();
+  const binariesReady = Boolean(assets?.dll64Path && assets?.hostExePath);
+
+  const [hklmPath, hkcuPath, wow64Path] = await Promise.all([
+    queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '64'),
+    queryRegInprocServerPath(`HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '64'),
+    queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '32')
+  ]);
+
+  const installedPath = hklmPath || hkcuPath || null;
+  const pathExists = Boolean(installedPath && fs.existsSync(installedPath));
+  const systemRegistered = Boolean(hklmPath && pathExists);
+  const userRegistered = Boolean(hkcuPath && pathExists);
+
+  let needsUpdate = false;
+  if (binariesReady && pathExists && installedPath) {
+    try {
+      const srcSz = fs.statSync(assets.dll64Path).size;
+      const dstSz = fs.statSync(installedPath).size;
+      needsUpdate = srcSz !== dstSz;
+    } catch {}
+  }
+
+  return {
+    binariesReady,
+    installed: systemRegistered || userRegistered,
+    scope: systemRegistered ? 'system' : (userRegistered ? 'user' : 'none'),
+    systemRegistered,
+    userRegistered,
+    system32Registered: Boolean(wow64Path && fs.existsSync(wow64Path)),
+    installedPath,
+    needsUpdate,
+    deviceName: 'DriverHub PhoneWebcam',
+    streamingToVirtualCam: Boolean(activeSession?.camHostProc && !activeSession.camHostProc.killed)
+  };
+}
+
+export async function installVirtualCamDriver() {
+  const assets = resolveVirtualCamAssets();
+  if (!assets?.dll64Path || !assets?.hostExePath) {
+    return {
+      success: false,
+      error: 'Virtual Camera native files are missing from Driver Hub installation.'
+    };
+  }
+
+  const staged64 = stageVirtualCamBinary(assets.dll64Path, VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam64.dll');
+  if (!staged64) {
+    return { success: false, error: 'Could not stage DriverHubVirtualCam64.dll into AppData.' };
+  }
+  const staged32 = assets.dll32Path
+    ? stageVirtualCamBinary(assets.dll32Path, VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam32.dll')
+    : null;
+
+  try {
+    // Runs DllRegisterServer: registers system-wide HKLM (removes HKCU dupe) if Admin, or cleanly HKCU if non-Admin
+    await execFilePromise('regsvr32.exe', ['/s', staged64], { timeout: 8000, windowsHide: true });
+    if (staged32) {
+      const sysWowRegsvr = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'regsvr32.exe');
+      if (fs.existsSync(sysWowRegsvr)) {
+        await execFilePromise(sysWowRegsvr, ['/s', staged32], { timeout: 8000, windowsHide: true }).catch(() => {});
+      }
+    }
+    const status = await getVirtualCamStatus();
+    if (!status.installed) {
+      return {
+        success: false,
+        ...status,
+        error: 'COM registration did not persist in Windows registry.'
+      };
+    }
+    appendLog(`Registered "${status.deviceName}" (${status.scope === 'system' ? 'System HKLM' : 'User HKCU'}).`);
+    return { success: true, ...status };
+  } catch (err) {
+    const status = await getVirtualCamStatus();
+    return {
+      success: false,
+      ...status,
+      error: err?.stderr?.trim() || err?.message || 'Could not register Virtual Camera DLL.'
+    };
+  }
+}
+
+export async function uninstallVirtualCamDriver() {
+  const status = await getVirtualCamStatus();
+  const staged64 = path.join(VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam64.dll');
+  const staged32 = path.join(VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam32.dll');
+  const target64 = fs.existsSync(staged64) ? staged64 : status.installedPath;
+
+  if (target64 && fs.existsSync(target64)) {
+    await execFilePromise('regsvr32.exe', ['/u', '/s', target64], { timeout: 6000, windowsHide: true }).catch(() => {});
+  }
+  if (fs.existsSync(staged32)) {
+    const sysWowRegsvr = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'regsvr32.exe');
+    if (fs.existsSync(sysWowRegsvr)) {
+      await execFilePromise(sysWowRegsvr, ['/u', '/s', staged32], { timeout: 6000, windowsHide: true }).catch(() => {});
+    }
+  }
+
+  // Fallback cleanup if DLL was deleted manually before unregistering
+  for (const key of [
+    `HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKCU\\Software\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`
+  ]) {
+    await execFilePromise('reg.exe', ['delete', key, '/f'], { timeout: 2500, windowsHide: true }).catch(() => {});
+  }
+
+  const nextStatus = await getVirtualCamStatus();
+  appendLog('Removed DriverHub PhoneWebcam Virtual Camera registration.');
+  return { success: !nextStatus.installed, ...nextStatus };
+}
+
+export function setWebcamMirrorFlip(enabled) {
+  const next = Boolean(enabled);
+  if (mirrorSessionInfo.options) {
+    mirrorSessionInfo.options.mirrorFlip = next;
+  }
+  if (activeSession && !activeSession.aborted) {
+    activeSession.camHostMirrorFlip = next;
+    if (activeSession.camHostProc) {
+      writeCamHostPacket(activeSession.camHostProc, VIRTUALCAM_FLAG_HB | (next ? VIRTUALCAM_FLAG_FLIP : 0), 0, null);
+    }
+  }
+  return { success: true, mirrorFlip: next };
+}
+
+export function setWebcamSleepGuard(enabled) {
+  const next = Boolean(enabled);
+  if (mirrorSessionInfo.options) {
+    mirrorSessionInfo.options.stopOnPhoneSleep = next;
+  }
+  if (activeSession && !activeSession.aborted && activeSession.sourceMode === 'camera') {
+    activeSession.stopOnPhoneSleep = next;
+  }
+  return { success: true, stopOnPhoneSleep: next };
 }

@@ -181,6 +181,16 @@ export function PhoneWebcamPage({
   const [cameraTorch, setCameraTorch] = useState(false);
   const [cameraMic, setCameraMic] = useState(true);
   const [monitorMicOnPc, setMonitorMicOnPc] = useState(false);
+  const [stopOnPhoneSleep, setStopOnPhoneSleep] = useState(true);
+  const [virtualCamEnabled, setVirtualCamEnabled] = useState(true);
+  const [vcamStatus, setVcamStatus] = useState({
+    binariesReady: false,
+    installed: false,
+    scope: 'none',
+    needsUpdate: false,
+    streamingToVirtualCam: false
+  });
+  const [isVcamBusy, setIsVcamBusy] = useState(false);
   const [copyShotsToClipboard, setCopyShotsToClipboard] = useState(true);
 
   const [isBusy, setIsBusy] = useState(false);
@@ -400,6 +410,10 @@ export function PhoneWebcamPage({
         const res = await window.electronAPI.getMirrorStatus();
         const normalized = normalizeWebcamMirrorStatus(res);
         if (normalized) setWebcamStatus(normalized);
+      }
+      if (window.electronAPI?.getVirtualCamStatus) {
+        const vcam = await window.electronAPI.getVirtualCamStatus();
+        if (vcam) setVcamStatus(vcam);
       }
     } catch {}
   }, []);
@@ -670,7 +684,9 @@ export function PhoneWebcamPage({
 
   useEffect(() => {
     resetScrollContainerImmediate(rightPanelScrollRef.current);
-    if (!isActive) {
+    if (isActive) {
+      void refreshStatus();
+    } else {
       setIsExpandedStage(false);
       setShowManualIp(false);
       setManualIpInput('');
@@ -680,7 +696,7 @@ export function PhoneWebcamPage({
         copyFeedbackTimerRef.current = null;
       }
     }
-  }, [isActive]);
+  }, [isActive, refreshStatus]);
 
   useEffect(() => {
     if (!webcamStatus.running || !webcamStatus.startedAt) {
@@ -734,6 +750,8 @@ export function PhoneWebcamPage({
     const nextMic = overrides.cameraMic ?? cameraMic;
     const nextMonitor = overrides.monitorMicOnPc ?? monitorMicOnPc;
     const nextFlip = overrides.mirrorFlip ?? mirrorFlip;
+    const nextSleepGuard = overrides.stopOnPhoneSleep ?? stopOnPhoneSleep;
+    const nextVirtualCam = overrides.virtualCamEnabled ?? (virtualCamEnabled && vcamStatus.installed);
 
     return {
       sourceMode: 'camera',
@@ -744,6 +762,8 @@ export function PhoneWebcamPage({
       cameraMic: nextMic,
       audioForward: Boolean(nextMic && nextMonitor),
       mirrorFlip: Boolean(nextFlip),
+      stopOnPhoneSleep: Boolean(nextSleepGuard),
+      virtualCamEnabled: Boolean(nextVirtualCam),
       popout: overrides.popout ?? (webcamStatus.mode === 'popout')
     };
   };
@@ -1135,6 +1155,72 @@ export function PhoneWebcamPage({
     }
   };
 
+  const handleToggleMirrorFlip = (val) => {
+    const next = Boolean(val);
+    haptic.tick();
+    setMirrorFlip(next);
+    window.electronAPI?.setWebcamMirrorFlip?.(next);
+  };
+
+  const handleToggleSleepGuard = (val) => {
+    const next = Boolean(val);
+    haptic.tick();
+    setStopOnPhoneSleep(next);
+    window.electronAPI?.setWebcamSleepGuard?.(next);
+  };
+
+  const handleInstallVirtualCam = async () => {
+    if (isVcamBusy) return;
+    haptic.tick();
+    setIsVcamBusy(true);
+    try {
+      const res = await window.electronAPI?.installVirtualCamDriver?.();
+      if (res) setVcamStatus(res);
+      if (res?.success) {
+        addLog?.('success', `Virtual Camera "${res.deviceName || 'DriverHub PhoneWebcam'}" enabled (${res.scope}).`);
+        onNotifyToast?.({
+          uniqueID: 'webcam-vcam-ok',
+          type: 'success',
+          body: 'DriverHub PhoneWebcam registered — restart any open Meet/Zoom tab once to select it'
+        });
+      } else {
+        onNotifyToast?.({
+          uniqueID: 'webcam-vcam-err',
+          type: 'warning',
+          body: res?.error || 'Could not register DriverHub PhoneWebcam.'
+        });
+      }
+    } finally {
+      setIsVcamBusy(false);
+    }
+  };
+
+  const handleUninstallVirtualCam = async () => {
+    if (isVcamBusy || webcamStatus.running) return;
+    haptic.tick();
+    setIsVcamBusy(true);
+    try {
+      const res = await window.electronAPI?.uninstallVirtualCamDriver?.();
+      if (res) setVcamStatus(res);
+      if (res?.success) {
+        addLog?.('info', 'DriverHub PhoneWebcam driver unregistered.');
+        onNotifyToast?.({
+          uniqueID: 'webcam-vcam-off',
+          type: 'info',
+          body: 'DriverHub PhoneWebcam removed from Windows cameras'
+        });
+      } else {
+        onNotifyToast?.({
+          uniqueID: 'webcam-vcam-err',
+          type: 'warning',
+          body: res?.error || 'Could not unregister Virtual Camera.'
+        });
+      }
+    } finally {
+      setIsVcamBusy(false);
+    }
+  };
+
   const handleEnableWireless = async () => {
     if (isWirelessBusy || recStatus?.active) return;
     haptic.tick();
@@ -1274,10 +1360,7 @@ export function PhoneWebcamPage({
       Icon: FlipHorizontal,
       active: mirrorFlip,
       disabled: false,
-      onClick: () => {
-        haptic.tick();
-        setMirrorFlip((v) => !v);
-      }
+      onClick: () => { handleToggleMirrorFlip(!mirrorFlip); }
     },
     {
       id: 'torch',
@@ -1330,7 +1413,7 @@ export function PhoneWebcamPage({
               )}
             </div>
             <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 truncate">
-              {t('webcam.subtitle', 'Android 12+ USB & Wi-Fi camera stream with mic, torch & MP4 capture')}
+              {t('webcam.subtitle', 'Use Android 12+ as a native Windows webcam for Meet, Zoom & Discord')}
             </p>
           </div>
 
@@ -1456,7 +1539,9 @@ export function PhoneWebcamPage({
                     <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', webcamStatus.running ? 'bg-emerald-500' : 'bg-neutral-400 dark:bg-neutral-600')} />
                     <span>
                       {webcamStatus.running
-                        ? (webcamStatus.mode === 'popout' ? 'Pop-Out' : 'Live')
+                        ? (webcamStatus.mode === 'popout'
+                          ? 'Pop-Out'
+                          : (webcamStatus.virtualCamActive ? 'VirtualCam · Live' : 'Live'))
                         : 'Idle'}
                     </span>
                     {webcamStatus.running && (
@@ -1562,11 +1647,11 @@ export function PhoneWebcamPage({
                         </div>
                         <p className="text-[11px] text-neutral-300/75 mt-1 leading-relaxed">
                           {webcamStatus.running
-                            ? 'Streaming in detached "Driver Hub — Phone Webcam" window for OBS, Zoom & Meet.'
+                            ? 'Streaming in detached "Driver Hub — Phone Webcam" window.'
                             : webcamStatus.displayMirrorActiveElsewhere
                               ? 'Screen Mirror is currently streaming under Tools -> Screen Mirror. Starting Webcam will switch cleanly.'
                               : isAdbReady
-                                ? 'Click Start Webcam above to stream live, or Pop Out for OBS Virtual Camera.'
+                                ? 'Click Start Webcam to stream here & output to "DriverHub PhoneWebcam" in Google Meet, Zoom & Discord.'
                                 : 'Plug USB with USB Debugging enabled, or connect wirelessly via IP on the right.'}
                         </p>
                       </div>
@@ -1778,6 +1863,99 @@ export function PhoneWebcamPage({
                     </div>
                   </div>
                 )}
+
+                {/* Windows Virtual Camera Card (Direct Google Meet / Zoom / Discord Integration) */}
+                <div className="dh-surface-card rounded-xl bg-white/85 dark:bg-[#19191b]/85 border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col gap-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 min-w-0">
+                      <MonitorPlay className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
+                        DriverHub PhoneWebcam
+                      </span>
+                    </div>
+                    {vcamStatus.installed ? (
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-md text-[10px] font-medium border shrink-0',
+                          webcamStatus.running && webcamStatus.virtualCamActive
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                            : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border-black/[0.08] dark:border-white/[0.08]'
+                        )}
+                      >
+                        {webcamStatus.running && webcamStatus.virtualCamActive
+                          ? 'Live Output'
+                          : (vcamStatus.scope === 'system' ? 'System Ready' : 'User Ready')}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isVcamBusy || !vcamStatus.binariesReady}
+                        onClick={() => { void handleInstallVirtualCam(); }}
+                        className="h-6 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-medium cursor-pointer disabled:opacity-45 transition-colors shrink-0 inline-flex items-center gap-1"
+                      >
+                        {isVcamBusy && <Loader2 className="w-3 h-3 animate-spin" />}
+                        <span>{isVcamBusy ? 'Enabling...' : 'Enable Driver'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {vcamStatus.installed ? (
+                    <>
+                      <div className="flex items-center justify-between gap-3 pt-0.5">
+                        <span className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] leading-snug">
+                          Select <strong className="font-medium text-neutral-800 dark:text-[#ededed]">DriverHub PhoneWebcam</strong> in Meet, Zoom &amp; Discord
+                        </span>
+                        <AdaptiveSwitch
+                          label="Stream to Virtual Camera"
+                          isLabelHidden
+                          size="sm"
+                          checked={virtualCamEnabled}
+                          value={virtualCamEnabled}
+                          disabled={webcamControlDisabled}
+                          onChange={(val) => {
+                            const next = Boolean(val);
+                            haptic.tick();
+                            setVirtualCamEnabled(next);
+                            if (webcamStatus.running && webcamStatus.mode !== 'popout') {
+                              void restartWebcamWithOptions({ virtualCamEnabled: next });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.05]">
+                        <span className="text-[10.5px] text-neutral-500 dark:text-[#85858b] truncate">
+                          {vcamStatus.needsUpdate ? 'Updated build ready' : 'Registered · Reopen Meet/Zoom once'}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {vcamStatus.needsUpdate && (
+                            <button
+                              type="button"
+                              disabled={isVcamBusy || webcamStatus.running}
+                              onClick={() => { void handleInstallVirtualCam(); }}
+                              className="h-5 px-2 rounded bg-emerald-600/15 hover:bg-emerald-600/25 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer disabled:opacity-40"
+                            >
+                              Update
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isVcamBusy || webcamStatus.running}
+                            onClick={() => { void handleUninstallVirtualCam(); }}
+                            className="h-5 px-2 rounded bg-black/[0.04] hover:bg-rose-500/12 dark:bg-white/[0.05] dark:hover:bg-rose-500/15 text-[10px] font-medium text-neutral-600 dark:text-[#a1a1a6] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40 transition-colors"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                      {vcamStatus.binariesReady
+                        ? 'Register our native Windows webcam driver so Google Meet, Zoom, Discord & Chrome see your phone directly.'
+                        : 'Virtual camera binaries not bundled in this build.'}
+                    </p>
+                  )}
+                </div>
 
                 {/* Connection Row (Independent USB / Wi-Fi Wireless ADB) */}
                 <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-2.5 overflow-visible">
@@ -2025,10 +2203,26 @@ export function PhoneWebcamPage({
                       size="sm"
                       checked={mirrorFlip}
                       value={mirrorFlip}
-                      onChange={(val) => {
-                        haptic.tick();
-                        setMirrorFlip(Boolean(val));
-                      }}
+                      onChange={(val) => { handleToggleMirrorFlip(val); }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Stop if phone locks</div>
+                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                        {stopOnPhoneSleep
+                          ? 'Auto-stop camera when phone screen sleeps (safe mode)'
+                          : 'Streams even with phone screen off to save OLED battery'}
+                      </div>
+                    </div>
+                    <AdaptiveSwitch
+                      label="Stop if phone locks"
+                      isLabelHidden
+                      size="sm"
+                      checked={stopOnPhoneSleep}
+                      value={stopOnPhoneSleep}
+                      onChange={(val) => { handleToggleSleepGuard(val); }}
                     />
                   </div>
 
@@ -2107,27 +2301,6 @@ export function PhoneWebcamPage({
                       }}
                     />
                   </div>
-                </div>
-
-                {/* Honest OBS Studio / Zoom / Meet Virtual Camera Guide Card */}
-                <div className="dh-surface-card rounded-xl bg-white/85 dark:bg-[#19191b]/85 border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                      <MonitorPlay className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>Use in Zoom, Meet &amp; Discord</span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isBusy || !webcamStatus.ready || !isAdbReady}
-                      onClick={() => { void handleToggleWebcam(true); }}
-                      className="h-6 px-2 rounded-md bg-emerald-600/12 hover:bg-emerald-600/20 border border-emerald-600/25 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer disabled:opacity-40 transition-colors shrink-0"
-                    >
-                      Launch Pop-Out
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] leading-relaxed">
-                    Windows does not create a virtual camera driver natively over ADB alone. Click <strong className="font-medium text-neutral-800 dark:text-[#ededed]">Launch Pop-Out</strong> (runs independently even when Driver Hub is minimized), then select <strong className="font-medium text-neutral-800 dark:text-[#ededed]">Window Capture -&gt; Driver Hub — Phone Webcam -&gt; Start Virtual Camera</strong> in OBS Studio.
-                  </p>
                 </div>
               </div>
             </div>

@@ -40,7 +40,12 @@ import {
   disconnectWirelessMirror,
   setMirrorTransportPreference,
   getMirrorTelemetry,
-  listPhoneCameras
+  listPhoneCameras,
+  getVirtualCamStatus,
+  installVirtualCamDriver,
+  uninstallVirtualCamDriver,
+  setWebcamMirrorFlip,
+  setWebcamSleepGuard
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -827,6 +832,26 @@ function setupIpc() {
 
   ipcMain.handle('mirror:list-cameras', async () => {
     return await listPhoneCameras();
+  });
+
+  ipcMain.handle('webcam:vcam-status', async () => {
+    return await getVirtualCamStatus();
+  });
+
+  ipcMain.handle('webcam:vcam-install', async () => {
+    return await installVirtualCamDriver();
+  });
+
+  ipcMain.handle('webcam:vcam-uninstall', async () => {
+    return await uninstallVirtualCamDriver();
+  });
+
+  ipcMain.handle('webcam:set-flip', (_event, enabled) => {
+    return setWebcamMirrorFlip(Boolean(enabled));
+  });
+
+  ipcMain.handle('webcam:set-sleep-guard', (_event, enabled) => {
+    return setWebcamSleepGuard(Boolean(enabled));
   });
 
   ipcMain.handle('mirror:rec-start', async (event, options) => {
