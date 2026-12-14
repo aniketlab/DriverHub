@@ -2,7 +2,9 @@
 #include <windows.h>
 #include <stdint.h>
 
-#define DRIVERHUB_SHM_NAME L"Local\\DriverHubPhoneWebcam_SHM_v1"
+#define DRIVERHUB_SHM_NAME_GLOBAL L"Global\\DriverHubPhoneWebcam_SHM_v2"
+#define DRIVERHUB_SHM_NAME_LOCAL  L"Local\\DriverHubPhoneWebcam_SHM_v2"
+#define DRIVERHUB_SHM_NAME DRIVERHUB_SHM_NAME_LOCAL
 #define DRIVERHUB_SHM_MAGIC 0x44485743u // 'DHWC'
 #define DRIVERHUB_SHM_VERSION 1u
 #define DRIVERHUB_SHM_MAX_W 3840u
@@ -41,7 +43,6 @@ struct DriverHubPipeHeader {
 };
 #pragma pack(pop)
 
-// Static sanity check: header is 64 bytes
 #ifdef __cplusplus
 static_assert(sizeof(DriverHubWebcamShmHeader) == 64, "DriverHubWebcamShmHeader must be 64 bytes");
 static_assert(sizeof(DriverHubPipeHeader) == 24, "DriverHubPipeHeader must be 24 bytes");

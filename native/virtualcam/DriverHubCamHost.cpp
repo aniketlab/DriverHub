@@ -5,6 +5,7 @@
 #include <mfidl.h>
 #include <mferror.h>
 #include <mftransform.h>
+#include <mfvirtualcamera.h>
 #include <codecapi.h>
 #include <wmcodecdsp.h>
 #include <io.h>
@@ -77,30 +78,48 @@ struct ShmWriter {
     BYTE* view = nullptr;
 
     bool Open() {
-        PSECURITY_DESCRIPTOR sd = nullptr;
-        SECURITY_ATTRIBUTES sa{};
-        sa.nLength = sizeof(sa);
-        sa.bInheritHandle = FALSE;
-        // Allow Everyone/Users read access + Low Mandatory Label so Chrome/Zoom utility processes open SHM cleanly even if running elevated
-        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            L"D:(A;;GR;;;WD)(A;;GR;;;AU)(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;LW)",
-            SDDL_REVISION_1, &sd, nullptr)) {
-            sa.lpSecurityDescriptor = sd;
-        }
-
         size_t totalSize = sizeof(DriverHubWebcamShmHeader) + DRIVERHUB_SHM_MAX_FRAME_BYTES;
         DWORD sizeHigh = (DWORD)((uint64_t)totalSize >> 32);
         DWORD sizeLow = (DWORD)(totalSize & 0xFFFFFFFFu);
 
-        handle = CreateFileMappingW(INVALID_HANDLE_VALUE, sd ? &sa : nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME);
-        if (sd) LocalFree(sd);
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        SECURITY_ATTRIBUTES sa{};
+        sa.nLength = sizeof(sa);
+        sa.bInheritHandle = FALSE;
+        // Allow Authenticated Users/Admin/System full access (prevents Admin<->User SHM lock); Everyone, AppPackages & LocalService read-only + Low Integrity
+        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;GA;;;AU)(A;;GA;;;BA)(A;;GA;;;SY)(A;;GR;;;WD)(A;;GR;;;AC)(A;;GR;;;LS)S:(ML;;NW;;;LW)",
+            SDDL_REVISION_1, &sd, nullptr)) {
+            sa.lpSecurityDescriptor = sd;
+            handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_GLOBAL);
+            if (!handle) {
+                handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+            }
+            LocalFree(sd);
+        }
+        // Fallback cleanly if custom SDDL / Global namespace failed under restricted account
+        if (!handle) {
+            fprintf(stderr, "SHM global/sd failed err=%lu\n", GetLastError());
+            handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+            if (!handle) fprintf(stderr, "SHM local null failed err=%lu\n", GetLastError());
+        }
         if (!handle) return false;
 
         view = (BYTE*)MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, totalSize);
         if (!view) {
+            fprintf(stderr, "SHM MapView1 failed err=%lu\n", GetLastError());
             CloseHandle(handle);
             handle = nullptr;
-            return false;
+            // Final fallback: recreate Local\ with default security if MapViewOfFile was rejected
+            handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
+            if (!handle) return false;
+            view = (BYTE*)MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, totalSize);
+            if (!view) {
+                fprintf(stderr, "SHM MapView2 failed err=%lu\n", GetLastError());
+                CloseHandle(handle);
+                handle = nullptr;
+                return false;
+            }
         }
 
         DriverHubWebcamShmHeader* hdr = Header();
@@ -421,6 +440,40 @@ int main() {
     HeartbeatCtx hbCtx{ &shm };
     HANDLE hbThread = CreateThread(nullptr, 0, HeartbeatProc, &hbCtx, 0, nullptr);
 
+    // On Windows 11 (22000+), also start MFCreateVirtualCamera so WhatsApp Desktop / Store apps & already-open Chrome hot-detect it!
+    IMFVirtualCamera* mfVCam = nullptr;
+    {
+        typedef HRESULT(STDAPICALLTYPE* FnMFCreateVCam)(
+            MFVirtualCameraType, MFVirtualCameraLifetime, MFVirtualCameraAccess,
+            LPCWSTR, LPCWSTR, const GUID*, ULONG, IMFVirtualCamera**);
+        HMODULE hMfSensor = LoadLibraryW(L"Mfsensorgroup.dll");
+        if (hMfSensor) {
+            auto pfnCreate = (FnMFCreateVCam)GetProcAddress(hMfSensor, "MFCreateVirtualCamera");
+            if (pfnCreate) {
+                HRESULT hrV = pfnCreate(
+                    MFVirtualCameraType_SoftwareCameraSource,
+                    MFVirtualCameraLifetime_Session,
+                    MFVirtualCameraAccess_CurrentUser,
+                    L"DriverHub PhoneWebcam (Win11)",
+                    L"{E4E1900A-C568-4A99-B251-FC62A7EB6462}",
+                    nullptr,
+                    0,
+                    &mfVCam
+                );
+                if (SUCCEEDED(hrV) && mfVCam) {
+                    HRESULT hrStart = mfVCam->Start(nullptr);
+                    if (FAILED(hrStart)) {
+                        fprintf(stderr, "MFVirtualCamera::Start failed: 0x%08X\n", (unsigned)hrStart);
+                        mfVCam->Release();
+                        mfVCam = nullptr;
+                    }
+                } else {
+                    fprintf(stderr, "MFCreateVirtualCamera failed: 0x%08X\n", (unsigned)hrV);
+                }
+            }
+        }
+    }
+
     std::vector<uint8_t> configCache;
     std::vector<uint8_t> payloadBuf;
     std::vector<uint8_t> combinedBuf;
@@ -468,6 +521,12 @@ int main() {
     }
 
     InterlockedExchange(&g_running, 0);
+    if (mfVCam) {
+        mfVCam->Stop();
+        mfVCam->Shutdown();
+        mfVCam->Release();
+        mfVCam = nullptr;
+    }
     if (hbThread) {
         WaitForSingleObject(hbThread, 2000);
         CloseHandle(hbThread);

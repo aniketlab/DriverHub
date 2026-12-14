@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import { getAdbExecutable } from './deviceActionService.js';
 import { setMonitorMirrorActive, checkConnectedDevices } from './monitorService.js';
 import { logMirrorDiag } from './mirrorLogger.js';
+import { isUserAdmin } from './settingsService.js';
 import {
   isWirelessSerial,
   parseAdbDevicesOutput,
@@ -33,9 +34,11 @@ const execFilePromise = util.promisify(execFile);
 const APP_DATA_DIR = path.join(os.homedir(), 'AppData', 'Local', 'DriverHub');
 const SCRCPY_CACHE_DIR = path.join(APP_DATA_DIR, 'scrcpy');
 const CAPTURES_DIR = path.join(APP_DATA_DIR, 'captures');
-const VIRTUALCAM_INSTALL_DIR = path.join(APP_DATA_DIR, 'virtualcam');
+const VIRTUALCAM_LEGACY_DIR = path.join(APP_DATA_DIR, 'virtualcam');
+const VIRTUALCAM_PROGRAMDATA_DIR = path.join(process.env.ProgramData || 'C:\\ProgramData', 'DriverHub', 'virtualcam');
 const MIRROR_STATE_FILE = path.join(APP_DATA_DIR, 'mirror_phone_state.json');
 const VIRTUALCAM_CLSID = '{73D6535A-68DD-4E68-96DE-696ECFDFA8AE}';
+const VIRTUALCAM_MF_CLSID = '{E4E1900A-C568-4A99-B251-FC62A7EB6462}';
 const VIRTUALCAM_PIPE_MAGIC = 0x44484631;
 const VIRTUALCAM_FLAG_CONFIG = 1 << 0;
 const VIRTUALCAM_FLAG_KEY = 1 << 1;
@@ -1238,7 +1241,16 @@ export async function startMirrorSession(options = {}, sender = null) {
     if (isCameraMode && options.virtualCamEnabled !== false) {
       try {
         const vcamAssets = resolveVirtualCamAssets();
-        const vcamState = await getVirtualCamStatus();
+        let vcamState = await getVirtualCamStatus();
+        if (
+          vcamAssets?.hostExePath
+          && vcamState.installed
+          && vcamState.needsUpdate
+          && (isUserAdmin() || !vcamState.systemRegistered)
+        ) {
+          await installVirtualCamDriver().catch(() => {});
+          vcamState = await getVirtualCamStatus();
+        }
         if (vcamAssets?.hostExePath && vcamState.installed) {
           const camHostProc = spawn(vcamAssets.hostExePath, [], {
             cwd: vcamAssets.dir,
@@ -4158,20 +4170,69 @@ function stageVirtualCamBinary(srcPath, destDir, fileName) {
   }
 }
 
+function isWindows11OrNewer() {
+  try {
+    const parts = os.release().split('.');
+    const build = parseInt(parts[2] || '0', 10);
+    return Number.isFinite(build) && build >= 22000;
+  } catch {
+    return false;
+  }
+}
+
+function resolveVirtualCamInstallDir() {
+  try {
+    if (!fs.existsSync(VIRTUALCAM_PROGRAMDATA_DIR)) {
+      fs.mkdirSync(VIRTUALCAM_PROGRAMDATA_DIR, { recursive: true });
+    }
+    const probeFile = path.join(VIRTUALCAM_PROGRAMDATA_DIR, `.write-test-${process.pid}`);
+    fs.writeFileSync(probeFile, '');
+    fs.unlinkSync(probeFile);
+    return VIRTUALCAM_PROGRAMDATA_DIR;
+  } catch {
+    return VIRTUALCAM_LEGACY_DIR;
+  }
+}
+
+async function grantVirtualCamDirectoryAcls(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return;
+  const grants = [
+    '*S-1-5-32-545:(OI)(CI)(RX)', // BUILTIN\Users
+    '*S-1-15-2-1:(OI)(CI)(RX)',   // ALL APPLICATION PACKAGES (WhatsApp / Store / Chrome sandbox)
+    '*S-1-15-2-2:(OI)(CI)(RX)',   // ALL RESTRICTED APPLICATION PACKAGES (Chrome LPAC)
+    '*S-1-5-19:(OI)(CI)(RX)'      // NT AUTHORITY\LOCAL SERVICE (Windows 11 FrameServer)
+  ];
+  try {
+    const args = [dirPath];
+    for (const g of grants) args.push('/grant', g);
+    await execFilePromise('icacls.exe', args, { timeout: 4000, windowsHide: true });
+  } catch {
+    for (const g of grants) {
+      await execFilePromise('icacls.exe', [dirPath, '/grant', g], { timeout: 2500, windowsHide: true }).catch(() => {});
+    }
+  }
+}
+
 export async function getVirtualCamStatus() {
   const assets = resolveVirtualCamAssets();
   const binariesReady = Boolean(assets?.dll64Path && assets?.hostExePath);
 
-  const [hklmPath, hkcuPath, wow64Path] = await Promise.all([
+  const [hklmPath, hkcuPath, wow64Path, mfHklmPath, mfHkcuPath] = await Promise.all([
     queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '64'),
     queryRegInprocServerPath(`HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '64'),
-    queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '32')
+    queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_CLSID}\\InprocServer32`, '32'),
+    queryRegInprocServerPath(`HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_MF_CLSID}\\InprocServer32`, '64'),
+    queryRegInprocServerPath(`HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_MF_CLSID}\\InprocServer32`, '64')
   ]);
 
   const installedPath = hklmPath || hkcuPath || null;
   const pathExists = Boolean(installedPath && fs.existsSync(installedPath));
   const systemRegistered = Boolean(hklmPath && pathExists);
   const userRegistered = Boolean(hkcuPath && pathExists);
+  const mfSystemRegistered = Boolean(mfHklmPath && fs.existsSync(mfHklmPath));
+  const mfUserRegistered = Boolean(mfHkcuPath && fs.existsSync(mfHkcuPath));
+  const win11 = isWindows11OrNewer();
+  const admin = isUserAdmin();
 
   let needsUpdate = false;
   if (binariesReady && pathExists && installedPath) {
@@ -4180,6 +4241,18 @@ export async function getVirtualCamStatus() {
       const dstSz = fs.statSync(installedPath).size;
       needsUpdate = srcSz !== dstSz;
     } catch {}
+
+    if (!needsUpdate) {
+      const preferredDir = path.normalize(resolveVirtualCamInstallDir()).toLowerCase();
+      const actualDir = path.normalize(path.dirname(installedPath)).toLowerCase();
+      if (actualDir !== preferredDir) {
+        needsUpdate = true;
+      }
+    }
+
+    if (!needsUpdate && admin && win11 && !mfSystemRegistered) {
+      needsUpdate = true;
+    }
   }
 
   return {
@@ -4189,9 +4262,13 @@ export async function getVirtualCamStatus() {
     systemRegistered,
     userRegistered,
     system32Registered: Boolean(wow64Path && fs.existsSync(wow64Path)),
+    mfReady: mfSystemRegistered,
+    mfUserRegistered,
+    win11MfSupported: win11,
+    isAdmin: admin,
     installedPath,
     needsUpdate,
-    deviceName: 'DriverHub PhoneWebcam',
+    deviceName: mfSystemRegistered && win11 ? 'DriverHub PhoneWebcam (Win11)' : 'DriverHub PhoneWebcam',
     streamingToVirtualCam: Boolean(activeSession?.camHostProc && !activeSession.camHostProc.killed)
   };
 }
@@ -4205,16 +4282,19 @@ export async function installVirtualCamDriver() {
     };
   }
 
-  const staged64 = stageVirtualCamBinary(assets.dll64Path, VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam64.dll');
+  const installDir = resolveVirtualCamInstallDir();
+  const staged64 = stageVirtualCamBinary(assets.dll64Path, installDir, 'DriverHubVirtualCam64.dll');
   if (!staged64) {
-    return { success: false, error: 'Could not stage DriverHubVirtualCam64.dll into AppData.' };
+    return { success: false, error: `Could not stage DriverHubVirtualCam64.dll into ${installDir}.` };
   }
   const staged32 = assets.dll32Path
-    ? stageVirtualCamBinary(assets.dll32Path, VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam32.dll')
+    ? stageVirtualCamBinary(assets.dll32Path, installDir, 'DriverHubVirtualCam32.dll')
     : null;
 
+  await grantVirtualCamDirectoryAcls(installDir);
+
   try {
-    // Runs DllRegisterServer: registers system-wide HKLM (removes HKCU dupe) if Admin, or cleanly HKCU if non-Admin
+    // Runs DllRegisterServer: registers system-wide HKLM (DirectShow + Win11 MF FrameServer, removing HKCU dupes) if Admin, or cleanly HKCU if non-Admin
     await execFilePromise('regsvr32.exe', ['/s', staged64], { timeout: 8000, windowsHide: true });
     if (staged32) {
       const sysWowRegsvr = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'regsvr32.exe');
@@ -4222,6 +4302,16 @@ export async function installVirtualCamDriver() {
         await execFilePromise(sysWowRegsvr, ['/s', staged32], { timeout: 8000, windowsHide: true }).catch(() => {});
       }
     }
+
+    if (path.normalize(installDir).toLowerCase() !== path.normalize(VIRTUALCAM_LEGACY_DIR).toLowerCase()) {
+      for (const oldName of ['DriverHubVirtualCam64.dll', 'DriverHubVirtualCam32.dll']) {
+        try {
+          const legacyFile = path.join(VIRTUALCAM_LEGACY_DIR, oldName);
+          if (fs.existsSync(legacyFile)) fs.unlinkSync(legacyFile);
+        } catch {}
+      }
+    }
+
     const status = await getVirtualCamStatus();
     if (!status.installed) {
       return {
@@ -4230,7 +4320,8 @@ export async function installVirtualCamDriver() {
         error: 'COM registration did not persist in Windows registry.'
       };
     }
-    appendLog(`Registered "${status.deviceName}" (${status.scope === 'system' ? 'System HKLM' : 'User HKCU'}).`);
+    const modeNote = status.mfReady ? 'System HKLM + Win11 FrameServer' : (status.scope === 'system' ? 'System HKLM' : 'User HKCU');
+    appendLog(`Registered "${status.deviceName}" (${modeNote}).`);
     return { success: true, ...status };
   } catch (err) {
     const status = await getVirtualCamStatus();
@@ -4244,30 +4335,51 @@ export async function installVirtualCamDriver() {
 
 export async function uninstallVirtualCamDriver() {
   const status = await getVirtualCamStatus();
-  const staged64 = path.join(VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam64.dll');
-  const staged32 = path.join(VIRTUALCAM_INSTALL_DIR, 'DriverHubVirtualCam32.dll');
-  const target64 = fs.existsSync(staged64) ? staged64 : status.installedPath;
+  const sysWowRegsvr = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'regsvr32.exe');
 
-  if (target64 && fs.existsSync(target64)) {
-    await execFilePromise('regsvr32.exe', ['/u', '/s', target64], { timeout: 6000, windowsHide: true }).catch(() => {});
+  const candidate64 = Array.from(new Set([
+    path.join(VIRTUALCAM_PROGRAMDATA_DIR, 'DriverHubVirtualCam64.dll'),
+    path.join(VIRTUALCAM_LEGACY_DIR, 'DriverHubVirtualCam64.dll'),
+    status.installedPath
+  ].filter(Boolean)));
+
+  for (const dll64 of candidate64) {
+    if (fs.existsSync(dll64)) {
+      await execFilePromise('regsvr32.exe', ['/u', '/s', dll64], { timeout: 6000, windowsHide: true }).catch(() => {});
+    }
   }
-  if (fs.existsSync(staged32)) {
-    const sysWowRegsvr = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'regsvr32.exe');
-    if (fs.existsSync(sysWowRegsvr)) {
-      await execFilePromise(sysWowRegsvr, ['/u', '/s', staged32], { timeout: 6000, windowsHide: true }).catch(() => {});
+
+  if (fs.existsSync(sysWowRegsvr)) {
+    for (const dir of [VIRTUALCAM_PROGRAMDATA_DIR, VIRTUALCAM_LEGACY_DIR]) {
+      const dll32 = path.join(dir, 'DriverHubVirtualCam32.dll');
+      if (fs.existsSync(dll32)) {
+        await execFilePromise(sysWowRegsvr, ['/u', '/s', dll32], { timeout: 6000, windowsHide: true }).catch(() => {});
+      }
     }
   }
 
   // Fallback cleanup if DLL was deleted manually before unregistering
   for (const key of [
     `HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKCU\\Software\\Classes\\CLSID\\${VIRTUALCAM_MF_CLSID}`,
     `HKCU\\Software\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`,
     `HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\CLSID\\${VIRTUALCAM_MF_CLSID}`,
     `HKLM\\SOFTWARE\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`,
     `HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_CLSID}`,
+    `HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\${VIRTUALCAM_MF_CLSID}`,
     `HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\${VIRTUALCAM_CLSID}`
   ]) {
     await execFilePromise('reg.exe', ['delete', key, '/f'], { timeout: 2500, windowsHide: true }).catch(() => {});
+  }
+
+  for (const dir of [VIRTUALCAM_PROGRAMDATA_DIR, VIRTUALCAM_LEGACY_DIR]) {
+    for (const fileName of ['DriverHubVirtualCam64.dll', 'DriverHubVirtualCam32.dll']) {
+      try {
+        const f = path.join(dir, fileName);
+        if (fs.existsSync(f)) fs.unlinkSync(f);
+      } catch {}
+    }
   }
 
   const nextStatus = await getVirtualCamStatus();

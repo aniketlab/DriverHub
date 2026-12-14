@@ -20,7 +20,7 @@ if errorlevel 1 ( endlocal & exit /b 1 )
 cl /nologo /O2 /MT /EHsc /W3 /DUNICODE /D_UNICODE /Fo:"%TEMP%\dh_vcam64.obj" "%SRC%DriverHubVirtualCam.cpp" /LD ^
    /Fe:"%OUT%\DriverHubVirtualCam64.dll" ^
    /link /IMPLIB:"%TEMP%\dh_vcam64.lib" /DEF:"%SRC%DriverHubVirtualCam.def" ^
-   ole32.lib oleaut32.lib advapi32.lib user32.lib gdi32.lib strmiids.lib winmm.lib
+   ole32.lib oleaut32.lib advapi32.lib user32.lib gdi32.lib strmiids.lib winmm.lib mfplat.lib mf.lib mfuuid.lib
 if errorlevel 1 ( endlocal & exit /b 1 )
 cl /nologo /O2 /MT /EHsc /W3 /DUNICODE /D_UNICODE /Fo:"%TEMP%\dh_camhost.obj" "%SRC%DriverHubCamHost.cpp" ^
    /Fe:"%OUT%\DriverHubCamHost.exe" ^
@@ -35,6 +35,6 @@ if errorlevel 1 ( endlocal & exit /b 1 )
 cl /nologo /O2 /MT /EHsc /W3 /DUNICODE /D_UNICODE /Fo:"%TEMP%\dh_vcam32.obj" "%SRC%DriverHubVirtualCam.cpp" /LD ^
    /Fe:"%OUT%\DriverHubVirtualCam32.dll" ^
    /link /IMPLIB:"%TEMP%\dh_vcam32.lib" /DEF:"%SRC%DriverHubVirtualCam.def" ^
-   ole32.lib oleaut32.lib advapi32.lib user32.lib gdi32.lib strmiids.lib winmm.lib
+   ole32.lib oleaut32.lib advapi32.lib user32.lib gdi32.lib strmiids.lib winmm.lib mfplat.lib mf.lib mfuuid.lib
 set "ERR=%errorlevel%"
 endlocal & exit /b %ERR%

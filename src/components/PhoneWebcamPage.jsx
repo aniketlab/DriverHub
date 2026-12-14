@@ -1177,11 +1177,13 @@ export function PhoneWebcamPage({
       const res = await window.electronAPI?.installVirtualCamDriver?.();
       if (res) setVcamStatus(res);
       if (res?.success) {
-        addLog?.('success', `Virtual Camera "${res.deviceName || 'DriverHub PhoneWebcam'}" enabled (${res.scope}).`);
+        addLog?.('success', `Virtual Camera "${res.deviceName || 'DriverHub PhoneWebcam'}" enabled (${res.mfReady ? 'Win11 FrameServer + DirectShow' : res.scope}).`);
         onNotifyToast?.({
           uniqueID: 'webcam-vcam-ok',
           type: 'success',
-          body: 'DriverHub PhoneWebcam registered — restart any open Meet/Zoom tab once to select it'
+          body: res.mfReady
+            ? `${res.deviceName || 'DriverHub PhoneWebcam (Win11)'} ready — selectable in WhatsApp, Google Meet, Zoom & Discord`
+            : 'DriverHub PhoneWebcam registered — restart any open Chrome/Meet or Zoom window once to select it'
         });
       } else {
         onNotifyToast?.({
@@ -1884,7 +1886,9 @@ export function PhoneWebcamPage({
                       >
                         {webcamStatus.running && webcamStatus.virtualCamActive
                           ? 'Live Output'
-                          : (vcamStatus.scope === 'system' ? 'System Ready' : 'User Ready')}
+                          : (vcamStatus.mfReady && vcamStatus.win11MfSupported
+                              ? 'Win11 Ready'
+                              : (vcamStatus.scope === 'system' ? 'System Ready' : 'User Ready'))}
                       </span>
                     ) : (
                       <button
@@ -1903,7 +1907,11 @@ export function PhoneWebcamPage({
                     <>
                       <div className="flex items-center justify-between gap-3 pt-0.5">
                         <span className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] leading-snug">
-                          Select <strong className="font-medium text-neutral-800 dark:text-[#ededed]">DriverHub PhoneWebcam</strong> in Meet, Zoom &amp; Discord
+                          Select{' '}
+                          <strong className="font-medium text-neutral-800 dark:text-[#ededed]">
+                            {vcamStatus.deviceName || 'DriverHub PhoneWebcam'}
+                          </strong>{' '}
+                          in {vcamStatus.mfReady ? 'WhatsApp, Meet, Zoom & Discord' : 'Meet, Zoom & Discord'}
                         </span>
                         <AdaptiveSwitch
                           label="Stream to Virtual Camera"
@@ -1924,7 +1932,13 @@ export function PhoneWebcamPage({
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.05]">
                         <span className="text-[10.5px] text-neutral-500 dark:text-[#85858b] truncate">
-                          {vcamStatus.needsUpdate ? 'Updated build ready' : 'Registered · Reopen Meet/Zoom once'}
+                          {vcamStatus.needsUpdate
+                            ? 'Updated build ready — click Update'
+                            : (vcamStatus.mfReady
+                                ? 'WhatsApp, Meet & Zoom ready'
+                                : (vcamStatus.win11MfSupported && !vcamStatus.isAdmin
+                                    ? 'Reopen Chrome once · Run Admin for WhatsApp'
+                                    : 'Registered · Reopen Chrome/Zoom once'))}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {vcamStatus.needsUpdate && (
@@ -1951,7 +1965,7 @@ export function PhoneWebcamPage({
                   ) : (
                     <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
                       {vcamStatus.binariesReady
-                        ? 'Register our native Windows webcam driver so Google Meet, Zoom, Discord & Chrome see your phone directly.'
+                        ? 'Register our native Windows webcam driver so WhatsApp, Google Meet, Zoom & Chrome see your phone directly.'
                         : 'Virtual camera binaries not bundled in this build.'}
                     </p>
                   )}
