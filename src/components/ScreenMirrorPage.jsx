@@ -1607,11 +1607,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     : (hudPrimaryTempC ?? 0) >= 38 || telemetry?.thermal?.statusCode === 1
       ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
       : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20';
-  const hudFpsDisplay = embeddedLive && liveFps >= 3
-    ? `${liveFps} FPS`
-    : activeHz
-      ? `${activeHz} Hz`
-      : 'Idle';
+  const hudFpsDisplay = embeddedLive
+    ? (liveFps >= 3 ? `${liveFps} FPS` : (activeHz ? `${activeHz} Hz` : 'Live'))
+    : (activeHz ? `${activeHz} Hz` : 'Idle');
   const hudWattsDisplay = Number.isFinite(telemetry?.battery?.watts)
     ? `${telemetry.battery.watts > 0 ? '+' : ''}${telemetry.battery.watts.toFixed(1)}W`
     : (Number.isFinite(telemetry?.battery?.level) ? `${telemetry.battery.level}%` : null);
@@ -1846,6 +1844,43 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </div>
             </div>
 
+            {/* Detached Live Telemetry HUD Strip Above Bezel (never clips or blocks phone display) */}
+            {showTelemetryHud && isAdbReady && (
+              <div className="shrink-0 flex items-center justify-center">
+                <div
+                  aria-label="Live telemetry HUD"
+                  className="max-w-full px-3 py-1 rounded-full bg-neutral-900/90 dark:bg-black/75 border border-black/10 dark:border-white/15 shadow-sm inline-flex items-center gap-2 text-[11px] font-mono tabular-nums text-white/95 whitespace-nowrap overflow-hidden"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <span>{hudFpsDisplay}</span>
+                  {hudPrimaryTempC !== null && (
+                    <>
+                      <span className="text-white/35">·</span>
+                      <span className={hudTempTone}>{hudPrimaryTempC.toFixed(1)}°C</span>
+                    </>
+                  )}
+                  {hudWattsDisplay && (
+                    <>
+                      <span className="text-white/35">·</span>
+                      <span>{hudWattsDisplay}</span>
+                    </>
+                  )}
+                  {Number.isFinite(telemetry?.ram?.usedGb) && Number.isFinite(telemetry?.ram?.totalGb) && (
+                    <>
+                      <span className="text-white/35">·</span>
+                      <span className="text-white/80">{telemetry.ram.usedGb}/{telemetry.ram.totalGb} GB</span>
+                    </>
+                  )}
+                  {telemetry?.foreground?.appLabel && (isExpandedStage || isLandscape) && (
+                    <>
+                      <span className="text-white/35">·</span>
+                      <span className="text-emerald-300 truncate max-w-[140px]">{telemetry.foreground.appLabel}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Interactive Phone Display Bezel — Dynamically Adapts to Window & Device Ratio */}
             <div ref={stageRef} className="flex-1 min-h-0 flex items-center justify-center py-0.5 overflow-hidden">
               <div
@@ -1872,39 +1907,6 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     embeddedLive ? 'cursor-pointer block' : 'hidden'
                   )}
                 />
-
-                {/* Live Corner Telemetry HUD Overlay (pointer-events-none, non-intrusive) */}
-                {showTelemetryHud && isAdbReady && (embeddedLive || !capturedPreview?.dataUrl) && (
-                  <div
-                    aria-label="Live telemetry HUD"
-                    className="absolute top-2.5 left-2.5 z-[15] max-w-[calc(100%-20px)] px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 shadow-md pointer-events-none inline-flex items-center gap-1 text-[9.5px] font-mono tabular-nums text-white/95 whitespace-nowrap truncate"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                    <span>{hudFpsDisplay}</span>
-                    {hudPrimaryTempC !== null && (
-                      <>
-                        <span className="text-white/35">·</span>
-                        <span className={hudTempTone}>{hudPrimaryTempC.toFixed(1)}°C</span>
-                      </>
-                    )}
-                    {hudWattsDisplay && (
-                      <>
-                        <span className="text-white/35">·</span>
-                        <span>{hudWattsDisplay}</span>
-                      </>
-                    )}
-                    {Number.isFinite(telemetry?.ram?.percent) && (
-                      <>
-                        <span className="text-white/35">·</span>
-                        <span className="text-white/80">
-                          {(isExpandedStage || isLandscape) && Number.isFinite(telemetry?.ram?.usedGb) && Number.isFinite(telemetry?.ram?.totalGb)
-                            ? `${telemetry.ram.usedGb}/${telemetry.ram.totalGb}G`
-                            : `${telemetry.ram.percent}%`}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
 
                 {/* Connecting Overlay While First Keyframe Arrives */}
                 {embeddedLive && !hasRenderedFrame && (
@@ -2268,7 +2270,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
           {/* RIGHT PANEL: CONTROLS & TELEMETRY SEGMENTED WORKSPACE */}
           <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border flex flex-col overflow-hidden">
-            <div className="shrink-0 px-5 pt-3.5 pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 overflow-visible">
+            <div className="shrink-0 px-4 pt-3 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 overflow-visible">
               <AdaptiveTabs
                 ariaLabel="Mirror workspace sections"
                 value={rightTab}
@@ -2284,7 +2286,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               />
 
               <CleanTooltip
-                content={showTelemetryHud ? 'Hide corner HUD on mirror screen' : 'Pin compact telemetry HUD on mirror screen'}
+                content={showTelemetryHud ? 'Hide live HUD strip above bezel' : 'Show compact telemetry HUD strip above bezel'}
                 placement="below"
               >
                 <button
@@ -2308,8 +2310,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               </CleanTooltip>
             </div>
 
-            <div ref={rightPanelScrollRef} className="flex-1 min-h-0 p-5 pt-4 overflow-y-auto custom-scrollbar-slim">
-            <div data-scroll-spring className="flex flex-col gap-4">
+            <div ref={rightPanelScrollRef} className="flex-1 min-h-0 p-4 pt-3 overflow-y-auto overflow-x-hidden custom-scrollbar-slim">
+            <div data-scroll-spring className="w-full min-w-0 flex flex-col gap-3">
             {dropStatus?.active && (
               <div className="dh-surface-card rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
@@ -2424,18 +2426,18 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             )}
 
             {rightTab === 'telemetry' ? (
-              <div className="flex flex-col gap-3.5">
-                <div className="pb-3.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 overflow-visible">
+              <div className="flex flex-col gap-2 min-w-0">
+                <div className="pb-2.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 overflow-visible">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                      Corner Telemetry HUD
+                      Telemetry HUD Strip
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">
-                      Show compact live metrics on the phone display bezel
+                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5 leading-snug">
+                      Live FPS, temp, power &amp; RAM above mirror bezel
                     </div>
                   </div>
                   <AdaptiveSwitch
-                    label="Corner Telemetry HUD"
+                    label="Telemetry HUD Strip"
                     isLabelHidden
                     size="sm"
                     checked={showTelemetryHud}
@@ -2464,12 +2466,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 ) : (
                   <>
                     {/* Foreground App + Stream FPS/Hz Card */}
-                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex items-center justify-between gap-3 min-w-0">
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-2.5 px-3 flex items-center justify-between gap-3 min-w-0">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10.5px] font-medium text-neutral-500 dark:text-[#85858b]">
+                        <div className="text-[10px] font-medium text-neutral-500 dark:text-[#85858b]">
                           Foreground app
                         </div>
-                        <div className="text-sm font-semibold text-neutral-900 dark:text-[#ededed] truncate mt-0.5">
+                        <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate mt-0.5">
                           {telemetry?.foreground?.appLabel || (isTelemetryLoading ? 'Reading device...' : 'Idle / Home')}
                         </div>
                         <div
@@ -2482,78 +2484,78 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <div className="text-sm font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
-                          {embeddedLive && liveFps >= 3 ? `${liveFps} FPS` : (activeHz ? `${activeHz} Hz` : 'Idle')}
+                        <div className="text-xs font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {hudFpsDisplay}
                         </div>
                         <div className="text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b] mt-0.5">
-                          {embeddedLive && activeHz ? `${activeHz} Hz panel` : (activeTransport === 'wifi' ? 'Wi-Fi ADB' : 'USB ADB')}
+                          {embeddedLive && activeHz ? `${activeHz} Hz` : (activeTransport === 'wifi' ? 'Wi-Fi ADB' : 'USB ADB')}
                         </div>
                       </div>
                     </div>
 
-                    {/* Twin Hardware Metric Cards: Thermals + Power Draw */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col justify-between gap-2 min-w-0">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
-                            <Thermometer className="w-3.5 h-3.5 shrink-0" />
-                            <span>Thermals</span>
-                          </span>
-                          <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0', telemetryTempTone)}>
-                            {telemetry?.thermal?.statusLabel && telemetry.thermal.statusLabel !== 'Unknown'
-                              ? telemetry.thermal.statusLabel
-                              : (hudPrimaryTempC !== null ? (hudPrimaryTempC >= 42 ? 'Warm' : 'Cool') : '--')}
-                          </span>
-                        </div>
-
-                        <div className="text-lg font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
+                    {/* Full-Width Thermals Card */}
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-2.5 px-3 flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
+                          <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                          <span>Thermals</span>
+                        </span>
+                        <span className={cn('px-2 py-0.5 rounded text-[10px] font-medium border shrink-0', telemetryTempTone)}>
+                          {telemetry?.thermal?.statusLabel && telemetry.thermal.statusLabel !== 'Unknown'
+                            ? telemetry.thermal.statusLabel
+                            : (hudPrimaryTempC !== null ? (hudPrimaryTempC >= 42 ? 'Warm' : 'Cool') : '--')}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2 min-w-0">
+                        <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
                           {hudPrimaryTempC !== null ? `${hudPrimaryTempC.toFixed(1)}°C` : '--'}
-                        </div>
-
-                        <div className="text-[10px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] truncate">
+                        </span>
+                        <span className="text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] whitespace-nowrap">
                           {Number.isFinite(telemetry?.battery?.tempC)
                             ? `Batt ${telemetry.battery.tempC.toFixed(1)}°`
                             : 'Batt --'}
                           {Number.isFinite(peakTempC) ? ` · Peak ${peakTempC.toFixed(1)}°` : ''}
-                        </div>
+                        </span>
                       </div>
+                    </div>
 
-                      <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col justify-between gap-2 min-w-0">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
-                            <Zap className="w-3.5 h-3.5 shrink-0" />
-                            <span>Power</span>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.08] shrink-0">
-                            {telemetry?.battery?.status || '--'}
-                          </span>
-                        </div>
-
-                        <div className="text-lg font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
+                    {/* Full-Width Power Card */}
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-2.5 px-3 flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
+                          <Zap className="w-3.5 h-3.5 shrink-0" />
+                          <span>Power</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.08] shrink-0 whitespace-nowrap">
+                          {telemetry?.battery?.status || '--'}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2 min-w-0">
+                        <span className="text-base font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
                           {Number.isFinite(telemetry?.battery?.watts)
                             ? `${telemetry.battery.watts > 0 ? '+' : ''}${telemetry.battery.watts.toFixed(1)} W`
                             : (Number.isFinite(telemetry?.battery?.level) ? `${telemetry.battery.level}%` : '--')}
-                        </div>
-
-                        <div className="text-[10.5px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] truncate">
+                        </span>
+                        <span className="text-[11px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] whitespace-nowrap">
                           {Number.isFinite(telemetry?.battery?.currentMa)
                             ? `${telemetry.battery.currentMa > 0 ? '+' : ''}${telemetry.battery.currentMa} mA`
                             : (telemetry?.battery?.voltageMv ? `${(telemetry.battery.voltageMv / 1000).toFixed(2)} V` : 'Live draw')}
                           {Number.isFinite(telemetry?.battery?.level)
                             ? ` · ${telemetry.battery.level}%`
                             : ''}
-                        </div>
+                          {telemetry?.battery?.powerSource ? ` · ${telemetry.battery.powerSource}` : ''}
+                        </span>
                       </div>
                     </div>
 
-                    {/* System RAM Card */}
-                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-800 dark:text-[#ededed]">
+                    {/* System RAM Card (single-line value, zero wrap) */}
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-2.5 px-3 flex flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] shrink-0">
                           <Cpu className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
-                          <span>System Memory</span>
+                          <span>Memory</span>
                         </span>
-                        <span className="text-xs font-mono tabular-nums text-neutral-700 dark:text-[#d4d4d8]">
+                        <span className="text-[11px] font-mono tabular-nums text-neutral-800 dark:text-[#ededed] whitespace-nowrap">
                           {Number.isFinite(telemetry?.ram?.usedGb) && Number.isFinite(telemetry?.ram?.totalGb)
                             ? `${telemetry.ram.usedGb} / ${telemetry.ram.totalGb} GB (${telemetry.ram.percent}%)`
                             : '--'}
@@ -2570,21 +2572,21 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                       <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b]">
                         <span>
                           {Number.isFinite(telemetry?.ram?.freeGb)
-                            ? `${telemetry.ram.freeGb} GB available`
+                            ? `${telemetry.ram.freeGb} GB free`
                             : 'Sampling /proc/meminfo'}
                         </span>
                         <span>
-                          {telemetry?.battery?.powerSource ? `Source: ${telemetry.battery.powerSource}` : ''}
+                          {telemetry?.transport ? `${telemetry.transport.toUpperCase()} ADB` : ''}
                         </span>
                       </div>
                     </div>
 
                     {/* Footer Telemetry Refresh & Session Peak Reset */}
                     <div className="flex items-center justify-between gap-2 pt-0.5 text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b]">
-                      <span className="truncate">
+                      <span className="whitespace-nowrap">
                         {telemetry?.probeMs
-                          ? `Live ADB probe · ${telemetry.probeMs} ms (${telemetry.transport?.toUpperCase() || 'USB'})`
-                          : 'Sampling every 2.5s while open'}
+                          ? `Probe ${telemetry.probeMs} ms`
+                          : 'Sampling 2.5s'}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <CleanTooltip content="Reset session peak readings" placement="above">
@@ -2832,8 +2834,8 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 </div>
               ))}
 
-              <div className="py-3 flex items-center justify-between gap-3 overflow-visible">
-                <div className="min-w-0">
+              <div className="py-3 flex flex-wrap items-center justify-between gap-2 overflow-visible">
+                <div className="min-w-0 flex-1">
                   <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Recording frame</div>
                   <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">
                     Keep one continuous .mp4 when phone rotates
@@ -2849,7 +2851,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     }}
                     size="sm"
                     options={[
-                      { value: 'match', label: 'Match screen' },
+                      { value: 'match', label: 'Match' },
                       { value: '16:9', label: '16:9' }
                     ]}
                   />

@@ -3350,15 +3350,30 @@ const KNOWN_APP_LABELS = {
   'org.telegram.messenger': 'Telegram',
   'com.discord': 'Discord',
   'com.pubg.imobile': 'BGMI',
+  'com.krafton.bgmilite': 'BGMI Lite',
   'com.tencent.ig': 'PUBG Mobile',
+  'com.tencent.iglite': 'PUBG Mobile Lite',
   'com.activision.callofduty.shooter': 'COD Mobile',
+  'com.garena.game.codm': 'COD Mobile',
   'com.dts.freefireth': 'Free Fire',
   'com.dts.freefiremax': 'Free Fire MAX',
   'com.miHoYo.GenshinImpact': 'Genshin Impact',
   'com.mobile.legends': 'Mobile Legends',
+  'com.supercell.clashofclans': 'Clash of Clans',
+  'com.supercell.brawlstars': 'Brawl Stars',
+  'com.roblox.client': 'Roblox',
   'com.instagram.android': 'Instagram',
   'com.spotify.music': 'Spotify',
   'com.android.vending': 'Play Store'
+};
+
+const APP_ACRONYM_MAP = {
+  bgmi: 'BGMI',
+  pubg: 'PUBG',
+  cod: 'COD',
+  apk: 'APK',
+  ui: 'UI',
+  tv: 'TV'
 };
 
 function splitTelemetrySection(text, tag, nextTag) {
@@ -3383,7 +3398,10 @@ function formatAndroidAppLabel(pkgName) {
     .replace(/[_-]+/g, ' ')
     .trim();
   if (!spaced) return clean;
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+  return spaced
+    .split(/\s+/)
+    .map((w) => APP_ACRONYM_MAP[w.toLowerCase()] || (w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
 }
 
 function parseThermalHalBlock(thermText) {
