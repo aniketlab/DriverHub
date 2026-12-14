@@ -1445,7 +1445,15 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
     if (options.turnScreenOff) args.push('--turn-screen-off');
     if (options.stayAwake !== false) args.push('--stay-awake');
     if (!allowAudio) args.push('--no-audio');
-    else args.push('--audio-source=output', '--audio-bit-rate=128K', '--audio-buffer=65', '--audio-output-buffer=8');
+    else {
+      const isWifiAudio = adbCheck.transport === 'wifi' || isWirelessSerial(adbCheck.serial);
+      args.push(
+        '--audio-source=output',
+        '--audio-bit-rate=128K',
+        `--audio-buffer=${isWifiAudio ? 65 : 30}`,
+        `--audio-output-buffer=${isWifiAudio ? 8 : 6}`
+      );
+    }
     if (options.alwaysOnTop) args.push('--always-on-top');
     if (adbCheck.serial) args.push('--serial', adbCheck.serial);
     return args;

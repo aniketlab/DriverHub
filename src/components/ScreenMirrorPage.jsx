@@ -635,6 +635,10 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   }, [mirrorStatus.running]);
 
   useEffect(() => {
+    audioPlayerRef.current?.setTransport?.(mirrorStatus.transport === 'wifi' ? 'wifi' : 'usb');
+  }, [mirrorStatus.transport]);
+
+  useEffect(() => {
     resetScrollContainerImmediate(rightPanelScrollRef.current);
     if (!isActive) {
       setRightTab('controls');
