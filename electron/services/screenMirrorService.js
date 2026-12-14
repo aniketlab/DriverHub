@@ -3316,3 +3316,279 @@ export async function setMirrorTransportPreference(mode = 'auto', sender = null)
   emitMirrorState(sender);
   return { success: true, preferredTransport: cleanMode, restartedMirror: false };
 }
+
+const TELEMETRY_THERMAL_LABELS = [
+  'Normal',
+  'Light',
+  'Moderate',
+  'Severe',
+  'Critical',
+  'Emergency',
+  'Shutdown'
+];
+
+const TELEMETRY_BATTERY_STATUS = {
+  1: 'Unknown',
+  2: 'Charging',
+  3: 'Discharging',
+  4: 'Not charging',
+  5: 'Full'
+};
+
+const KNOWN_APP_LABELS = {
+  'com.google.android.apps.nexuslauncher': 'Pixel Launcher',
+  'com.android.launcher3': 'Home Launcher',
+  'com.sec.android.app.launcher': 'One UI Home',
+  'com.oneplus.launcher': 'OnePlus Launcher',
+  'com.oppo.launcher': 'System Launcher',
+  'com.miui.home': 'MIUI Home',
+  'com.android.settings': 'Settings',
+  'com.google.android.youtube': 'YouTube',
+  'com.whatsapp': 'WhatsApp',
+  'com.whatsapp.w4b': 'WhatsApp Business',
+  'com.android.chrome': 'Chrome',
+  'org.telegram.messenger': 'Telegram',
+  'com.discord': 'Discord',
+  'com.pubg.imobile': 'BGMI',
+  'com.tencent.ig': 'PUBG Mobile',
+  'com.activision.callofduty.shooter': 'COD Mobile',
+  'com.dts.freefireth': 'Free Fire',
+  'com.dts.freefiremax': 'Free Fire MAX',
+  'com.miHoYo.GenshinImpact': 'Genshin Impact',
+  'com.mobile.legends': 'Mobile Legends',
+  'com.instagram.android': 'Instagram',
+  'com.spotify.music': 'Spotify',
+  'com.android.vending': 'Play Store'
+};
+
+function splitTelemetrySection(text, tag, nextTag) {
+  const startMarker = `===START_${tag}===`;
+  const startIdx = text.indexOf(startMarker);
+  if (startIdx === -1) return '';
+  const from = startIdx + startMarker.length;
+  if (!nextTag) return text.slice(from).trim();
+  const endMarker = `===START_${nextTag}===`;
+  const endIdx = text.indexOf(endMarker, from);
+  return (endIdx === -1 ? text.slice(from) : text.slice(from, endIdx)).trim();
+}
+
+function formatAndroidAppLabel(pkgName) {
+  const clean = String(pkgName || '').trim();
+  if (!clean) return 'Idle / Unknown';
+  if (KNOWN_APP_LABELS[clean]) return KNOWN_APP_LABELS[clean];
+  const parts = clean.split('.').filter(Boolean);
+  const tail = parts[parts.length - 1] || clean;
+  const spaced = tail
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  if (!spaced) return clean;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function parseThermalHalBlock(thermText) {
+  if (!thermText) return { statusCode: null, statusLabel: 'Unknown', skinTempC: null, cpuTempC: null, halBattTempC: null };
+  const statusMatch = thermText.match(/Thermal Status:\s*(\d+)/i);
+  const statusCode = statusMatch ? parseInt(statusMatch[1], 10) : null;
+  const statusLabel = Number.isFinite(statusCode)
+    ? (TELEMETRY_THERMAL_LABELS[statusCode] || `Level ${statusCode}`)
+    : 'Unknown';
+
+  // Prefer live HAL readings over stale Cached temperatures whenever available
+  const halMarker = 'Current temperatures from HAL:';
+  const halIdx = thermText.indexOf(halMarker);
+  const scopeText = halIdx !== -1 ? thermText.slice(halIdx + halMarker.length) : thermText;
+  const endIdx = scopeText.search(/\n(?:Current cooling devices|Temperature static thresholds|HAL connection)/i);
+  const slice = endIdx !== -1 ? scopeText.slice(0, endIdx) : scopeText;
+
+  let skinTempC = null;
+  let cpuTempC = null;
+  let halBattTempC = null;
+
+  const lineRegex = /Temperature\{mValue=([-.\d]+),\s*mType=(-?\d+),\s*mName=([^,}]+)/g;
+  let match;
+  while ((match = lineRegex.exec(slice)) !== null) {
+    const val = parseFloat(match[1]);
+    const type = parseInt(match[2], 10);
+    const name = String(match[3] || '').trim();
+    if (!Number.isFinite(val) || val <= 0 || val > 120) continue;
+    if ((type === 3 || /virtual-skin|skin_therm/i.test(name)) && skinTempC === null) {
+      skinTempC = Number(val.toFixed(1));
+    } else if ((type === 0 || /^(cpu|soc|ap|tsens)/i.test(name)) && cpuTempC === null) {
+      cpuTempC = Number(val.toFixed(1));
+    } else if ((type === 2 || /^battery$/i.test(name)) && halBattTempC === null) {
+      halBattTempC = Number(val.toFixed(1));
+    }
+  }
+
+  return { statusCode, statusLabel, skinTempC, cpuTempC, halBattTempC };
+}
+
+function parseForegroundActivity(focusText, winText) {
+  const combined = `${focusText || ''}\n${winText || ''}`;
+  const recMatch = combined.match(/(?:topResumedActivity|mResumedActivity|ResumedActivity|mCurrentFocus|mFocusedApp)[^\r\n]*?\b([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\/([^\s}]+)/);
+  if (!recMatch) {
+    const pkgOnly = combined.match(/\bu0\s+([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\b/);
+    if (!pkgOnly) return { packageName: null, activityName: null, appLabel: 'Home / Screen' };
+    return {
+      packageName: pkgOnly[1],
+      activityName: null,
+      appLabel: formatAndroidAppLabel(pkgOnly[1])
+    };
+  }
+  const packageName = recMatch[1];
+  const rawAct = recMatch[2];
+  const shortAct = rawAct.startsWith('.') ? rawAct.slice(1) : rawAct.split('.').pop();
+  return {
+    packageName,
+    activityName: shortAct || null,
+    appLabel: formatAndroidAppLabel(packageName)
+  };
+}
+
+/**
+ * Sample live battery power draw (W/mA), thermals, RAM allocation, and foreground app
+ * in one low-overhead batched `adb shell` call targeting the active mirror transport.
+ */
+export async function getMirrorTelemetry() {
+  const startedAt = Date.now();
+  const adb = getAdbPath();
+  try {
+    let targetSerial = activeSession?.serial || null;
+    let transport = targetSerial ? (isWirelessSerial(targetSerial) ? 'wifi' : 'usb') : null;
+    if (!targetSerial) {
+      const adbCheck = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
+      if (!adbCheck.ok || !adbCheck.serial) {
+        return {
+          connected: false,
+          error: adbCheck.reason || 'Connect an authorized ADB phone to sample live telemetry.'
+        };
+      }
+      targetSerial = adbCheck.serial;
+      transport = adbCheck.transport || (isWirelessSerial(targetSerial) ? 'wifi' : 'usb');
+    }
+
+    const shellScript = [
+      'echo ===START_BATT===',
+      'dumpsys battery 2>/dev/null',
+      'echo ===START_SYS===',
+      'cat /sys/class/power_supply/battery/current_now /sys/class/power_supply/bms/current_now /sys/class/power_supply/battery/batt_current_ua_now 2>/dev/null | head -n 1',
+      'echo ===START_VOLT===',
+      'cat /sys/class/power_supply/battery/voltage_now /sys/class/power_supply/bms/voltage_now /sys/class/power_supply/battery/batt_vol 2>/dev/null | head -n 1',
+      'echo ===START_MEM===',
+      'head -n 5 /proc/meminfo 2>/dev/null',
+      'echo ===START_THERM===',
+      'dumpsys thermalservice 2>/dev/null | head -n 75',
+      'echo ===START_FOCUS===',
+      'dumpsys activity activities 2>/dev/null | grep -m2 -E "topResumedActivity=|mResumedActivity=|ResumedActivity:" || true',
+      'echo ===START_WIN===',
+      'dumpsys window displays 2>/dev/null | grep -m2 -E "mCurrentFocus=|mFocusedApp=" || true'
+    ].join('; ');
+
+    const { stdout } = await execFilePromise(adb, ['-s', targetSerial, 'shell', shellScript], {
+      timeout: transport === 'wifi' ? 5200 : 3500,
+      maxBuffer: 256 * 1024,
+      windowsHide: true
+    });
+
+    const raw = String(stdout || '');
+    const battText = splitTelemetrySection(raw, 'BATT', 'SYS');
+    const sysText = splitTelemetrySection(raw, 'SYS', 'VOLT');
+    const voltText = splitTelemetrySection(raw, 'VOLT', 'MEM');
+    const memText = splitTelemetrySection(raw, 'MEM', 'THERM');
+    const thermText = splitTelemetrySection(raw, 'THERM', 'FOCUS');
+    const focusText = splitTelemetrySection(raw, 'FOCUS', 'WIN');
+    const winText = splitTelemetrySection(raw, 'WIN', null);
+
+    const getBattVal = (key) => {
+      const m = battText.match(new RegExp(`^\\s*${key}:\\s*(.+)$`, 'mi'));
+      return m ? m[1].trim() : null;
+    };
+
+    const level = parseInt(getBattVal('level'), 10);
+    const scale = parseInt(getBattVal('scale') || '100', 10) || 100;
+    const statusCode = parseInt(getBattVal('status'), 10);
+    const rawBattTemp = parseInt(getBattVal('temperature'), 10);
+    const battDumpVolt = parseInt(getBattVal('voltage'), 10);
+    const maxChgUa = parseInt(getBattVal('Max charging current'), 10);
+
+    const isAc = getBattVal('AC powered') === 'true';
+    const isUsb = getBattVal('USB powered') === 'true';
+    const isWl = getBattVal('Wireless powered') === 'true';
+    const powerSource = isAc ? 'AC Fast' : isWl ? 'Wireless' : isUsb ? 'USB' : 'Battery';
+
+    const rawSysVolt = parseInt(voltText.split(/\r?\n/)[0] || '', 10);
+    let voltageMv = null;
+    if (Number.isFinite(rawSysVolt) && rawSysVolt > 0) {
+      voltageMv = rawSysVolt > 100000 ? Math.round(rawSysVolt / 1000) : rawSysVolt;
+    } else if (Number.isFinite(battDumpVolt) && battDumpVolt > 0) {
+      voltageMv = battDumpVolt > 10000 ? Math.round(battDumpVolt / 1000) : battDumpVolt;
+    }
+
+    const rawCurr = parseInt(sysText.split(/\r?\n/)[0] || '', 10);
+    let signedCurrentMa = null;
+    let powerWatts = null;
+    if (Number.isFinite(rawCurr) && rawCurr !== 0) {
+      const deviceUsesMicroAmps = Math.abs(rawCurr) >= 15000 || (Number.isFinite(maxChgUa) && maxChgUa >= 50000);
+      const absMa = deviceUsesMicroAmps ? Math.abs(rawCurr) / 1000 : Math.abs(rawCurr);
+      const sign = statusCode === 2 ? 1 : statusCode === 3 ? -1 : (rawCurr >= 0 ? 1 : -1);
+      signedCurrentMa = Math.round(absMa) * sign;
+      if (voltageMv && voltageMv > 0) {
+        const wattsAbs = (absMa / 1000) * (voltageMv / 1000);
+        powerWatts = Number((wattsAbs * sign).toFixed(1));
+      }
+    }
+
+    const thermal = parseThermalHalBlock(thermText);
+    const battTempC = Number.isFinite(rawBattTemp) && rawBattTemp > -200 && rawBattTemp < 950
+      ? Number((rawBattTemp / 10).toFixed(1))
+      : thermal.halBattTempC;
+
+    const parseMemKb = (label) => {
+      const m = memText.match(new RegExp(`${label}:\\s*(\\d+)`, 'i'));
+      return m ? parseInt(m[1], 10) : null;
+    };
+    const memTotalKb = parseMemKb('MemTotal');
+    const memAvailKb = parseMemKb('MemAvailable') ?? parseMemKb('MemFree');
+    const memUsedKb = memTotalKb && memAvailKb !== null ? Math.max(0, memTotalKb - memAvailKb) : null;
+    const toGb = (kb) => (Number.isFinite(kb) && kb > 0 ? Number((kb / (1024 * 1024)).toFixed(1)) : null);
+
+    const foreground = parseForegroundActivity(focusText, winText);
+
+    return {
+      connected: true,
+      serial: targetSerial,
+      transport,
+      timestamp: Date.now(),
+      probeMs: Date.now() - startedAt,
+      battery: {
+        level: Number.isFinite(level) ? Math.min(100, Math.max(0, Math.round((level / scale) * 100))) : null,
+        status: TELEMETRY_BATTERY_STATUS[statusCode] || 'Unknown',
+        statusCode: Number.isFinite(statusCode) ? statusCode : null,
+        powerSource,
+        tempC: battTempC,
+        voltageMv,
+        currentMa: signedCurrentMa,
+        watts: powerWatts
+      },
+      thermal: {
+        statusCode: thermal.statusCode,
+        statusLabel: thermal.statusLabel,
+        skinTempC: thermal.skinTempC,
+        cpuTempC: thermal.cpuTempC
+      },
+      ram: {
+        totalGb: toGb(memTotalKb),
+        usedGb: toGb(memUsedKb),
+        freeGb: toGb(memAvailKb),
+        percent: memTotalKb && memUsedKb !== null ? Math.round((memUsedKb / memTotalKb) * 100) : null
+      },
+      foreground
+    };
+  } catch (err) {
+    return {
+      connected: false,
+      error: formatFriendlyMirrorError(err, false)
+    };
+  }
+}

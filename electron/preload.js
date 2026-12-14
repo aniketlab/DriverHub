@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickMirrorFiles: () => ipcRenderer.invoke('mirror:pick-files'),
   captureMirrorScreenshot: (canvasDataUrl, options) => ipcRenderer.invoke('mirror:screenshot', canvasDataUrl, options),
   copyMirrorImage: (imageSource) => ipcRenderer.invoke('mirror:copy-image', imageSource),
+  getMirrorTelemetry: () => ipcRenderer.invoke('mirror:telemetry'),
   startMirrorRecording: (options) => ipcRenderer.invoke('mirror:rec-start', options),
   pauseMirrorRecording: () => ipcRenderer.invoke('mirror:rec-pause'),
   resumeMirrorRecording: () => ipcRenderer.invoke('mirror:rec-resume'),

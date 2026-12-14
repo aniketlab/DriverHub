@@ -38,7 +38,8 @@ import {
   enableWirelessMirror,
   connectWirelessMirror,
   disconnectWirelessMirror,
-  setMirrorTransportPreference
+  setMirrorTransportPreference,
+  getMirrorTelemetry
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -817,6 +818,10 @@ function setupIpc() {
 
   ipcMain.handle('mirror:copy-image', async (_event, imageSource) => {
     return await copyMirrorImageToClipboard(imageSource);
+  });
+
+  ipcMain.handle('mirror:telemetry', async () => {
+    return await getMirrorTelemetry();
   });
 
   ipcMain.handle('mirror:rec-start', async (event, options) => {

@@ -29,7 +29,12 @@ import {
   WifiOff,
   Copy,
   Check,
-  X
+  X,
+  Activity,
+  Thermometer,
+  Zap,
+  Cpu,
+  RotateCcw
 } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -168,6 +173,11 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const [isWirelessBusy, setIsWirelessBusy] = useState(false);
   const [showManualIp, setShowManualIp] = useState(false);
   const [manualIpInput, setManualIpInput] = useState('');
+  const [rightTab, setRightTab] = useState('controls');
+  const [showTelemetryHud, setShowTelemetryHud] = useState(false);
+  const [telemetry, setTelemetry] = useState(null);
+  const [isTelemetryLoading, setIsTelemetryLoading] = useState(false);
+  const [peakTempC, setPeakTempC] = useState(null);
 
   const stageRef = useRef(null);
   const rightPanelScrollRef = useRef(null);
@@ -221,6 +231,12 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   const recSyncedAtRef = useRef({ elapsedMs: 0, at: 0 });
   const powerHoldTimerRef = useRef(null);
   const powerHoldTriggeredRef = useRef(false);
+  const telemetryBusyRef = useRef(false);
+  const telemetryFailCountRef = useRef(0);
+  const hasTelemetryRef = useRef(false);
+  useEffect(() => {
+    hasTelemetryRef.current = Boolean(telemetry?.connected);
+  }, [telemetry?.connected]);
 
   const isAdbReady = Boolean(deviceStatus?.connected && deviceStatus?.adb);
 
@@ -621,6 +637,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   useEffect(() => {
     resetScrollContainerImmediate(rightPanelScrollRef.current);
     if (!isActive) {
+      setRightTab('controls');
       setIsExpandedStage(false);
       setIsDragOver(false);
       setShowManualIp(false);
@@ -642,6 +659,64 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       }
     }
   }, [isActive]);
+
+  useEffect(() => {
+    resetScrollContainerImmediate(rightPanelScrollRef.current);
+  }, [rightTab]);
+
+  const fetchTelemetry = useCallback(async (showSpinner = false) => {
+    if (telemetryBusyRef.current || !window.electronAPI?.getMirrorTelemetry) return;
+    telemetryBusyRef.current = true;
+    if (showSpinner) setIsTelemetryLoading(true);
+    try {
+      const res = await window.electronAPI.getMirrorTelemetry();
+      if (res?.connected) {
+        telemetryFailCountRef.current = 0;
+        setTelemetry(res);
+        const primaryTemp = res.thermal?.skinTempC ?? res.battery?.tempC ?? null;
+        if (primaryTemp !== null) {
+          setPeakTempC((prev) => (prev === null ? primaryTemp : Math.max(prev, primaryTemp)));
+        }
+      } else {
+        telemetryFailCountRef.current += 1;
+      }
+    } catch {
+      telemetryFailCountRef.current += 1;
+    } finally {
+      telemetryBusyRef.current = false;
+      if (showSpinner) setIsTelemetryLoading(false);
+    }
+  }, []);
+
+  const shouldPollTelemetry = Boolean(isActive && isAdbReady && (rightTab === 'telemetry' || showTelemetryHud));
+  useEffect(() => {
+    if (!isAdbReady) {
+      telemetryFailCountRef.current = 0;
+      const clearTimer = setTimeout(() => {
+        setTelemetry(null);
+        setPeakTempC(null);
+      }, 0);
+      return () => clearTimeout(clearTimer);
+    }
+    if (!shouldPollTelemetry) return undefined;
+
+    let stopped = false;
+    const kickTimer = setTimeout(() => {
+      if (!stopped) void fetchTelemetry(!hasTelemetryRef.current);
+    }, 0);
+
+    const pollTimer = setInterval(() => {
+      if (stopped) return;
+      if (telemetryFailCountRef.current >= 2 && Math.random() < 0.45) return;
+      void fetchTelemetry(false);
+    }, 2500);
+
+    return () => {
+      stopped = true;
+      clearTimeout(kickTimer);
+      clearInterval(pollTimer);
+    };
+  }, [isAdbReady, shouldPollTelemetry, fetchTelemetry]);
 
   useEffect(() => {
     if (!isActive) return undefined;
@@ -1519,6 +1594,30 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
     ? Math.max(recDisplaySecs, Math.floor((recStatus.elapsedMs || 0) / 1000))
     : 0;
 
+  const hudPrimaryTempC = Number.isFinite(telemetry?.thermal?.skinTempC)
+    ? telemetry.thermal.skinTempC
+    : (Number.isFinite(telemetry?.battery?.tempC) ? telemetry.battery.tempC : null);
+  const hudTempTone = (hudPrimaryTempC ?? 0) >= 43
+    ? 'text-rose-400'
+    : (hudPrimaryTempC ?? 0) >= 38
+      ? 'text-amber-300'
+      : 'text-emerald-300';
+  const telemetryTempTone = (hudPrimaryTempC ?? 0) >= 43 || (telemetry?.thermal?.statusCode ?? 0) >= 2
+    ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
+    : (hudPrimaryTempC ?? 0) >= 38 || telemetry?.thermal?.statusCode === 1
+      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20';
+  const hudFpsDisplay = embeddedLive && liveFps >= 3
+    ? `${liveFps} FPS`
+    : activeHz
+      ? `${activeHz} Hz`
+      : 'Idle';
+  const hudWattsDisplay = Number.isFinite(telemetry?.battery?.watts)
+    ? `${telemetry.battery.watts > 0 ? '+' : ''}${telemetry.battery.watts.toFixed(1)}W`
+    : (Number.isFinite(telemetry?.battery?.level) ? `${telemetry.battery.level}%` : null);
+  const ramPct = telemetry?.ram?.percent ?? 0;
+  const ramBarColor = ramPct >= 90 ? 'bg-rose-500' : ramPct >= 78 ? 'bg-amber-500' : 'bg-emerald-500';
+
   return (
     <div className="relative flex-1 flex flex-col h-full bg-transparent overflow-hidden no-drag-region select-none">
       {/* FLOATING TOP HEADER ISLAND */}
@@ -1773,6 +1872,39 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                     embeddedLive ? 'cursor-pointer block' : 'hidden'
                   )}
                 />
+
+                {/* Live Corner Telemetry HUD Overlay (pointer-events-none, non-intrusive) */}
+                {showTelemetryHud && isAdbReady && (embeddedLive || !capturedPreview?.dataUrl) && (
+                  <div
+                    aria-label="Live telemetry HUD"
+                    className="absolute top-2.5 left-2.5 z-[15] max-w-[calc(100%-20px)] px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 shadow-md pointer-events-none inline-flex items-center gap-1 text-[9.5px] font-mono tabular-nums text-white/95 whitespace-nowrap truncate"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>{hudFpsDisplay}</span>
+                    {hudPrimaryTempC !== null && (
+                      <>
+                        <span className="text-white/35">·</span>
+                        <span className={hudTempTone}>{hudPrimaryTempC.toFixed(1)}°C</span>
+                      </>
+                    )}
+                    {hudWattsDisplay && (
+                      <>
+                        <span className="text-white/35">·</span>
+                        <span>{hudWattsDisplay}</span>
+                      </>
+                    )}
+                    {Number.isFinite(telemetry?.ram?.percent) && (
+                      <>
+                        <span className="text-white/35">·</span>
+                        <span className="text-white/80">
+                          {(isExpandedStage || isLandscape) && Number.isFinite(telemetry?.ram?.usedGb) && Number.isFinite(telemetry?.ram?.totalGb)
+                            ? `${telemetry.ram.usedGb}/${telemetry.ram.totalGb}G`
+                            : `${telemetry.ram.percent}%`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 {/* Connecting Overlay While First Keyframe Arrives */}
                 {embeddedLive && !hasRenderedFrame && (
@@ -2134,8 +2266,49 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
             </div>
           </div>
 
-          {/* RIGHT PANEL: TRANSFER CARD + QUALITY PRESETS + TOGGLES + ENGINE SYNC */}
-          <div ref={rightPanelScrollRef} className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border p-5 overflow-y-auto custom-scrollbar-slim">
+          {/* RIGHT PANEL: CONTROLS & TELEMETRY SEGMENTED WORKSPACE */}
+          <div className="col-span-12 lg:col-span-5 h-full min-h-0 rounded-2xl dh-glass-chrome dh-floating-panel border flex flex-col overflow-hidden">
+            <div className="shrink-0 px-5 pt-3.5 pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 overflow-visible">
+              <AdaptiveTabs
+                ariaLabel="Mirror workspace sections"
+                value={rightTab}
+                onChange={(val) => {
+                  haptic.tick();
+                  setRightTab(val);
+                }}
+                size="sm"
+                options={[
+                  { value: 'controls', label: 'Controls' },
+                  { value: 'telemetry', label: 'Telemetry' }
+                ]}
+              />
+
+              <CleanTooltip
+                content={showTelemetryHud ? 'Hide corner HUD on mirror screen' : 'Pin compact telemetry HUD on mirror screen'}
+                placement="below"
+              >
+                <button
+                  type="button"
+                  aria-label="Toggle corner telemetry HUD"
+                  onClick={() => {
+                    haptic.tick();
+                    setShowTelemetryHud((v) => !v);
+                  }}
+                  className={cn(
+                    'h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer active:scale-[0.98]',
+                    showTelemetryHud
+                      ? 'bg-emerald-500/14 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white/75 dark:bg-[#19191b]/85 border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] hover:text-neutral-900 dark:hover:text-[#ededed]'
+                  )}
+                >
+                  <Activity className={cn('w-3 h-3 stroke-[1.8]', showTelemetryHud && 'text-emerald-600 dark:text-emerald-400')} />
+                  <span>HUD</span>
+                  {showTelemetryHud && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                </button>
+              </CleanTooltip>
+            </div>
+
+            <div ref={rightPanelScrollRef} className="flex-1 min-h-0 p-5 pt-4 overflow-y-auto custom-scrollbar-slim">
             <div data-scroll-spring className="flex flex-col gap-4">
             {dropStatus?.active && (
               <div className="dh-surface-card rounded-xl bg-emerald-500/[0.08] dark:bg-emerald-500/[0.11] border border-emerald-600/25 dark:border-emerald-400/25 p-3.5 flex flex-col gap-2 min-w-0">
@@ -2249,6 +2422,207 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 </div>
               </div>
             )}
+
+            {rightTab === 'telemetry' ? (
+              <div className="flex flex-col gap-3.5">
+                <div className="pb-3.5 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 overflow-visible">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                      Corner Telemetry HUD
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">
+                      Show compact live metrics on the phone display bezel
+                    </div>
+                  </div>
+                  <AdaptiveSwitch
+                    label="Corner Telemetry HUD"
+                    isLabelHidden
+                    size="sm"
+                    checked={showTelemetryHud}
+                    value={showTelemetryHud}
+                    onChange={(val) => {
+                      haptic.tick();
+                      setShowTelemetryHud(Boolean(val));
+                    }}
+                  />
+                </div>
+
+                {!isAdbReady ? (
+                  <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-5 text-center flex flex-col items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-neutral-500 dark:text-[#a1a1a6]">
+                      <Activity className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                        Connect an ADB Phone
+                      </div>
+                      <p className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-1 leading-relaxed">
+                        Live foreground app, battery wattage, thermal headroom, and RAM telemetry appear here as soon as USB or Wi-Fi ADB connects.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Foreground App + Stream FPS/Hz Card */}
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex items-center justify-between gap-3 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10.5px] font-medium text-neutral-500 dark:text-[#85858b]">
+                          Foreground app
+                        </div>
+                        <div className="text-sm font-semibold text-neutral-900 dark:text-[#ededed] truncate mt-0.5">
+                          {telemetry?.foreground?.appLabel || (isTelemetryLoading ? 'Reading device...' : 'Idle / Home')}
+                        </div>
+                        <div
+                          title={telemetry?.foreground?.packageName || ''}
+                          className="text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b] truncate mt-0.5"
+                        >
+                          {telemetry?.foreground?.packageName || 'Waiting for active window'}
+                          {telemetry?.foreground?.activityName ? ` · ${telemetry.foreground.activityName}` : ''}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <div className="text-sm font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {embeddedLive && liveFps >= 3 ? `${liveFps} FPS` : (activeHz ? `${activeHz} Hz` : 'Idle')}
+                        </div>
+                        <div className="text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b] mt-0.5">
+                          {embeddedLive && activeHz ? `${activeHz} Hz panel` : (activeTransport === 'wifi' ? 'Wi-Fi ADB' : 'USB ADB')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Twin Hardware Metric Cards: Thermals + Power Draw */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
+                            <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                            <span>Thermals</span>
+                          </span>
+                          <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0', telemetryTempTone)}>
+                            {telemetry?.thermal?.statusLabel && telemetry.thermal.statusLabel !== 'Unknown'
+                              ? telemetry.thermal.statusLabel
+                              : (hudPrimaryTempC !== null ? (hudPrimaryTempC >= 42 ? 'Warm' : 'Cool') : '--')}
+                          </span>
+                        </div>
+
+                        <div className="text-lg font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
+                          {hudPrimaryTempC !== null ? `${hudPrimaryTempC.toFixed(1)}°C` : '--'}
+                        </div>
+
+                        <div className="text-[10px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] truncate">
+                          {Number.isFinite(telemetry?.battery?.tempC)
+                            ? `Batt ${telemetry.battery.tempC.toFixed(1)}°`
+                            : 'Batt --'}
+                          {Number.isFinite(peakTempC) ? ` · Peak ${peakTempC.toFixed(1)}°` : ''}
+                        </div>
+                      </div>
+
+                      <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-[#a1a1a6]">
+                            <Zap className="w-3.5 h-3.5 shrink-0" />
+                            <span>Power</span>
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.08] shrink-0">
+                            {telemetry?.battery?.status || '--'}
+                          </span>
+                        </div>
+
+                        <div className="text-lg font-semibold font-mono tabular-nums text-neutral-900 dark:text-[#ededed] leading-none">
+                          {Number.isFinite(telemetry?.battery?.watts)
+                            ? `${telemetry.battery.watts > 0 ? '+' : ''}${telemetry.battery.watts.toFixed(1)} W`
+                            : (Number.isFinite(telemetry?.battery?.level) ? `${telemetry.battery.level}%` : '--')}
+                        </div>
+
+                        <div className="text-[10.5px] font-mono tabular-nums text-neutral-500 dark:text-[#85858b] truncate">
+                          {Number.isFinite(telemetry?.battery?.currentMa)
+                            ? `${telemetry.battery.currentMa > 0 ? '+' : ''}${telemetry.battery.currentMa} mA`
+                            : (telemetry?.battery?.voltageMv ? `${(telemetry.battery.voltageMv / 1000).toFixed(2)} V` : 'Live draw')}
+                          {Number.isFinite(telemetry?.battery?.level)
+                            ? ` · ${telemetry.battery.level}%`
+                            : ''}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* System RAM Card */}
+                    <div className="dh-surface-card rounded-xl bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-800 dark:text-[#ededed]">
+                          <Cpu className="w-3.5 h-3.5 text-neutral-500 dark:text-[#85858b]" />
+                          <span>System Memory</span>
+                        </span>
+                        <span className="text-xs font-mono tabular-nums text-neutral-700 dark:text-[#d4d4d8]">
+                          {Number.isFinite(telemetry?.ram?.usedGb) && Number.isFinite(telemetry?.ram?.totalGb)
+                            ? `${telemetry.ram.usedGb} / ${telemetry.ram.totalGb} GB (${telemetry.ram.percent}%)`
+                            : '--'}
+                        </span>
+                      </div>
+
+                      <div className="w-full h-1.5 rounded-full bg-black/[0.07] dark:bg-white/[0.08] overflow-hidden">
+                        <div
+                          className={cn('h-full transition-[width] duration-300', ramBarColor)}
+                          style={{ width: `${Math.min(100, Math.max(0, telemetry?.ram?.percent || 0))}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b]">
+                        <span>
+                          {Number.isFinite(telemetry?.ram?.freeGb)
+                            ? `${telemetry.ram.freeGb} GB available`
+                            : 'Sampling /proc/meminfo'}
+                        </span>
+                        <span>
+                          {telemetry?.battery?.powerSource ? `Source: ${telemetry.battery.powerSource}` : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Footer Telemetry Refresh & Session Peak Reset */}
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b]">
+                      <span className="truncate">
+                        {telemetry?.probeMs
+                          ? `Live ADB probe · ${telemetry.probeMs} ms (${telemetry.transport?.toUpperCase() || 'USB'})`
+                          : 'Sampling every 2.5s while open'}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <CleanTooltip content="Reset session peak readings" placement="above">
+                          <button
+                            type="button"
+                            aria-label="Reset session peaks"
+                            onClick={() => {
+                              haptic.tick();
+                              setPeakTempC(hudPrimaryTempC);
+                            }}
+                            className="h-7 px-2 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] inline-flex items-center gap-1 text-[11px] font-sans cursor-pointer transition-colors"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset</span>
+                          </button>
+                        </CleanTooltip>
+                        <CleanTooltip content="Sample hardware telemetry now" placement="above">
+                          <button
+                            type="button"
+                            aria-label="Refresh telemetry"
+                            disabled={isTelemetryLoading}
+                            onClick={() => {
+                              haptic.tick();
+                              void fetchTelemetry(true);
+                            }}
+                            className="h-7 px-2 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] inline-flex items-center gap-1 text-[11px] font-sans cursor-pointer disabled:opacity-45 transition-colors"
+                          >
+                            <RefreshCw className={cn('w-3 h-3', isTelemetryLoading && 'animate-spin')} />
+                            <span>Sample</span>
+                          </button>
+                        </CleanTooltip>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
 
             {/* Connection & Wireless Transport Row */}
             <div className="pb-3.5 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-2.5 overflow-visible">
@@ -2546,6 +2920,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
               >
                 {mirrorStatus.ready ? 'Check for scrcpy updates' : 'Download scrcpy engine'}
               </AdaptiveButton>
+            </div>
+              </>
+            )}
             </div>
             </div>
           </div>
