@@ -1000,7 +1000,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
   };
 
   const restartMirrorWithOptions = async (overrides = {}) => {
-    if (isBusy) return;
+    if (isBusy) return { success: false };
     setIsBusy(true);
     isStartingRef.current = true;
     try {
@@ -1026,6 +1026,7 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       } else if (res?.error) {
         onNotifyToast?.({ uniqueID: 'mirror-error', type: 'warning', body: res.error });
       }
+      return res;
     } finally {
       isStartingRef.current = false;
       setIsBusy(false);
@@ -1064,23 +1065,38 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
 
   const handleToggleAudio = async (val) => {
     const next = Boolean(val);
+    const activeRecording = Boolean(recStatus?.active || composedRecorderRef.current?.active);
+    if (mirrorStatus.running && !activeRecording && isBusy) return;
+
     setAudioForward(next);
+    audioForwardRef.current = next;
     audioPlayerRef.current?.setMuted(!next);
-    if (mirrorStatus.running) {
-      if (mirrorStatus.mode === 'popout') {
-        await restartMirrorWithOptions({ audioForward: next });
-      } else {
-        const res = await window.electronAPI?.setMirrorAudio?.(next);
-        if (res?.success) {
-          onNotifyToast?.({
-            uniqueID: 'mirror-audio',
-            type: 'info',
-            body: next ? 'Audio routed to PC speakers' : 'PC audio muted'
-          });
-        } else if (res?.error) {
-          onNotifyToast?.({ uniqueID: 'mirror-audio-err', type: 'warning', body: res.error });
-        }
+
+    if (!mirrorStatus.running) return;
+
+    if (mirrorStatus.mode === 'popout' || !activeRecording) {
+      const res = await restartMirrorWithOptions({ audioForward: next });
+      if (res?.success) {
+        onNotifyToast?.({
+          uniqueID: 'mirror-audio',
+          type: 'info',
+          body: next ? 'Audio routed to PC speakers' : 'Audio restored to phone speakers'
+        });
       }
+      return;
+    }
+
+    const res = await window.electronAPI?.setMirrorAudio?.(next);
+    if (res?.success) {
+      onNotifyToast?.({
+        uniqueID: 'mirror-audio',
+        type: 'info',
+        body: next
+          ? 'Audio routed to PC speakers'
+          : 'PC speakers muted — phone audio resumes after recording stops'
+      });
+    } else if (res?.error) {
+      onNotifyToast?.({ uniqueID: 'mirror-audio-err', type: 'warning', body: res.error });
     }
   };
 
@@ -1107,6 +1123,16 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
         if (res?.success) {
           setRecStatus(null);
           setLastRecordedClip(res);
+          if (!audioForwardRef.current && mirrorStatus.running && mirrorStatus.audioAvailable) {
+            const rst = await restartMirrorWithOptions({ audioForward: false });
+            if (rst?.success) {
+              onNotifyToast?.({
+                uniqueID: 'mirror-audio',
+                type: 'info',
+                body: 'Audio restored to phone speakers'
+              });
+            }
+          }
         } else if (res?.error) {
           onNotifyToast?.({ uniqueID: 'mirror-rec-err', type: 'warning', body: res.error });
         }
@@ -1199,6 +1225,9 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
       recSyncedAtRef.current = { elapsedMs: recRes.elapsedMs || 0, at: Date.now() };
       setRecStatus(recRes);
       addLog?.('info', `Started single-MP4 screen recording (${compCfg.width}x${compCfg.height}).`);
+      if (!audioForwardRef.current && recordAudioRef.current) {
+        addLog?.('info', 'Recording video only — turn on "Route phone audio to PC" to capture sound.');
+      }
     } finally {
       setIsRecordingBusy(false);
     }
@@ -2798,13 +2827,15 @@ export const ScreenMirrorPage = React.memo(function ScreenMirrorPage({
                 },
                 {
                   label: 'Route phone audio to PC',
-                  desc: 'Android 11+ low-latency audio stream',
+                  desc: 'Android 11+ PC audio (off plays on phone)',
                   checked: audioForward,
                   onChange: handleToggleAudio
                 },
                 {
                   label: 'Record phone audio',
-                  desc: 'Capture device sound in .mp4 clips even when muted on PC',
+                  desc: audioForward
+                    ? 'Capture phone sound in .mp4 clips'
+                    : 'Requires "Route phone audio to PC"',
                   checked: recordAudio,
                   onChange: setRecordAudio
                 },

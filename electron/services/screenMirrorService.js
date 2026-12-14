@@ -1064,7 +1064,7 @@ export async function startMirrorSession(options = {}, sender = null) {
     });
     if (sessionObj.aborted) return { success: false, error: 'Cancelled' };
 
-    const wantAudioStream = prep.androidSdk === null || prep.androidSdk >= 30;
+    const wantAudioStream = options.audioForward !== false && (prep.androidSdk === null || prep.androidSdk >= 30);
     const serverArgs = [
       '-s', adbCheck.serial,
       'shell',
@@ -1092,6 +1092,8 @@ export async function startMirrorSession(options = {}, sender = null) {
     ];
     if (wantAudioStream) {
       serverArgs.push('audio_source=output', 'audio_codec=aac', 'audio_bit_rate=128000');
+    } else if (options.audioForward === false) {
+      appendLog('Audio output left on phone speakers (PC routing off).');
     }
     if (maxSize > 0) {
       serverArgs.push(`max_size=${maxSize}`);
@@ -1103,7 +1105,7 @@ export async function startMirrorSession(options = {}, sender = null) {
       maxSize,
       maxFps,
       bitRate,
-      audioForward: Boolean(options.audioForward),
+      audioForward: options.audioForward !== false,
       turnScreenOff: Boolean(options.turnScreenOff),
       stayAwake: options.stayAwake !== false,
       localPort
@@ -1753,6 +1755,16 @@ export async function stopMirrorSession(sender = null) {
             timeout: 2000,
             windowsHide: true
           }).catch(() => {})
+        );
+      }
+
+      if (session.serial && 'videoSocket' in session) {
+        cleanupTasks.push(
+          execFilePromise(
+            getAdbPath(),
+            ['-s', session.serial, 'shell', 'for p in $(pgrep -f "[c]om.genymobile.scrcpy.Server" 2>/dev/null); do kill -9 "$p" 2>/dev/null; done; true'],
+            { timeout: 1100, windowsHide: true }
+          ).catch(() => {})
         );
       }
     } else if (pendingState?.serial) {
