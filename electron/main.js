@@ -231,6 +231,13 @@ function createWindow() {
   if (appIconPath && process.platform === 'win32') {
     try {
       mainWindow.setIcon(appIconPath);
+      mainWindow.setAppDetails({
+        appId: 'com.driverhub.app',
+        appIconPath,
+        appIconIndex: 0,
+        relaunchCommand: process.execPath,
+        relaunchDisplayName: 'Driver Hub'
+      });
     } catch {}
   }
 
