@@ -76,6 +76,7 @@ import {
 import { 
   checkForAppUpdates, 
   downloadUpdateFile, 
+  getAppReleaseHistory,
   getBuildContext,
   installDownloadedUpdate 
 } from './services/updateService.js';
@@ -678,6 +679,10 @@ function setupIpc() {
 
   ipcMain.handle('app:check-updates', async () => {
     return await checkForAppUpdates();
+  });
+
+  ipcMain.handle('app:get-release-history', async (_event, force = false) => {
+    return await getAppReleaseHistory(Boolean(force));
   });
 
   ipcMain.handle('app:download-update', async (event, payload) => {

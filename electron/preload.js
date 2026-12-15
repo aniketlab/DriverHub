@@ -176,6 +176,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // GitHub Releases OTA Update APIs
   getAppBuildInfo: () => ipcRenderer.invoke('app:get-build-info'),
   checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
+  getReleaseHistory: (force = false) => ipcRenderer.invoke('app:get-release-history', Boolean(force)),
   downloadUpdate: (payload) => ipcRenderer.invoke('app:download-update', payload),
   installUpdate: (payload) => ipcRenderer.invoke('app:install-update', payload),
   onUpdateDownloadProgress: (callback) => ipcRenderer.on('update:download-progress', (_e, v) => callback(v)),

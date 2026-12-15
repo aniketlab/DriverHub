@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Check, 
   RefreshCw, 
@@ -35,7 +35,7 @@ import {
 } from './clear-glass';
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { DROPLET_SPRING } from '../utils/fluidMotion';
-import { parseReleaseNotes, formatReleaseDate } from '../utils/releaseNotes';
+import { parseReleaseNotes, splitReleaseNoteItem, formatReleaseDate } from '../utils/releaseNotes';
 import { useLanguage } from '../utils/i18n.jsx';
 import { haptic } from '../utils/soundEffects';
 import {
@@ -138,6 +138,9 @@ export const SettingsPage = React.memo(function SettingsPage({
   const [viewTransition, setViewTransition] = useState('forward'); // 'forward' | 'backward'
   const [isElevating, setIsElevating] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
+  const [releaseHistory, setReleaseHistory] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [selectedReleaseTag, setSelectedReleaseTag] = useState(null);
 
   const navigateToAbout = () => {
     haptic.tick();
@@ -194,11 +197,72 @@ export const SettingsPage = React.memo(function SettingsPage({
   const checkingUpdate = updateStatus === 'checking';
   const hasPendingUpdate = updateStatus === 'update_available' || updateStatus === 'downloaded' || updateStatus === 'downloading';
   const parsedReleaseNotes = parseReleaseNotes(updateInfo?.releaseNotes);
-  const hasStructuredNotes =
-    parsedReleaseNotes.added.length > 0 ||
-    parsedReleaseNotes.improved.length > 0 ||
-    parsedReleaseNotes.fixed.length > 0 ||
-    Boolean(parsedReleaseNotes.summary);
+
+  const openChangelogModal = useCallback(async (preferredTag = null) => {
+    haptic.tick();
+    const fallbackTag = preferredTag || updateInfo?.latestVersion || (appBuildInfo.version ? `v${appBuildInfo.version}` : null);
+    if (fallbackTag) setSelectedReleaseTag(fallbackTag);
+    setShowChangelogModal(true);
+
+    if (releaseHistory.length === 0 && window.electronAPI?.getReleaseHistory) {
+      setLoadingHistory(true);
+      try {
+        const res = await window.electronAPI.getReleaseHistory(false);
+        if (res?.success && Array.isArray(res.releases) && res.releases.length > 0) {
+          setReleaseHistory(res.releases);
+        }
+      } catch {}
+      finally {
+        setLoadingHistory(false);
+      }
+    }
+  }, [appBuildInfo.version, releaseHistory.length, updateInfo?.latestVersion]);
+
+  const modalReleases = (() => {
+    const map = new Map();
+    const normTag = (t) => String(t || '').replace(/^v/i, '').trim();
+    if (updateInfo?.latestVersion) {
+      const k = normTag(updateInfo.latestVersion);
+      map.set(k, {
+        tagName: updateInfo.latestVersion,
+        name: updateInfo.releaseName || updateInfo.latestVersion,
+        publishedAt: updateInfo.publishedAt || null,
+        htmlUrl: updateInfo.htmlUrl || null,
+        releaseNotes: updateInfo.releaseNotes || '',
+        isUpdate: Boolean(hasPendingUpdate),
+        isCurrent: !hasPendingUpdate && normTag(appBuildInfo.version) === k
+      });
+    }
+    for (const rel of releaseHistory) {
+      if (!rel?.tagName) continue;
+      const k = normTag(rel.tagName);
+      if (map.has(k)) {
+        const existing = map.get(k);
+        if (!existing.releaseNotes && rel.releaseNotes) existing.releaseNotes = rel.releaseNotes;
+        if (!existing.publishedAt && rel.publishedAt) existing.publishedAt = rel.publishedAt;
+        if (!existing.htmlUrl && rel.htmlUrl) existing.htmlUrl = rel.htmlUrl;
+        existing.isCurrent = existing.isCurrent || Boolean(rel.isCurrent);
+      } else {
+        map.set(k, {
+          ...rel,
+          isUpdate: false,
+          isCurrent: Boolean(rel.isCurrent || normTag(appBuildInfo.version) === k)
+        });
+      }
+    }
+    return Array.from(map.values());
+  })();
+
+  const activeModalRelease =
+    modalReleases.find((r) => selectedReleaseTag && r.tagName?.toLowerCase() === selectedReleaseTag.toLowerCase()) ||
+    modalReleases[0] ||
+    null;
+  const activeModalNotes = parseReleaseNotes(activeModalRelease?.releaseNotes);
+  const activeModalHasNotes =
+    activeModalNotes.added.length > 0 ||
+    activeModalNotes.improved.length > 0 ||
+    activeModalNotes.fixed.length > 0 ||
+    Boolean(activeModalNotes.summary);
 
   // Settings State - initialized synchronously from persistent cache to prevent toggle flash/glitch
   const [settings, setSettings] = useState(() => getCachedSettings(theme));
@@ -1209,7 +1273,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                     />
                     <button
                       type="button"
-                      onClick={() => setShowChangelogModal(true)}
+                      onClick={() => { void openChangelogModal(updateInfo?.latestVersion); }}
                       className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
                     >
                       <FileText className="w-3 h-3" />
@@ -1238,7 +1302,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                     />
                     <button
                       type="button"
-                      onClick={() => setShowChangelogModal(true)}
+                      onClick={() => { void openChangelogModal(updateInfo?.latestVersion); }}
                       className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
                     >
                       <FileText className="w-3 h-3" />
@@ -1246,104 +1310,137 @@ export const SettingsPage = React.memo(function SettingsPage({
                     </button>
                   </div>
                 ) : (
-                  <AdaptiveButton
-                    variant="primary"
-                    size="md"
-                    disabled={checkingUpdate}
-                    onClick={handleCheckForUpdates}
-                    label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
-                    icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
-                    className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                    clearClassName="w-full"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <AdaptiveButton
+                      variant="primary"
+                      size="md"
+                      disabled={checkingUpdate}
+                      onClick={handleCheckForUpdates}
+                      label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
+                      icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
+                      className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      clearClassName="w-full"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => { void openChangelogModal(); }}
+                      className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>{t('about.releaseNotesBtn')}</span>
+                    </button>
+                  </div>
                 )}
               </FluidScrollCard>
 
             </div>
 
-            {/* IN-APP STRUCTURED RELEASE NOTES CARD (When update or notes available) */}
-            {(hasPendingUpdate || hasStructuredNotes) && updateInfo?.latestVersion && (
-              <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-3 transition-colors">
+            {/* IN-APP COMPACT UPDATE PREVIEW (Only visible when a pending update exists) */}
+            {hasPendingUpdate && updateInfo?.latestVersion && (
+              <FluidScrollCard className="dh-surface-card bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col gap-2.5 transition-colors">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
                       What&apos;s in {updateInfo.latestVersion}
                     </span>
-                    {updateInfo.updateAvailable ? (
-                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
-                        New release
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-neutral-600 dark:text-[#a1a1a6] border border-black/[0.06] dark:border-white/[0.06]">
-                        Current version
-                      </span>
-                    )}
+                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20">
+                      New release
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-neutral-400 dark:text-[#85858b] font-mono tabular-nums">
                     {updateInfo.publishedAt && <span>{formatReleaseDate(updateInfo.publishedAt)}</span>}
                     {updateInfo.assetSize > 0 && <span>· {formatBytes(updateInfo.assetSize)}</span>}
                     <button
                       type="button"
-                      onClick={() => setShowChangelogModal(true)}
+                      onClick={() => { void openChangelogModal(updateInfo.latestVersion); }}
                       className="text-emerald-600 dark:text-emerald-400 hover:underline font-sans font-medium cursor-pointer ml-1"
                     >
-                      Expand
+                      Full notes
                     </button>
                   </div>
                 </div>
 
-                {hasStructuredNotes ? (
-                  <div
-                    className={cn(
-                      "grid grid-cols-1 gap-3 text-xs",
-                      [parsedReleaseNotes.added.length > 0, parsedReleaseNotes.improved.length > 0, parsedReleaseNotes.fixed.length > 0].filter(Boolean).length === 2 && "md:grid-cols-2",
-                      [parsedReleaseNotes.added.length > 0, parsedReleaseNotes.improved.length > 0, parsedReleaseNotes.fixed.length > 0].filter(Boolean).length >= 3 && "md:grid-cols-3"
-                    )}
-                  >
-                    {parsedReleaseNotes.added.length > 0 && (
-                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
-                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20">
-                          Added
-                        </span>
-                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
-                          {parsedReleaseNotes.added.slice(0, 4).map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {parsedReleaseNotes.improved.length > 0 && (
-                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
-                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20">
-                          Improved
-                        </span>
-                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
-                          {parsedReleaseNotes.improved.slice(0, 4).map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {parsedReleaseNotes.fixed.length > 0 && (
-                      <div className="p-3 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5">
-                        <span className="inline-block w-fit px-2 py-0.5 rounded text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                          Fixed
-                        </span>
-                        <ul className="space-y-1 text-neutral-700 dark:text-[#a1a1a6] list-disc pl-4 leading-snug">
-                          {parsedReleaseNotes.fixed.slice(0, 4).map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
-                    {updateInfo.message || 'Inspect complete release details inside the Release notes modal.'}
+                {parsedReleaseNotes.summary && (
+                  <p className="text-[11.5px] text-neutral-600 dark:text-[#a1a1a6] leading-relaxed line-clamp-2">
+                    {parsedReleaseNotes.summary}
                   </p>
                 )}
+
+                {(() => {
+                  const previewSections = [
+                    {
+                      key: 'added',
+                      label: 'Added',
+                      badgeClass: 'bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border-emerald-600/20',
+                      items: parsedReleaseNotes.added
+                    },
+                    {
+                      key: 'improved',
+                      label: 'Improved',
+                      badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/20',
+                      items: parsedReleaseNotes.improved
+                    },
+                    {
+                      key: 'fixed',
+                      label: 'Fixed',
+                      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
+                      items: parsedReleaseNotes.fixed
+                    }
+                  ].filter((sec) => sec.items.length > 0);
+
+                  if (previewSections.length === 0) {
+                    return (
+                      <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
+                        {updateInfo.message || 'Open Full notes to view detailed release changes.'}
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <div
+                      className={cn(
+                        'grid grid-cols-1 gap-2.5 text-xs',
+                        previewSections.length === 2 && 'md:grid-cols-2',
+                        previewSections.length >= 3 && 'md:grid-cols-3'
+                      )}
+                    >
+                      {previewSections.map((sec) => (
+                        <div
+                          key={sec.key}
+                          className="p-2.5 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-medium border', sec.badgeClass)}>
+                              {sec.label}
+                            </span>
+                            <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-[#85858b]">
+                              {sec.items.length}
+                            </span>
+                          </div>
+                          <ul className="space-y-1 text-[11px] text-neutral-700 dark:text-[#d4d4d8]">
+                            {sec.items.slice(0, 3).map((raw, idx) => {
+                              const parsedItem = splitReleaseNoteItem(raw);
+                              return (
+                                <li key={idx} title={parsedItem.detail || parsedItem.title} className="truncate">
+                                  · {parsedItem.title}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                          {sec.items.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() => { void openChangelogModal(updateInfo.latestVersion); }}
+                              className="text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline text-left cursor-pointer w-fit"
+                            >
+                              +{sec.items.length - 3} more
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </FluidScrollCard>
             )}
 
@@ -1491,145 +1588,195 @@ export const SettingsPage = React.memo(function SettingsPage({
 
       </div>
 
-      {/* CHANGELOG MODAL */}
+      {/* CHANGELOG & VERSION HISTORY MODAL */}
       <FluidDialog
         isOpen={showChangelogModal}
         onOpenChange={setShowChangelogModal}
-        width={520}
-        title={`${t('changelog.title')} · ${updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}`}
-        subtitle={updateInfo?.publishedAt ? `Released ${formatReleaseDate(updateInfo.publishedAt)}` : `Installed v${appBuildInfo.version || '1.0.0'}`}
+        width={640}
+        title={`${t('changelog.title')} · ${activeModalRelease?.tagName || updateInfo?.latestVersion || `v${appBuildInfo.version || '1.5.0'}`}`}
+        subtitle={
+          activeModalRelease?.publishedAt
+            ? `Released ${formatReleaseDate(activeModalRelease.publishedAt)}${activeModalRelease.isCurrent ? ' · Installed' : activeModalRelease.isUpdate ? ' · Available update' : ''}`
+            : `Installed v${appBuildInfo.version || '1.5.0'}`
+        }
         closeLabel={t('changelog.close')}
         footer={
-          <div className="flex items-center justify-end gap-2">
-            {updateStatus === 'update_available' && (
+          <div className="flex items-center justify-between gap-3 w-full">
+            <button
+              type="button"
+              onClick={() => handleOpenUrl(activeModalRelease?.htmlUrl || updateInfo?.htmlUrl || `https://github.com/aniketlab/DriverHub/releases/tag/v${appBuildInfo.version || '1.5.0'}`)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-500 dark:text-[#85858b] hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+            >
+              <span>View on GitHub</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+            <div className="flex items-center gap-2">
+              {updateStatus === 'update_available' && (
+                <AdaptiveButton
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    setShowChangelogModal(false);
+                    handleDownloadUpdate();
+                  }}
+                  label={t('about.downloadOTA')}
+                  className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
+                />
+              )}
+              {updateStatus === 'downloaded' && (
+                <AdaptiveButton
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    setShowChangelogModal(false);
+                    handleInstallUpdate();
+                  }}
+                  label={t('about.restartInstall')}
+                  className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
+                />
+              )}
               <AdaptiveButton
-                variant="secondary"
+                variant="primary"
                 size="md"
-                onClick={() => {
-                  setShowChangelogModal(false);
-                  handleDownloadUpdate();
-                }}
-                label={t('about.downloadOTA')}
-                className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
+                onClick={() => setShowChangelogModal(false)}
+                label={t('changelog.close')}
+                className="h-9 px-4 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               />
-            )}
-            {updateStatus === 'downloaded' && (
-              <AdaptiveButton
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  setShowChangelogModal(false);
-                  handleInstallUpdate();
-                }}
-                label={t('about.restartInstall')}
-                className="h-9 px-4 rounded-lg text-xs bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]"
-              />
-            )}
-            <AdaptiveButton
-              variant="primary"
-              size="md"
-              onClick={() => setShowChangelogModal(false)}
-              label={t('changelog.close')}
-              className="h-9 px-4 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-            />
+            </div>
           </div>
         }
       >
-        <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3 leading-relaxed">
-                {hasStructuredNotes ? (
-                  <div className="space-y-2.5">
-                    {parsedReleaseNotes.summary && (
-                      <p className="text-xs text-neutral-700 dark:text-[#ededed] leading-relaxed">
-                        {parsedReleaseNotes.summary}
-                      </p>
+        <div className="text-xs text-neutral-600 dark:text-[#a1a1a6] space-y-3.5 leading-relaxed">
+          {/* Dynamic Version History Switcher */}
+          {(modalReleases.length > 0 || loadingHistory) && (
+            <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-black/[0.06] dark:border-white/[0.06]">
+              {modalReleases.map((rel) => {
+                const selected = activeModalRelease?.tagName === rel.tagName;
+                return (
+                  <button
+                    key={rel.tagName}
+                    type="button"
+                    onClick={() => {
+                      haptic.tick();
+                      setSelectedReleaseTag(rel.tagName);
+                    }}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[11px] font-mono tabular-nums inline-flex items-center gap-1.5 border transition-colors cursor-pointer',
+                      selected
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-[#fafafa] dark:bg-[#0f0f10] text-neutral-600 dark:text-[#a1a1a6] border-black/[0.08] dark:border-white/[0.08] hover:border-black/[0.18] dark:hover:border-white/[0.18]'
                     )}
-
-                    {parsedReleaseNotes.added.length > 0 && (
-                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20">
-                          Added
-                        </span>
-                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
-                          {parsedReleaseNotes.added.map((line, i) => <li key={i}>{line}</li>)}
-                        </ul>
-                      </div>
-                    )}
-
-                    {parsedReleaseNotes.improved.length > 0 && (
-                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-sky-500/20">
-                          Improved
-                        </span>
-                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
-                          {parsedReleaseNotes.improved.map((line, i) => <li key={i}>{line}</li>)}
-                        </ul>
-                      </div>
-                    )}
-
-                    {parsedReleaseNotes.fixed.length > 0 && (
-                      <div className="p-3 bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] rounded-lg space-y-1.5">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                          Fixed
-                        </span>
-                        <ul className="list-disc pl-4 space-y-1 text-neutral-700 dark:text-[#a1a1a6]">
-                          {parsedReleaseNotes.fixed.map((line, i) => <li key={i}>{line}</li>)}
-                        </ul>
-                      </div>
-                    )}
-
-                    {updateInfo?.htmlUrl && (
-                      <div className="pt-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenUrl(updateInfo.htmlUrl)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 dark:text-[#85858b] hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
-                        >
-                          <span>View release on GitHub</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : checkingUpdate ? (
-                  <div className="p-4 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] flex items-center gap-2.5 text-neutral-700 dark:text-[#d4d4d8]">
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Fetching release notes for {updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`} from GitHub...</span>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-lg bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-neutral-900 dark:text-[#ededed]">
-                        Driver Hub {updateInfo?.latestVersion || `v${appBuildInfo.version || '1.0.0'}`}
+                  >
+                    <span>{rel.tagName}</span>
+                    {rel.isCurrent && (
+                      <span className={cn('text-[9.5px] font-sans font-medium px-1 py-0.2 rounded', selected ? 'bg-white/20 text-white' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400')}>
+                        Installed
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/[0.05] dark:bg-white/[0.06] text-neutral-500 dark:text-[#85858b]">
-                        {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
+                    )}
+                    {rel.isUpdate && !rel.isCurrent && (
+                      <span className={cn('text-[9.5px] font-sans font-medium px-1 py-0.2 rounded', selected ? 'bg-white/20 text-white' : 'bg-rose-500/12 text-rose-600 dark:text-rose-400')}>
+                        New
                       </span>
-                    </div>
-                    <p className="text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
-                      {!updateInfo?.latestVersion || updateStatus === 'error'
-                        ? `Unable to reach GitHub Releases right now. Check for updates online to view fixes and improvements for v${appBuildInfo.version || '1.0.0'}.`
-                        : `No itemized release summary was attached to ${updateInfo.latestVersion}. View the full commit log on GitHub for changes in this version.`}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleCheckForUpdates}
-                        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:border-emerald-500/40 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        <span>{t('about.checkForUpdates')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenUrl(updateInfo?.htmlUrl || `https://github.com/aniketlab/DriverHub/releases/tag/v${appBuildInfo.version || '1.5.0'}`)}
-                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                      >
-                        <span>View on GitHub</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    </div>
+                    )}
+                  </button>
+                );
+              })}
+              {loadingHistory && (
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-neutral-400 dark:text-[#85858b] px-1">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Loading history</span>
+                </span>
+              )}
+            </div>
+          )}
+
+          {activeModalHasNotes ? (
+            <div className="space-y-3">
+              {activeModalNotes.summary && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border border-emerald-600/20 text-xs text-neutral-800 dark:text-[#ededed] leading-relaxed">
+                  {activeModalNotes.summary}
+                </div>
+              )}
+
+              {[
+                {
+                  key: 'added',
+                  label: 'Added',
+                  badgeClass: 'bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 border-emerald-600/20',
+                  items: activeModalNotes.added
+                },
+                {
+                  key: 'improved',
+                  label: 'Performance & Improved',
+                  badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/20',
+                  items: activeModalNotes.improved
+                },
+                {
+                  key: 'fixed',
+                  label: 'Fixed',
+                  badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
+                  items: activeModalNotes.fixed
+                }
+              ].filter((sec) => sec.items.length > 0).map((sec) => (
+                <div key={sec.key} className="rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] overflow-hidden">
+                  <div className="px-3.5 py-2 border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 bg-black/[0.015] dark:bg-white/[0.02]">
+                    <span className={cn('inline-block px-2 py-0.5 rounded text-[10.5px] font-medium border', sec.badgeClass)}>
+                      {sec.label}
+                    </span>
+                    <span className="text-[10.5px] font-mono tabular-nums text-neutral-400 dark:text-[#85858b]">
+                      {sec.items.length} {sec.items.length === 1 ? 'item' : 'items'}
+                    </span>
                   </div>
-                )}
+                  <div className="divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+                    {sec.items.map((line, i) => {
+                      const item = splitReleaseNoteItem(line);
+                      return (
+                        <div key={i} className="px-3.5 py-2.5">
+                          <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed] leading-snug">
+                            {item.title}
+                          </div>
+                          {item.detail && (
+                            <p className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] mt-0.5 leading-relaxed">
+                              {item.detail}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (checkingUpdate || loadingHistory) ? (
+            <div className="p-4 rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] flex items-center gap-2.5 text-neutral-700 dark:text-[#d4d4d8]">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Fetching release notes from GitHub...</span>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-[#fafafa] dark:bg-[#0f0f10] border border-black/[0.08] dark:border-white/[0.08] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-neutral-900 dark:text-[#ededed]">
+                  Driver Hub {activeModalRelease?.tagName || `v${appBuildInfo.version || '1.5.0'}`}
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/[0.05] dark:bg-white/[0.06] text-neutral-500 dark:text-[#85858b]">
+                  {appBuildInfo.isPortable ? 'Portable' : 'Setup'}
+                </span>
+              </div>
+              <p className="text-neutral-500 dark:text-[#a1a1a6] leading-relaxed">
+                {!activeModalRelease && updateStatus === 'error'
+                  ? 'Unable to reach GitHub Releases right now. Check for updates online to view changelog notes.'
+                  : 'No itemized changelog summary was attached to this release.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleCheckForUpdates}
+                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed] hover:border-emerald-500/40 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>{t('about.checkForUpdates')}</span>
+              </button>
+            </div>
+          )}
         </div>
       </FluidDialog>
 

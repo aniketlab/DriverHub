@@ -84,6 +84,22 @@ export function parseReleaseNotes(markdown) {
   return result;
 }
 
+/**
+ * Splits "Headline: longer explanation..." bullets into separate scannable title & detail parts.
+ */
+export function splitReleaseNoteItem(line) {
+  const clean = String(line || '').trim();
+  if (!clean) return { title: '', detail: '' };
+  const idx = clean.indexOf(': ');
+  if (idx > 2 && idx <= 76) {
+    return {
+      title: clean.slice(0, idx).trim(),
+      detail: clean.slice(idx + 2).trim()
+    };
+  }
+  return { title: clean, detail: '' };
+}
+
 export function formatReleaseDate(isoDate) {
   if (!isoDate) return '';
   try {

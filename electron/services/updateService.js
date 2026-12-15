@@ -358,6 +358,74 @@ export async function checkForAppUpdates() {
   }
 }
 
+let cachedHistory = null;
+let cachedHistoryAt = 0;
+
+/**
+ * Fetch recent stable semver GitHub releases with resolved changelog notes so users
+ * can dynamically inspect current and older release notes inside the About modal.
+ */
+export async function getAppReleaseHistory(forceRefresh = false) {
+  const buildCtx = getBuildContext();
+  const currentVersion = String(buildCtx.version || '').replace(/^v/i, '').trim();
+  const now = Date.now();
+  if (!forceRefresh && cachedHistory && (now - cachedHistoryAt) < 5 * 60 * 1000) {
+    return {
+      success: true,
+      currentVersion,
+      releases: cachedHistory
+    };
+  }
+
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=12`, {
+      headers: {
+        'User-Agent': 'DriverHub-Desktop-App',
+        'Accept': 'application/vnd.github.v3+json'
+      },
+      signal: AbortSignal.timeout(7000)
+    });
+    if (!res.ok) {
+      throw new Error(`GitHub API responded with status ${res.status}`);
+    }
+    const rawList = await res.json();
+    const stableList = (Array.isArray(rawList) ? rawList : [])
+      .filter((r) => r && !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+/i.test(r.tag_name || ''))
+      .slice(0, 6);
+
+    const resolved = await Promise.all(
+      stableList.map(async (rel, idx) => {
+        const verNorm = String(rel.tag_name || '').replace(/^v/i, '').trim();
+        const notes = await resolveReleaseNotesMarkdown(rel);
+        return {
+          tagName: rel.tag_name,
+          name: rel.name || rel.tag_name,
+          publishedAt: rel.published_at || null,
+          htmlUrl: rel.html_url || null,
+          releaseNotes: notes || '',
+          isLatest: idx === 0,
+          isCurrent: Boolean(currentVersion && verNorm === currentVersion)
+        };
+      })
+    );
+
+    cachedHistory = resolved;
+    cachedHistoryAt = Date.now();
+    return {
+      success: true,
+      currentVersion,
+      releases: resolved
+    };
+  } catch (err) {
+    return {
+      success: false,
+      currentVersion,
+      releases: cachedHistory || [],
+      error: err.message
+    };
+  }
+}
+
 /**
  * Download OTA update file into atomic .part staging file with live progress streaming and optional SHA-256 verification
  */
