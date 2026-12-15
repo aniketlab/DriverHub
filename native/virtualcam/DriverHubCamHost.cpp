@@ -76,8 +76,10 @@ static void ConvertNv12ToBgra(
 struct ShmWriter {
     HANDLE handle = nullptr;
     BYTE* view = nullptr;
+    bool openedGlobal = false;
 
     bool Open(bool preserveExisting = false) {
+        openedGlobal = false;
         size_t totalSize = sizeof(DriverHubWebcamShmHeader) + DRIVERHUB_SHM_MAX_FRAME_BYTES;
         DWORD sizeHigh = (DWORD)((uint64_t)totalSize >> 32);
         DWORD sizeLow = (DWORD)(totalSize & 0xFFFFFFFFu);
@@ -93,8 +95,10 @@ struct ShmWriter {
             SDDL_REVISION_1, &sd, nullptr)) {
             sa.lpSecurityDescriptor = sd;
             handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_GLOBAL);
-            existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
-            if (!handle) {
+            if (handle) {
+                openedGlobal = true;
+                existed = (GetLastError() == ERROR_ALREADY_EXISTS);
+            } else {
                 handle = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
                 existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
             }
@@ -114,6 +118,7 @@ struct ShmWriter {
             fprintf(stderr, "SHM MapView1 failed err=%lu\n", GetLastError());
             CloseHandle(handle);
             handle = nullptr;
+            openedGlobal = false;
             // Final fallback: recreate Local\ with default security if MapViewOfFile was rejected
             handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, sizeHigh, sizeLow, DRIVERHUB_SHM_NAME_LOCAL);
             existed = (handle != nullptr && GetLastError() == ERROR_ALREADY_EXISTS);
@@ -173,6 +178,7 @@ struct ShmWriter {
             CloseHandle(handle);
             handle = nullptr;
         }
+        openedGlobal = false;
     }
 };
 
@@ -510,9 +516,9 @@ int main(int argc, char** argv) {
     HeartbeatCtx hbCtx{ &shm };
     HANDLE hbThread = CreateThread(nullptr, 0, HeartbeatProc, &hbCtx, 0, nullptr);
 
-    // On Windows 11 (22000+), also start MFCreateVirtualCamera so WhatsApp Desktop / Store apps & already-open Chrome hot-detect it!
+    // On Windows 11 (22000+), also start MFCreateVirtualCamera when Global\ SHM is active so Session-0 FrameServer (WhatsApp Desktop / Store apps & Chrome) reads live frames instead of Standby.
     IMFVirtualCamera* mfVCam = nullptr;
-    {
+    if (shm.openedGlobal) {
         typedef HRESULT(STDAPICALLTYPE* FnMFCreateVCam)(
             MFVirtualCameraType, MFVirtualCameraLifetime, MFVirtualCameraAccess,
             LPCWSTR, LPCWSTR, const GUID*, ULONG, IMFVirtualCamera**);

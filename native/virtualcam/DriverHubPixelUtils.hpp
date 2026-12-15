@@ -26,9 +26,6 @@ class DhSharedFrameReader {
     std::vector<uint8_t> m_standbyBgra;
     int m_standbyW = 0;
     int m_standbyH = 0;
-    float m_pillDotX = 0.0f;
-    float m_pillDotY = 0.0f;
-    float m_pillDotR = 0.0f;
     std::vector<uint8_t> m_srcScratch;
     std::vector<uint8_t> m_lastLiveBgra;
     int m_lastLiveW = 0;
@@ -107,12 +104,12 @@ class DhSharedFrameReader {
                 g.FillPath(&auraBrush, &auraPath);
             }
 
-            // Frosted glass center card
-            float cardW = (std::min)(fw - 48.0f * s, 680.0f * s);
-            float cardH = (std::min)(fh - 48.0f * s, 360.0f * s);
+            // Frosted glass studio emblem card (zero backwards text under Meet/Zoom self-view mirror)
+            float cardW = (std::min)(fw - 48.0f * s, 390.0f * s);
+            float cardH = (std::min)(fh - 48.0f * s, 286.0f * s);
             float cardX = cx - cardW * 0.5f;
             float cardY = cy - cardH * 0.5f;
-            float cardR = 26.0f * s;
+            float cardR = 28.0f * s;
 
             Gdiplus::GraphicsPath shadowPath;
             AddRoundRectPath(shadowPath, cardX + 2.0f * s, cardY + 14.0f * s, cardW, cardH, cardR);
@@ -139,10 +136,10 @@ class DhSharedFrameReader {
             g.DrawPath(&borderPen, &cardPath);
 
             // DriverHub Squircle App Icon (matches driverhub_app_icon_squircle.svg)
-            float iconSize = 84.0f * s;
+            float iconSize = 122.0f * s;
             float iconX = cx - iconSize * 0.5f;
-            float iconY = cardY + 38.0f * s;
-            float iconR = 22.0f * s;
+            float iconY = cardY + 42.0f * s;
+            float iconR = 32.0f * s;
 
             Gdiplus::GraphicsPath iconGlow;
             AddRoundRectPath(iconGlow, iconX - 4.0f * s, iconY + 4.0f * s, iconSize + 8.0f * s, iconSize + 8.0f * s, iconR + 4.0f * s);
@@ -209,45 +206,58 @@ class DhSharedFrameReader {
             Gdiplus::SolidBrush spkBrush(Gdiplus::Color(240, 167, 243, 208));
             g.FillPath(&spkBrush, &phoneSpk);
 
-            // Status Pill ("Camera Service Off")
-            float pillW = 192.0f * s;
-            float pillH = 30.0f * s;
+            // Mirror-safe Camera-Off Status Capsule (pure geometry, zero text that reverses under Meet scaleX(-1))
+            float pillW = 114.0f * s;
+            float pillH = 44.0f * s;
             float pillX = cx - pillW * 0.5f;
-            float pillY = iconY + iconSize + 22.0f * s;
+            float pillY = iconY + iconSize + 28.0f * s;
             Gdiplus::GraphicsPath pillPath;
             AddRoundRectPath(pillPath, pillX, pillY, pillW, pillH, pillH * 0.5f);
-            Gdiplus::SolidBrush pillFill(Gdiplus::Color(255, 20, 39, 31));
+            Gdiplus::SolidBrush pillFill(Gdiplus::Color(255, 18, 34, 27));
             g.FillPath(&pillFill, &pillPath);
-            Gdiplus::Pen pillPen(Gdiplus::Color(90, 52, 211, 153), 1.0f * s);
+            Gdiplus::Pen pillPen(Gdiplus::Color(95, 52, 211, 153), 1.2f * s);
             g.DrawPath(&pillPen, &pillPath);
 
-            m_pillDotR = 4.0f * s;
-            m_pillDotX = pillX + 20.0f * s;
-            m_pillDotY = pillY + pillH * 0.5f;
+            // Warm standby LED dot
+            float dotR = 4.5f * s;
+            float dotX = cx - 26.0f * s;
+            float dotY = pillY + pillH * 0.5f;
             Gdiplus::SolidBrush dotBrush(Gdiplus::Color(255, 251, 191, 36));
-            g.FillEllipse(&dotBrush, m_pillDotX - m_pillDotR, m_pillDotY - m_pillDotR, m_pillDotR * 2.0f, m_pillDotR * 2.0f);
+            g.FillEllipse(&dotBrush, dotX - dotR, dotY - dotR, dotR * 2.0f, dotR * 2.0f);
 
-            Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::StringFormat sf;
-            sf.SetAlignment(Gdiplus::StringAlignmentCenter);
-            sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            // Symmetric Camera-Off glyph centered at (cx + 12*s, pillY + pillH*0.5)
+            float camCx = cx + 12.0f * s;
+            float camCy = pillY + pillH * 0.5f + 1.0f * s;
+            Gdiplus::Pen camPen(Gdiplus::Color(235, 167, 243, 208), 2.1f * s);
+            camPen.SetStartCap(Gdiplus::LineCapRound);
+            camPen.SetEndCap(Gdiplus::LineCapRound);
+            camPen.SetLineJoin(Gdiplus::LineJoinRound);
 
-            Gdiplus::Font pillFont(&ff, 12.5f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-            Gdiplus::SolidBrush pillTxtBrush(Gdiplus::Color(255, 167, 243, 208));
-            Gdiplus::RectF pillTxtRc(pillX + 14.0f * s, pillY, pillW - 14.0f * s, pillH);
-            g.DrawString(L"Camera Service Off", -1, &pillFont, pillTxtRc, &sf, &pillTxtBrush);
+            Gdiplus::GraphicsPath camBody;
+            AddRoundRectPath(camBody, camCx - 14.0f * s, camCy - 9.0f * s, 28.0f * s, 19.0f * s, 4.5f * s);
+            g.DrawPath(&camPen, &camBody);
 
-            // Brand Headline
-            Gdiplus::Font titleFont(&ff, 31.0f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-            Gdiplus::SolidBrush titleBrush(Gdiplus::Color(255, 248, 250, 252));
-            Gdiplus::RectF titleRc(cardX + 24.0f * s, pillY + pillH + 14.0f * s, cardW - 48.0f * s, 44.0f * s);
-            g.DrawString(L"Driver Hub PhoneWebcam", -1, &titleFont, titleRc, &sf, &titleBrush);
+            // Symmetric top prism bump
+            Gdiplus::PointF bump[4] = {
+                Gdiplus::PointF(camCx - 6.0f * s, camCy - 9.0f * s),
+                Gdiplus::PointF(camCx - 4.0f * s, camCy - 13.0f * s),
+                Gdiplus::PointF(camCx + 4.0f * s, camCy - 13.0f * s),
+                Gdiplus::PointF(camCx + 6.0f * s, camCy - 9.0f * s)
+            };
+            g.DrawLines(&camPen, bump, 4);
 
-            // Friendly status subtitle
-            Gdiplus::Font subFont(&ff, 15.5f * s, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::SolidBrush subBrush(Gdiplus::Color(235, 148, 163, 184));
-            Gdiplus::RectF subRc(cardX + 28.0f * s, pillY + pillH + 62.0f * s, cardW - 56.0f * s, 30.0f * s);
-            g.DrawString(L"Start Phone Webcam in Driver Hub to resume live video", -1, &subFont, subRc, &sf, &subBrush);
+            // Center lens ring
+            g.DrawEllipse(&camPen, camCx - 5.2f * s, camCy - 4.2f * s, 10.4f * s, 10.4f * s);
+
+            // Clean diagonal off-slash
+            Gdiplus::Pen slashDark(Gdiplus::Color(255, 18, 34, 27), 4.8f * s);
+            slashDark.SetStartCap(Gdiplus::LineCapRound);
+            slashDark.SetEndCap(Gdiplus::LineCapRound);
+            g.DrawLine(&slashDark, camCx - 12.5f * s, camCy - 12.5f * s, camCx + 12.5f * s, camCy + 12.5f * s);
+            Gdiplus::Pen slashPen(Gdiplus::Color(245, 251, 191, 36), 2.2f * s);
+            slashPen.SetStartCap(Gdiplus::LineCapRound);
+            slashPen.SetEndCap(Gdiplus::LineCapRound);
+            g.DrawLine(&slashPen, camCx - 12.5f * s, camCy - 12.5f * s, camCx + 12.5f * s, camCy + 12.5f * s);
         }
 
         Gdiplus::GdiplusShutdown(gdipToken);
@@ -391,6 +401,7 @@ public:
     }
 
     void FillFrameBgra(int w, int h, uint64_t frameIdx, std::vector<uint8_t>& outBgra) {
+        (void)frameIdx;
         LiveReadResult res = TryReadLiveFrame(w, h, outBgra);
         if (res == LiveReadResult::Ready) {
             m_lastLiveBgra = outBgra;
@@ -406,24 +417,6 @@ public:
         m_hasLastLive = false;
         BuildStandby(w, h);
         outBgra = m_standbyBgra;
-        int bx = (int)(m_pillDotX + 0.5f);
-        int by = (int)(m_pillDotY + 0.5f);
-        int br = (std::max)(2, (int)(m_pillDotR + 0.5f));
-        int phase = (int)(frameIdx % 40);
-        int dist = phase <= 20 ? phase : (40 - phase);
-        uint8_t greenCh = (uint8_t)(165 + (dist * 45) / 20);
-        uint8_t blueCh = (uint8_t)(28 + (dist * 30) / 20);
-        for (int dy = -br; dy <= br; ++dy) {
-            for (int dx = -br; dx <= br; ++dx) {
-                if (dx * dx + dy * dy <= br * br && (by + dy) >= 0 && (by + dy) < h && (bx + dx) >= 0 && (bx + dx) < w) {
-                    uint8_t* p = outBgra.data() + ((size_t)(by + dy) * w + (bx + dx)) * 4;
-                    p[0] = blueCh;
-                    p[1] = greenCh;
-                    p[2] = 251;
-                    p[3] = 255;
-                }
-            }
-        }
     }
 };
 
