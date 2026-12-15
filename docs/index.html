@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driver Hub — Open-Source Android USB Driver Installer, 90Hz Scrcpy Screen Mirror &amp; ADB Debloater for Windows</title>
-  <meta name="description" content="Free MIT open-source Windows 10/11 (x64) Android workbench: 1-click Google, Samsung, MediaTek BROM, Qualcomm 9008 &amp; Unisoc SPD drivers, embedded 90Hz scrcpy screen mirror, real-time ADB debloater, battery health &amp; 16,580+ device DB." />
-  <meta name="keywords" content="android usb driver installer windows 11, all in one android driver windows, scrcpy gui windows, adb debloater windows, mediatek brom driver windows, qualcomm 9008 edl driver, unisoc spd driver, usbdk, platform tools adb fastboot installer, aniketlab driverhub" />
+  <title>Driver Hub — Open-Source Android Workbench, Screen Mirror &amp; Windows Virtual Webcam</title>
+  <meta name="description" content="Free MIT open-source Windows 10/11 (x64) Android workbench: native Windows Phone Webcam (DirectShow &amp; Win11 FrameServer), 60 FPS continuous-rotation MP4 recording, 1-click Wi-Fi scrcpy mirror, WHCP DriverStore suite, real-time ADB debloater &amp; 16,580+ device DB." />
+  <meta name="keywords" content="android usb driver installer windows 11, all in one android driver windows, scrcpy gui windows, android phone as webcam windows 11, adb debloater windows, mediatek brom driver windows, qualcomm 9008 edl driver, unisoc spd driver, usbdk, platform tools adb fastboot installer, aniketlab driverhub" />
   <meta name="author" content="Aniket Sharma" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://aniketlab.github.io/DriverHub/" />
@@ -13,16 +13,21 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Driver Hub" />
   <meta property="og:url" content="https://aniketlab.github.io/DriverHub/" />
-  <meta property="og:title" content="Driver Hub — All-in-One Android USB Drivers, 90Hz Screen Mirror &amp; ADB Debloater" />
-  <meta property="og:description" content="100% open-source MIT Windows toolkit for Android enthusiasts &amp; technicians. 1-click WHCP drivers, embedded scrcpy H.264 mirror + USB audio, real-time safe ADB debloater, and 16,580+ device DB." />
+  <meta property="og:title" content="Driver Hub — Open-Source Android Drivers, 60 FPS Mirror &amp; Windows Webcam" />
+  <meta property="og:description" content="100% open-source MIT Windows 10/11 workbench for Android enthusiasts &amp; repair labs. Native Phone Webcam, 60 FPS rotation-safe MP4 recorder, Wi-Fi scrcpy mirror, single-UAC WHCP drivers &amp; 16,580+ device DB." />
   <meta property="og:image" content="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Driver Hub — Open-Source Android Drivers, Scrcpy Mirror &amp; ADB Debloater" />
-  <meta name="twitter:description" content="All-in-one MIT utility for Windows 10/11: WHCP Android drivers, embedded 90Hz scrcpy screen mirror, live battery health &amp; safe ADB debloater." />
+  <meta name="twitter:title" content="Driver Hub v1.5.0 — Open-Source Android Workbench for Windows" />
+  <meta name="twitter:description" content="Native Windows 11 Virtual Camera from Android, 60 FPS MP4 recording, Wi-Fi scrcpy mirror, single-UAC WHCP drivers &amp; safe ADB debloater." />
   <meta name="twitter:image" content="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" />
 
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 
   <script type="application/ld+json">
   {
@@ -39,7 +44,7 @@
         "url": "https://aniketlab.github.io/DriverHub/",
         "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/latest",
         "screenshot": "https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png",
-        "description": "Open-source Windows 10/11 Android USB driver installer (Google, Samsung, MediaTek BROM, Qualcomm 9008 EDL, Unisoc SPD, UsbDk), embedded 90Hz scrcpy H.264 screen mirror, real-time ADB debloater, battery health monitor, and 16,580+ smartphone database.",
+        "description": "Open-source Windows 10/11 Android USB driver installer (Google, Samsung, MediaTek BROM, Qualcomm 9008 EDL, Unisoc SPD, UsbDk), native Windows Phone Webcam virtual camera, 60 FPS continuous-rotation MP4 recording, embedded scrcpy H.264 mirror, real-time ADB debloater, battery health monitor, and 16,580+ smartphone database.",
         "author": {
           "@type": "Person",
           "name": "Aniket Sharma",
@@ -72,10 +77,10 @@
           },
           {
             "@type": "Question",
-            "name": "Does Driver Hub include screen mirroring and an ADB debloater?",
+            "name": "Does Driver Hub turn an Android phone into a Windows 11 webcam?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Driver Hub embeds scrcpy v5.0.1 hardware WebCodecs H.264 mirroring directly inside the app with 60/90/120Hz support, USB audio routing to PC, and APK drag-and-drop alongside a Power Toolbox with live battery diagnostics and a multi-brand safe ADB debloater."
+              "text": "Yes. Driver Hub v1.5.0 streams Android 12+ Camera2 video over USB or Wi-Fi into a native virtual webcam (DriverHub PhoneWebcam via DirectShow and Win11 MFCreateVirtualCamera) usable in WhatsApp Desktop, Google Meet, Zoom, Discord, and Chrome."
             }
           }
         ]
@@ -83,277 +88,595 @@
     ]
   }
   </script>
-
-  <style>
-    :root {
-      --bg: #0b0e0d;
-      --surface: rgba(20, 24, 22, 0.78);
-      --border: rgba(255, 255, 255, 0.09);
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #10b981;
-      --accent-soft: rgba(16, 185, 129, 0.14);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background:
-        radial-gradient(900px 500px at 15% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
-        radial-gradient(800px 450px at 85% 5%, rgba(14, 165, 233, 0.10), transparent 60%),
-        var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-    header {
-      position: sticky; top: 0; z-index: 20;
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      background: rgba(11, 14, 13, 0.75);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
-    .brand img { width: 28px; height: 28px; border-radius: 7px; }
-    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--muted); }
-    .nav-links a:hover { color: var(--text); }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;
-      border: 1px solid var(--border); background: var(--surface); transition: 0.16s ease;
-    }
-    .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.2); }
-    .btn-primary { background: var(--accent); color: #052e1b; border-color: transparent; }
-    .btn-primary:hover { background: #34d399; border-color: transparent; }
-
-    .hero { padding: 64px 0 42px; text-align: center; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
-      border-radius: 999px; font-size: 13px; color: #6ee7b7;
-      background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, 0.28);
-      margin-bottom: 20px;
-    }
-    h1 {
-      font-size: clamp(2rem, 4.4vw, 3.35rem); line-height: 1.12;
-      letter-spacing: -0.03em; max-width: 880px; margin: 0 auto 18px;
-    }
-    .lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 auto 28px; }
-    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
-    .hero-shot {
-      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55); background: #121514;
-    }
-    .hero-shot img { display: block; width: 100%; height: auto; }
-
-    section { padding: 56px 0; }
-    h2 { font-size: 28px; letter-spacing: -0.02em; margin-bottom: 10px; }
-    .sub { color: var(--muted); margin-bottom: 28px; max-width: 680px; }
-
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 22px; backdrop-filter: blur(12px);
-    }
-    .card h3 { font-size: 17px; margin-bottom: 8px; }
-    .card p { font-size: 14px; color: var(--muted); }
-
-    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
-    figure {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; overflow: hidden;
-    }
-    figure img { width: 100%; display: block; height: auto; }
-    figcaption { padding: 12px 16px; font-size: 13px; color: var(--muted); }
-
-    details {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px 20px; margin-bottom: 12px;
-    }
-    summary { font-weight: 600; cursor: pointer; }
-    details p { margin-top: 10px; font-size: 14px; color: var(--muted); }
-
-    footer {
-      border-top: 1px solid var(--border); padding: 36px 0 48px;
-      color: var(--muted); font-size: 14px; text-align: center;
-    }
-    @media (max-width: 640px) { .nav-links { display: none; } }
-  </style>
 </head>
 <body>
-  <header>
-    <div class="wrap nav">
+  <header class="site-header">
+    <div class="wrap nav-inner">
       <a class="brand" href="#top">
-        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" alt="Driver Hub Icon" />
-        <span>Driver Hub</span>
+        <img class="brand-icon" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" alt="Driver Hub Icon" />
+        <span class="brand-name">Driver Hub</span>
+        <span class="brand-ver" id="nav-ver">v1.5.0</span>
       </a>
+
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#features">Features</a>
-        <a href="#screenshots">4K Screenshots</a>
-        <a href="#code-signing-policy">Code signing policy</a>
-        <a href="#privacy-policy">Privacy</a>
+        <a href="#workbench">Workbench</a>
+        <a href="#drivers">Driver Matrix</a>
+        <a href="#architecture">Engineering</a>
+        <a href="#screenshots">4K Gallery</a>
+        <a href="#download">Releases</a>
+        <a href="#code-signing-policy">Security</a>
         <a href="#faq">FAQ</a>
-        <a href="https://github.com/aniketlab/DriverHub/discussions">Discussions</a>
-        <a href="https://github.com/aniketlab/DriverHub">GitHub</a>
-        <a href="https://buymeacoffee.com/aniketlab">Sponsor</a>
       </nav>
-      <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.5.0</a>
+
+      <div class="nav-actions">
+        <a class="nav-github" href="https://github.com/aniketlab/DriverHub">GitHub</a>
+        <a class="btn btn-nav btn-bone" href="#download">
+          <span>Download</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+        </a>
+        <button type="button" class="nav-menu-btn" id="mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
+  <nav class="mobile-nav" id="mobile-nav" hidden aria-label="Mobile Navigation">
+    <a href="#workbench">Workbench</a>
+    <a href="#drivers">Driver Matrix</a>
+    <a href="#architecture">Engineering</a>
+    <a href="#screenshots">4K Gallery</a>
+    <a href="#download">Download v1.5.0</a>
+    <a href="#code-signing-policy">Security &amp; Privacy</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/aniketlab/DriverHub">GitHub Repository</a>
+  </nav>
+
   <main id="top">
-    <section class="wrap hero">
-      <div class="pill">Open-Source MIT · Windows 10 &amp; 11 (x64) · Setup &amp; Portable</div>
-      <h1>All-in-One Android USB Driver Installer, 90Hz Screen Mirror &amp; ADB Debloater for Windows</h1>
-      <p class="lead">
-        Stop hunting sketchy driver links. Driver Hub injects WHCP-signed OEM drivers cleanly via Windows DriverStore, mirrors your phone in-app with hardware H.264 &amp; USB audio, monitors battery/SoC health, and safely debloats bloatware via ADB.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.5.0 (Setup / Portable)</a>
-        <a class="btn" href="https://github.com/aniketlab/DriverHub">View Source on GitHub</a>
-        <a class="btn" href="https://buymeacoffee.com/aniketlab">Buy Me a Coffee</a>
-      </div>
-      <p style="margin-top: 14px; font-size: 13px; color: var(--muted);">
-        Protected by <code>SHA256SUMS.txt</code> &middot; <a href="#code-signing-policy" style="color: #6ee7b7; text-decoration: underline;">Code signing policy</a> &middot; <a href="#privacy-policy" style="color: #6ee7b7; text-decoration: underline;">Privacy policy</a>
-      </p>
-      <div class="hero-shot">
-        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub v1.5.0 In-App 90Hz Scrcpy Screen Mirroring on Windows" width="1600" height="907" />
+    <!-- HERO -->
+    <section class="hero">
+      <canvas class="hero-canvas" id="signal-field" aria-hidden="true"></canvas>
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-bottom-fade" aria-hidden="true"></div>
+
+      <div class="wrap hero-content">
+        <a class="eyebrow-pill" href="https://github.com/aniketlab/DriverHub/releases/latest">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="hero-pill-text">Release v1.5.0 &middot; Windows 10 &amp; 11 (x64) &middot; MIT</span>
+        </a>
+
+        <h1 class="hero-title">
+          Android drivers, mirroring &amp; webcam. <span class="hero-accent">One workbench.</span>
+        </h1>
+
+        <p class="hero-sub">
+          Inject WHCP OEM drivers cleanly into Windows DriverStore, stream 60 FPS WebCodecs screen mirror over USB or Wi-Fi, record rotation-safe MP4s, and turn any Android 12+ phone into a native Windows 11 virtual webcam.
+        </p>
+
+        <div class="hero-cta-row">
+          <a class="btn btn-bone" id="hero-download-btn" href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/Driver.Hub.Setup.1.5.0.exe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+            <span>Download Setup (v1.5.0)</span>
+          </a>
+          <a class="btn btn-ghost" id="hero-portable-btn" href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/Driver.Hub.1.5.0.exe">
+            <span>Portable .exe</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/aniketlab/DriverHub">
+            <span>View Source</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+        </div>
+
+        <div class="hero-meta-strip">
+          <button type="button" class="cmd-chip" id="copy-winget-btn" title="Copy winget install command">
+            <span>$ winget install AniketSharma.DriverHub</span>
+            <span class="winget-status">PR #507091</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          </button>
+          <span>Zero ads &middot; Zero telemetry &middot; Protected by <a class="policy-link" href="#download">SHA256SUMS.txt</a></span>
+        </div>
+
+        <!-- INTERACTIVE HERO WORKBENCH STAGE -->
+        <div class="workbench-stage" id="hero-stage">
+          <div class="stage-toolbar">
+            <div class="stage-tabs" role="tablist" aria-label="Workbench Views">
+              <button type="button" class="stage-tab" role="tab" aria-selected="true" data-stage="mirror">Screen Mirror + HUD</button>
+              <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="webcam">Phone Webcam</button>
+              <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="dashboard">Clear Liquid Glass</button>
+              <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="debloater">ADB Debloater</button>
+            </div>
+            <button type="button" class="stage-zoom-btn" id="hero-zoom-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+              <span>Inspect 4K</span>
+            </button>
+          </div>
+          <div class="stage-viewport" id="stage-viewport" title="Click to inspect full 4020x2280 capture">
+            <img
+              id="stage-img"
+              class="stage-img"
+              src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png"
+              alt="Driver Hub v1.5.0 Live Screen Mirror and Telemetry HUD"
+              width="4020"
+              height="2280"
+            />
+          </div>
+          <div class="stage-readout">
+            <p class="stage-caption" id="stage-caption">
+              <strong>In-App scrcpy WebCodecs Stage:</strong> Hardware H.264 stream with thermal HUD, 60 FPS continuous-rotation MP4 recorder, Wi-Fi switching, and clipboard snapshots.
+            </p>
+            <div class="stage-telemetry" id="stage-telemetry">
+              <span class="tele-badge">WebCodecs H.264</span>
+              <span class="tele-badge">60 FPS MP4</span>
+              <span class="tele-badge">adb tcpip 5555</span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="features" class="wrap">
-      <h2>Everything Android Enthusiasts &amp; Repair Labs Need in One App</h2>
-      <p class="sub">Zero adware, zero telemetry, automatic Windows System Restore protection, and SHA-256 verified binary sync.</p>
-      <div class="grid">
-        <article class="card">
-          <h3>In-App 90Hz Screen Mirror, Wi-Fi &amp; 60 FPS MP4</h3>
-          <p>Hardware-decoded WebCodecs H.264 mirror with 1-click Wi-Fi switching, zero-reencode 60 FPS continuous MP4 recording (<code>mp4-muxer</code>), <code>Ctrl+Shift+S</code> clipboard shots, low-latency USB audio, and live thermal Telemetry HUD.</p>
-        </article>
-        <article class="card">
-          <h3>Phone Webcam &amp; Windows Virtual Camera</h3>
-          <p>Turn any Android 12+ phone (USB or Wi-Fi) into a native Windows virtual webcam (<code>DriverHub PhoneWebcam</code> for DirectShow &amp; Win11 FrameServer) for Google Meet, Zoom, WhatsApp Desktop &amp; Discord up to 4K 60 FPS.</p>
-        </article>
-        <article class="card">
-          <h3>1-Click WHCP DriverStore Suite</h3>
-          <p>Install Google &amp; Multi-OEM ADB/Fastboot, Samsung Odin/ADB, MediaTek VCOM/BROM, Qualcomm HS-USB 9008 EDL, Unisoc/Spreadtrum SPD, Motorola, UsbDk, and Platform-Tools in one UAC elevation.</p>
-        </article>
-        <article class="card">
-          <h3>Real-Time Safe ADB Debloater</h3>
-          <p>Scans live packages on your connected device (<code>pm list packages</code>) across Safe Bloat, Optional OEM, User Apps, Disabled, and locked Protected Core categories with 1-click non-root restore.</p>
-        </article>
-        <article class="card">
-          <h3>Battery, RAM &amp; SoC Diagnostics</h3>
-          <p>Inspect live <code>dumpsys battery</code> temperature (°C), wattage (W), voltage (mV), <code>/data</code> storage usage, RAM usage, Security Patch, bootloader lock state, and active A/B slot telemetry.</p>
-        </article>
-        <article class="card">
-          <h3>16,580+ Device DB &amp; Smart Eco Idle</h3>
-          <p>Offline lookup across 16,580+ models and 153+ brands, paired with Smart Eco Idle, scroll-reflow isolation, lock-free VirtualCam double-buffering, and Setup/Portable OTA updates.</p>
-        </article>
+    <!-- PROTOCOL MARQUEE -->
+    <div class="marquee-band" aria-label="Supported Hardware & Engine Subsystems">
+      <div class="marquee-track">
+        <span class="marquee-item">USB 3.0 &amp; Wi-Fi ADB</span>
+        <span class="marquee-item">scrcpy v5.0.1 WebCodecs</span>
+        <span class="marquee-item">Win11 MFCreateVirtualCamera</span>
+        <span class="marquee-item">DirectShow DriverHub PhoneWebcam</span>
+        <span class="marquee-item">mp4-muxer 60 FPS Recorder</span>
+        <span class="marquee-item">MediaTek MTK BROM &amp; VCOM</span>
+        <span class="marquee-item">Qualcomm HS-USB 9008 EDL</span>
+        <span class="marquee-item">Unisoc / Spreadtrum SPD</span>
+        <span class="marquee-item">Samsung Odin &amp; Composite</span>
+        <span class="marquee-item">Daynix UsbDk x64</span>
+        <span class="marquee-item">pnputil Single-UAC DriverStore</span>
+        <span class="marquee-item">Platform-Tools 37.0.3</span>
+        <!-- seamless loop pair -->
+        <span class="marquee-item" aria-hidden="true">USB 3.0 &amp; Wi-Fi ADB</span>
+        <span class="marquee-item" aria-hidden="true">scrcpy v5.0.1 WebCodecs</span>
+        <span class="marquee-item" aria-hidden="true">Win11 MFCreateVirtualCamera</span>
+        <span class="marquee-item" aria-hidden="true">DirectShow DriverHub PhoneWebcam</span>
+        <span class="marquee-item" aria-hidden="true">mp4-muxer 60 FPS Recorder</span>
+        <span class="marquee-item" aria-hidden="true">MediaTek MTK BROM &amp; VCOM</span>
+        <span class="marquee-item" aria-hidden="true">Qualcomm HS-USB 9008 EDL</span>
+        <span class="marquee-item" aria-hidden="true">Unisoc / Spreadtrum SPD</span>
+        <span class="marquee-item" aria-hidden="true">Samsung Odin &amp; Composite</span>
+        <span class="marquee-item" aria-hidden="true">Daynix UsbDk x64</span>
+        <span class="marquee-item" aria-hidden="true">pnputil Single-UAC DriverStore</span>
+        <span class="marquee-item" aria-hidden="true">Platform-Tools 37.0.3</span>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 4-WORKFLOW WALKTHROUGH -->
+    <section class="band" id="workbench">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">01 / WORKBENCH TOUR</div>
+            <h2 class="section-title">Built around real USB, Camera2 &amp; DriverStore workflows</h2>
+          </div>
+          <p class="section-desc">
+            Select a capability below to inspect how Driver Hub replaces loose CLI windows, manual driver installs, and separate webcam apps inside one native flow.
+          </p>
+        </div>
+
+        <div class="workflow-grid reveal">
+          <div class="step-list" role="tablist" aria-label="Core Workflows">
+            <button type="button" class="step-item is-active" data-step="0" role="tab" aria-selected="true">
+              <div class="step-head">
+                <span class="step-num">01 / VIRTUAL CAMERA</span>
+                <span class="step-tag">v1.5.0 NEW</span>
+              </div>
+              <div class="step-title">Phone Webcam for Meet, Zoom &amp; WhatsApp</div>
+              <p class="step-copy">Streams Android 12+ Camera2 video (720p / 1080p / 4K at 30/60 FPS) over USB or Wi-Fi into COM DirectShow and Windows 11 FrameServer with zero standby flicker when flipping lenses.</p>
+            </button>
+
+            <button type="button" class="step-item" data-step="1" role="tab" aria-selected="false">
+              <div class="step-head">
+                <span class="step-num">02 / MIRROR &amp; RECORDER</span>
+                <span class="step-tag">WebCodecs H.264</span>
+              </div>
+              <div class="step-title">In-App Screen Mirror, Wi-Fi &amp; 60 FPS MP4</div>
+              <p class="step-copy">Live hardware H.264 canvas with 1-click Wireless ADB (<code>tcpip 5555</code>), USB audio routing, <code>Ctrl+Shift+S</code> Explorer clipboard paste, Telemetry HUD, and continuous rotation-safe MP4 recording.</p>
+            </button>
+
+            <button type="button" class="step-item" data-step="2" role="tab" aria-selected="false">
+              <div class="step-head">
+                <span class="step-num">03 / DRIVERSTORE</span>
+                <span class="step-tag">Single UAC + VSS</span>
+              </div>
+              <div class="step-title">9 WHCP Driver Suites Injected Safely</div>
+              <p class="step-copy">Stages all selected <code>.inf</code> and <code>.msi</code> bundles first, creates an automatic Windows System Restore Point, and installs everything via native <code>pnputil.exe</code> with one elevation prompt.</p>
+            </button>
+
+            <button type="button" class="step-item" data-step="3" role="tab" aria-selected="false">
+              <div class="step-head">
+                <span class="step-num">04 / TOOLBOX &amp; DB</span>
+                <span class="step-tag">16,580+ Models</span>
+              </div>
+              <div class="step-title">ADB Debloater, Battery Health &amp; Catalog</div>
+              <p class="step-copy">Inspects live <code>dumpsys battery</code> temperature, cycles, RAM and A/B slots, classifies installed packages with Protected Core locks, and searches 153 OEM brands completely offline.</p>
+            </button>
+          </div>
+
+          <div class="workflow-preview-wrap">
+            <div class="workflow-preview-frame" id="workflow-frame" title="Click to expand in 4K viewer">
+              <img
+                id="workflow-img"
+                src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_phone_webcam_4k.png"
+                alt="Phone Webcam Native Windows Virtual Camera"
+                width="4020"
+                height="2280"
+                loading="lazy"
+              />
+            </div>
+            <div class="workflow-preview-foot">
+              <span class="workflow-preview-meta" id="workflow-meta">DriverHub PhoneWebcam (Win11) &middot; Camera2 API 36 &middot; Lock-free SHM v2</span>
+              <button type="button" class="stage-zoom-btn" id="workflow-zoom-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+                <span>Expand 4K</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="screenshots" class="wrap">
-      <h2>Live 4K Showcase (Captured on Windows 11 + Google Pixel 6a)</h2>
-      <p class="sub">Clear Liquid Glass optics, fluid motion physics, and native Windows hardware integration across every module.</p>
-      <div class="shots">
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_dashboard_light_4k.png" alt="Driver Hub Light Clear Liquid Glass Dashboard" />
-          <figcaption>Light Clear Liquid Glass Dashboard &amp; Live Device Monitor</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_phone_webcam_4k.png" alt="Phone Webcam Virtual Camera for WhatsApp, Meet, Zoom and Discord" />
-          <figcaption>Phone Webcam &amp; Native Windows Virtual Camera (DirectShow + Win11 FrameServer)</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_device_explorer_4k.png" alt="Device Explorer 16580 Models Catalog" />
-          <figcaption>Device Explorer — 16,580+ Phones &amp; Chipset Driver Matcher</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_toolbox_health_4k.png" alt="Power Toolbox Battery and Hardware Diagnostics" />
-          <figcaption>Power Toolbox — Live Battery, Storage, RAM &amp; Bootloader Telemetry</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_toolbox_debloater_4k.png" alt="Multi-Brand Real-Time ADB Debloater" />
-          <figcaption>Real-Time Multi-Brand ADB Debloater with Protected System Locks</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_drivers_4k.png" alt="WHCP Driver Packages Manager" />
-          <figcaption>9 Curated WHCP Driver Suites + Single-UAC Batch Installer</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_platform_tools_4k.png" alt="Android Platform-Tools Terminal" />
-          <figcaption>Built-In ADB / Fastboot Console &amp; Automatic User PATH Sync</figcaption>
-        </figure>
-        <figure>
-          <img loading="lazy" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_settings_4k.png" alt="Liquid Glass Settings and Backdrop Picker" />
-          <figcaption>Clear / Frosted Liquid Glass Controls, Backdrop Picker &amp; Theme Switcher</figcaption>
-        </figure>
+    <!-- INTERACTIVE DEVICE & DRIVER MATRIX -->
+    <section class="band" id="drivers">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">02 / WHCP COVERAGE</div>
+            <h2 class="section-title">Bundled drivers &amp; chipset modes, searchable offline</h2>
+          </div>
+          <p class="section-desc">
+            Every driver pack is curated, SHA-256 verified against our <code>engine-assets</code> release pipeline, and paired with automatic Restore Point guardrails.
+          </p>
+        </div>
+
+        <div class="filter-bar reveal">
+          <div class="pill-group" id="driver-filters" role="group" aria-label="Filter by manufacturer or chipset">
+            <button type="button" class="filter-pill" data-driver-filter="all" aria-pressed="true">All Suites (9)</button>
+            <button type="button" class="filter-pill" data-driver-filter="google" aria-pressed="false">Google / Multi-OEM</button>
+            <button type="button" class="filter-pill" data-driver-filter="samsung" aria-pressed="false">Samsung</button>
+            <button type="button" class="filter-pill" data-driver-filter="mediatek" aria-pressed="false">MediaTek (MTK)</button>
+            <button type="button" class="filter-pill" data-driver-filter="qualcomm" aria-pressed="false">Qualcomm 9008</button>
+            <button type="button" class="filter-pill" data-driver-filter="unisoc" aria-pressed="false">Unisoc / SPD</button>
+          </div>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <label for="driver-search" class="sr-only">Filter driver suites</label>
+            <input id="driver-search" class="search-input" type="search" placeholder="Search Pixel, Odin, BROM, 9008, SPD..." />
+          </div>
+        </div>
+
+        <div class="matrix-grid reveal" id="driver-matrix"></div>
       </div>
     </section>
 
-    <section id="code-signing-policy" class="wrap">
-      <h2>Code signing policy</h2>
-      <p class="sub">Transparent build provenance and security verification for every Driver Hub Windows release.</p>
-      <div class="grid">
-        <article class="card">
-          <h3>SignPath Foundation Program</h3>
-          <p>Free code signing provided by SignPath.io, certificate by SignPath Foundation.</p>
-          <p style="margin-top: 8px;">All release installers and portable executables are compiled deterministically on GitHub Actions with SHA-256 verification and matching product metadata.</p>
-        </article>
-        <article class="card">
-          <h3>Team Roles &amp; Security Controls</h3>
-          <p><strong>Authors, Reviewers &amp; Approvers:</strong> Aniket Sharma (<a href="https://github.com/aniketlab" style="color: #6ee7b7;">@aniketlab</a>).</p>
-          <p style="margin-top: 8px;">Two-factor authentication (2FA) is enforced on repository and signing accounts, and every contributor pull request requires maintainer review prior to merge.</p>
-        </article>
+    <!-- ENGINEERING ARCHITECTURE & STATS -->
+    <section class="band" id="architecture">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">03 / ENGINE ARCHITECTURE</div>
+            <h2 class="section-title">Low latency in active streams. Near-zero cost at rest.</h2>
+          </div>
+          <p class="section-desc">
+            Engineered in Electron, C++ Media Foundation / DirectShow, and Chromium WebCodecs so mirroring and virtual camera frames stay smooth without draining laptops.
+          </p>
+        </div>
+
+        <div class="pillars-grid reveal">
+          <article class="pillar-card">
+            <span class="pillar-watermark" aria-hidden="true">01</span>
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg>
+            </div>
+            <h3>Smart Eco Idle</h3>
+            <p>Automatically pauses decorative animations and WebGL DOM snapshots when minimized or unattended, while explicitly keeping Mirror and Phone Webcam pipelines unthrottled in the background.</p>
+          </article>
+
+          <article class="pillar-card">
+            <span class="pillar-watermark" aria-hidden="true">02</span>
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="10" x="2" y="7" rx="2"/><path d="m22 10-4 2 4 2z"/></svg>
+            </div>
+            <h3>Lock-Free SHM v2 VirtualCam</h3>
+            <p>Custom <code>DriverHubCamHost</code> decodes Camera2 H.264 frames via <code>CMSH264DecoderMFT</code> with Session-0 <code>Global\</code> descriptors so Windows 11 FrameServer and DirectShow share frames smoothly.</p>
+          </article>
+
+          <article class="pillar-card">
+            <span class="pillar-watermark" aria-hidden="true">03</span>
+            <div class="pillar-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Single-Source SHA-256 Sync</h3>
+            <p>Automated GitHub Actions workflow mirrors upstream <code>scrcpy</code>, Google Platform-Tools (<code>37.0.3</code>), <code>UsbDk</code>, and WHCP packs into <code>engine-assets</code> with strict digest verification.</p>
+          </article>
+        </div>
+
+        <div class="stats-strip reveal">
+          <div class="stat-cell">
+            <div class="stat-num tabular">16,580+</div>
+            <div class="stat-label">Device Models Offline</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-num tabular">153</div>
+            <div class="stat-label">Supported OEM Brands</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-num tabular">9</div>
+            <div class="stat-label">WHCP Driver Suites</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-num tabular">0</div>
+            <div class="stat-label">Ads or Telemetry Calls</div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="privacy-policy" class="wrap">
-      <h2>Privacy policy</h2>
-      <p class="sub">Local-first Windows engineering with zero hidden analytics, zero telemetry SDKs, and clean uninstallation.</p>
-      <div class="grid">
-        <article class="card">
-          <h3>Network Transfer Policy</h3>
-          <p><strong>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</strong></p>
-          <p style="margin-top: 8px;">Optional user-triggered checks (GitHub Releases OTA, <code>engine-assets</code> / Google Platform-Tools / Genymobile <code>scrcpy</code> / Daynix UsbDk downloads, and MFDL / <code>bsthen/device-models</code> jsDelivr catalog sync) follow GitHub, Google, and jsDelivr privacy policies. Read the full <a href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md" style="color: #6ee7b7; text-decoration: underline;">PRIVACY.md</a>.</p>
-        </article>
-        <article class="card">
-          <h3>Clean Installation &amp; Uninstallation</h3>
-          <p>Uninstall Standard Setup anytime via <strong>Windows Settings &rarr; Apps &rarr; Installed apps &rarr; Driver Hub</strong> (or <code>Uninstall Driver Hub.exe</code>). Portable users can simply delete the executable and optionally clear <code>%LocalAppData%\DriverHub</code>.</p>
-        </article>
+    <!-- 4K INTERFACE GALLERY -->
+    <section class="band" id="screenshots">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">04 / 4020&times;2280 INTERFACE TOUR</div>
+            <h2 class="section-title">Every screen, captured live at 4K</h2>
+          </div>
+          <p class="section-desc">
+            Recorded on Windows 11 with a physical Google Pixel 6a (Tensor &middot; Android 16) across Dark and Light Clear Liquid Glass modes. Click any capture to inspect full detail.
+          </p>
+        </div>
+
+        <div class="filter-bar reveal">
+          <div class="pill-group" id="gallery-filters" role="group" aria-label="Filter 4K screenshots">
+            <button type="button" class="filter-pill" data-gallery-filter="all" aria-pressed="true">All (13)</button>
+            <button type="button" class="filter-pill" data-gallery-filter="stream" aria-pressed="false">Mirror &amp; Webcam</button>
+            <button type="button" class="filter-pill" data-gallery-filter="glass" aria-pressed="false">Clear Glass Themes</button>
+            <button type="button" class="filter-pill" data-gallery-filter="hardware" aria-pressed="false">Drivers &amp; Hardware</button>
+            <button type="button" class="filter-pill" data-gallery-filter="system" aria-pressed="false">System &amp; OTA</button>
+          </div>
+        </div>
+
+        <div class="gallery-grid reveal" id="gallery-grid"></div>
       </div>
     </section>
 
-    <section id="faq" class="wrap">
-      <h2>Frequently Asked Questions</h2>
-      <details open>
-        <summary>Is Driver Hub open-source and unrelated to PC "driver updater" apps?</summary>
-        <p>Yes. Driver Hub (<code>aniketlab/DriverHub</code>) is 100% open-source software licensed under MIT and built solely for Android USB debugging, Fastboot, screen mirroring, and flashing chipset drivers (MediaTek, Qualcomm, Unisoc, Samsung, Google) with zero ads or telemetry.</p>
-      </details>
-      <details>
-        <summary>Does it work on Windows 11 and Windows 10 without manual Device Manager steps?</summary>
-        <p>Yes. Driver Hub stages WHCP-signed <code>.inf</code> packages and injects them directly into the Windows DriverStore using <code>pnputil.exe</code> after creating an optional Windows System Restore Point.</p>
-      </details>
-      <details>
-        <summary>How are scrcpy and Platform-Tools kept up to date?</summary>
-        <p>An automated daily GitHub Actions pipeline mirrors upstream <code>Genymobile/scrcpy</code>, Google Android <code>Platform-Tools</code>, and <code>Daynix UsbDk</code> releases into <code>aniketlab/DriverHub</code> with strict SHA-256 verification before installation.</p>
-      </details>
+    <!-- DOWNLOAD & INTEGRITY -->
+    <section class="band" id="download">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">05 / VERIFIED RELEASES</div>
+            <h2 class="section-title">Choose Standard Setup or Portable</h2>
+          </div>
+          <p class="section-desc">
+            Every release binary is compiled directly on GitHub Actions from open source and accompanied by <code>SHA256SUMS.txt</code> verification and silent In-App OTA updates.
+          </p>
+        </div>
+
+        <div class="download-grid reveal">
+          <article class="pkg-card is-recommended">
+            <div class="pkg-head">
+              <h3 class="pkg-name">Standard Installer (NSIS)</h3>
+              <span class="pkg-size tabular" id="setup-size">125.5 MiB</span>
+            </div>
+            <p class="pkg-desc">Installs clean Start Menu &amp; Desktop shortcuts, handles silent in-app OTA upgrades (<code>/S</code>), and registers native Explorer shell icon refreshes.</p>
+            <div class="pkg-actions">
+              <a class="btn btn-bone" id="setup-dl-link" href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/Driver.Hub.Setup.1.5.0.exe">Download Setup .exe</a>
+              <a class="btn btn-ghost" id="sha-dl-link" href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
+            </div>
+          </article>
+
+          <article class="pkg-card">
+            <div class="pkg-head">
+              <h3 class="pkg-name">Portable Single Executable</h3>
+              <span class="pkg-size tabular" id="portable-size">103.3 MiB</span>
+            </div>
+            <p class="pkg-desc">Zero installation footprint — run straight from USB repair drives, bench machines, or portable toolkits with bundled ADB, Fastboot, scrcpy, and driver packs.</p>
+            <div class="pkg-actions">
+              <a class="btn btn-emerald" id="portable-dl-link" href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/Driver.Hub.1.5.0.exe">Download Portable .exe</a>
+              <a class="btn btn-ghost" href="https://github.com/aniketlab/DriverHub/blob/master/CHANGELOG.md">v1.5.0 Changelog</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="integrity-bar reveal">
+          <code class="integrity-cmd" id="sha-verify-cmd">Get-FileHash .\Driver.Hub.Setup.1.5.0.exe -Algorithm SHA256</code>
+          <button type="button" class="cmd-chip" id="copy-sha-btn">
+            <span>Copy PowerShell Check</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CODE SIGNING & PRIVACY POLICY -->
+    <section class="band" id="code-signing-policy">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">06 / SECURITY &amp; PROVENANCE</div>
+            <h2 class="section-title">Code signing policy &amp; privacy commitments</h2>
+          </div>
+          <p class="section-desc">
+            Transparent release governance, two-factor contributor controls, and explicit local-first network boundaries.
+          </p>
+        </div>
+
+        <div class="policy-grid reveal">
+          <article class="policy-card">
+            <h3>SignPath Foundation Program</h3>
+            <p>Free code signing provided by SignPath.io, certificate by SignPath Foundation.</p>
+            <p>All release installers and portable executables are compiled deterministically on GitHub Actions with SHA-256 verification and matching product metadata.</p>
+            <p style="margin-top: 12px;"><strong>Team Roles &amp; Security Controls:</strong> Authors, Reviewers &amp; Approvers: Aniket Sharma (<a class="policy-link" href="https://github.com/aniketlab">@aniketlab</a>). Two-factor authentication (2FA) is enforced on repository and signing accounts, and every contributor pull request requires maintainer review prior to merge.</p>
+          </article>
+
+          <article class="policy-card" id="privacy-policy">
+            <h3>Privacy policy &amp; Clean Uninstallation</h3>
+            <p><strong>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</strong></p>
+            <p>Optional user-triggered checks (GitHub Releases OTA, <code>engine-assets</code> / Google Platform-Tools / Genymobile <code>scrcpy</code> / Daynix UsbDk downloads, and MFDL / <code>bsthen/device-models</code> jsDelivr catalog sync) follow GitHub, Google, and jsDelivr privacy policies. Read the full <a class="policy-link" href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md">PRIVACY.md</a>.</p>
+            <p>Uninstall Standard Setup anytime via <strong>Windows Settings &rarr; Apps &rarr; Installed apps &rarr; Driver Hub</strong> (or <code>Uninstall Driver Hub.exe</code>). Portable users can simply delete the executable and optionally clear <code>%LocalAppData%\DriverHub</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="band" id="faq">
+      <div class="wrap">
+        <div class="section-header reveal">
+          <div>
+            <div class="section-eyebrow">07 / FAQ</div>
+            <h2 class="section-title">Common technical questions</h2>
+          </div>
+          <p class="section-desc">
+            Straightforward answers on safety, Windows DriverStore behavior, virtual camera compatibility, and binary updates.
+          </p>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>
+              <span>Is Driver Hub open-source and unrelated to PC &ldquo;driver updater&rdquo; apps?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <p>Yes. Driver Hub (<code>aniketlab/DriverHub</code>) is 100% open-source software licensed under MIT and built solely for Android USB debugging, Fastboot, screen mirroring, phone webcam streaming, and flashing chipset drivers (MediaTek, Qualcomm, Unisoc, Samsung, Google) with zero ads or telemetry.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Does Phone Webcam work in WhatsApp Desktop, Google Meet, Zoom, and Discord?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <p>Yes. Starting Phone Webcam outputs frames into both COM DirectShow (<code>DriverHub PhoneWebcam</code>) and Windows 11 Media Foundation (<code>MFCreateVirtualCamera</code> / <code>FrameServer</code>) simultaneously, supporting Chrome, WhatsApp Desktop, Google Meet, Zoom, Discord, and OBS without extra virtual webcam plugins.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Does it work on Windows 11 and Windows 10 without manual Device Manager steps?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <p>Yes. Driver Hub stages WHCP-signed <code>.inf</code> packages and injects them directly into the Windows DriverStore using native <code>pnputil.exe</code> after creating an optional Windows System Restore Point, prompting for Administrator UAC only once.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>How are scrcpy and Platform-Tools kept up to date safely?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <p>An automated daily GitHub Actions pipeline mirrors upstream <code>Genymobile/scrcpy</code>, Google Android <code>Platform-Tools</code>, and <code>Daynix UsbDk</code> releases into <code>aniketlab/DriverHub</code> with strict SHA-256 verification before installation.</p>
+          </details>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="wrap">
-    <p>
-      Crafted by <a href="https://github.com/aniketlab"><strong>@aniketlab</strong></a> · MIT License ·
-      <a href="https://github.com/aniketlab/DriverHub">GitHub Repository</a> ·
-      <a href="#code-signing-policy">Code signing policy</a> ·
-      <a href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md">Privacy Policy</a> ·
-      <a href="https://github.com/aniketlab/DriverHub/discussions">Discussions</a> ·
-      <a href="https://buymeacoffee.com/aniketlab">Sponsor on Buy Me a Coffee</a> ·
-      <a href="https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
-    </p>
-    <p style="margin-top: 8px; font-size: 12px; opacity: 0.78;">
-      Open-Source Credits: Electron, React 19, Meta Astryx, Liquid Glass (bilalgursen &amp; Glisse), Vercel UI SDK, Unslop, PulsoIcon, Lucide, Motion, mp4-muxer (Vanilagy), FormatJS, Figtree, Genymobile scrcpy (FFmpeg, SDL3, libusb), Google Android Platform-Tools, Daynix UsbDk, MFDL &amp; bsthen/device-models.
-    </p>
+  <!-- ATMOSPHERIC SIGNAL FOOTER -->
+  <footer class="site-footer">
+    <div class="footer-glow" aria-hidden="true"></div>
+    <svg class="footer-wave" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="dh-wave-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#6ee7b7" />
+          <stop offset="50%" stop-color="#10b981" />
+          <stop offset="100%" stop-color="#2dd4bf" />
+        </linearGradient>
+      </defs>
+      <path d="M0,90 C240,145 420,30 720,85 C1020,140 1200,45 1440,88" fill="none" stroke="url(#dh-wave-grad)" stroke-width="1.5" />
+    </svg>
+
+    <div class="wrap footer-inner">
+      <div class="footer-hero">
+        <div>
+          <div class="section-eyebrow">OPEN-SOURCE ANDROID WORKBENCH</div>
+          <div class="footer-display">Zero guesswork.</div>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <a class="btn btn-bone" href="#download">Download v1.5.0</a>
+          <a class="btn btn-ghost" href="https://github.com/aniketlab/DriverHub">Star on GitHub</a>
+        </div>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-col">
+          <div class="brand" style="margin-bottom: 10px;">
+            <img class="brand-icon" src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/logo/driverhub_app_icon_squircle.png" alt="Driver Hub Icon" />
+            <span class="brand-name">Driver Hub</span>
+          </div>
+          <p style="font-size: 13.5px; color: var(--label-2); max-width: 280px;">
+            Open-source Windows 10/11 desktop utility for Android OEM drivers, WebCodecs screen mirroring, native virtual webcam, and safe ADB diagnostics.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#workbench">Workbench Tour</a></li>
+            <li><a href="#drivers">WHCP Driver Matrix</a></li>
+            <li><a href="#screenshots">4K UI Gallery</a></li>
+            <li><a href="https://github.com/aniketlab/DriverHub/blob/master/CHANGELOG.md">v1.5.0 Changelog</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Releases &amp; Security</h4>
+          <ul>
+            <li><a href="https://github.com/aniketlab/DriverHub/releases/latest">GitHub Releases</a></li>
+            <li><a href="https://github.com/aniketlab/DriverHub/releases/download/v1.5.0/SHA256SUMS.txt">SHA256 Checksums</a></li>
+            <li><a href="#code-signing-policy">Code Signing Policy</a></li>
+            <li><a href="https://github.com/aniketlab/DriverHub/blob/master/PRIVACY.md">Privacy Policy</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Community</h4>
+          <ul>
+            <li><a href="https://github.com/aniketlab/DriverHub">Source Repository</a></li>
+            <li><a href="https://github.com/aniketlab/DriverHub/issues">Report an Issue</a></li>
+            <li><a href="https://github.com/aniketlab/DriverHub/discussions">Discussions</a></li>
+            <li><a href="https://buymeacoffee.com/aniketlab">Buy Me a Coffee</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Crafted by <a class="policy-link" href="https://github.com/aniketlab">@aniketlab</a> &middot; MIT License &middot; <a class="policy-link" href="https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md">Third-Party Notices</a></span>
+        <span>Built on Electron, React 19, Meta Astryx, Liquid Glass (bilalgursen &amp; Glisse), Vercel UI SDK, Unslop, PulsoIcon, Lucide, Motion, mp4-muxer, scrcpy, Platform-Tools, UsbDk, MFDL &amp; bsthen/device-models.</span>
+      </div>
+    </div>
   </footer>
+
+  <!-- 4K LIGHTBOX MODAL -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="lightbox-dialog">
+      <div class="lightbox-bar">
+        <div class="lightbox-info">
+          <h3 id="lightbox-title">Screen Mirror</h3>
+          <p id="lightbox-desc">4020 &times; 2280 capture</p>
+        </div>
+        <div class="lightbox-controls">
+          <button type="button" class="icon-btn" id="lb-prev" aria-label="Previous screenshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="lb-next" aria-label="Next screenshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <a class="icon-btn" id="lb-raw" href="#" target="_blank" rel="noopener noreferrer" aria-label="Open original 4K image in new tab" title="Open full 4K PNG">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+          <button type="button" class="icon-btn" id="lb-close" aria-label="Close lightbox">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
 </body>
 </html>
