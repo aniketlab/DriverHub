@@ -23,8 +23,7 @@ import {
   Film,
   Aperture,
   AlertCircle,
-  Loader2,
-  MonitorPlay
+  Loader2
 } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -174,7 +173,7 @@ export function PhoneWebcamPage({
     error: null
   });
 
-  const [cameraFacing, setCameraFacing] = useState('back');
+  const [cameraFacing, setCameraFacing] = useState('front');
   const [resolutionTier, setResolutionTier] = useState('1080p');
   const [cameraFps, setCameraFps] = useState(30);
   const [mirrorFlip, setMirrorFlip] = useState(false);
@@ -434,7 +433,11 @@ export function PhoneWebcamPage({
           error: res.supported === false ? (res.error || 'Android 12+ required for Phone Webcam.') : null
         });
         if (res.cameras.length > 0) {
-          setCameraFacing((cur) => (res.cameras.some((c) => c.facing === cur) ? cur : res.cameras[0].facing));
+          setCameraFacing((cur) => (
+            res.cameras.some((c) => c.facing === cur)
+              ? cur
+              : (res.cameras.find((c) => c.facing === 'front')?.facing || res.cameras[0].facing)
+          ));
         }
       } else {
         setCameraProbe({
@@ -1866,106 +1869,105 @@ export function PhoneWebcamPage({
                   </div>
                 )}
 
-                {/* Windows Virtual Camera Card (Direct Google Meet / Zoom / Discord Integration) */}
-                <div className="dh-surface-card rounded-xl bg-white/85 dark:bg-[#19191b]/85 border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col gap-2 min-w-0">
+                {/* Windows Virtual Camera Card (Compact 2-row summary & switch) */}
+                <div className="dh-surface-card rounded-xl bg-white/85 dark:bg-[#19191b]/85 border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col gap-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="inline-flex items-center gap-1.5 min-w-0">
-                      <MonitorPlay className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
-                        DriverHub PhoneWebcam
-                      </span>
-                    </div>
-                    {vcamStatus.installed ? (
+                    <div className="inline-flex items-center gap-2 min-w-0">
                       <span
                         className={cn(
-                          'px-2 py-0.5 rounded-md text-[10px] font-medium border shrink-0',
-                          webcamStatus.running && webcamStatus.virtualCamActive
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                            : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-[#a1a1a6] border-black/[0.08] dark:border-white/[0.08]'
+                          'w-2 h-2 rounded-full shrink-0',
+                          vcamStatus.installed
+                            ? (webcamStatus.running && webcamStatus.virtualCamActive ? 'bg-emerald-500' : 'bg-emerald-500/60')
+                            : 'bg-neutral-400'
                         )}
-                      >
-                        {webcamStatus.running && webcamStatus.virtualCamActive
-                          ? 'Live Output'
-                          : (vcamStatus.mfReady && vcamStatus.win11MfSupported
-                              ? 'Win11 Ready'
-                              : (vcamStatus.scope === 'system' ? 'System Ready' : 'User Ready'))}
+                      />
+                      <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
+                        Virtual Camera
                       </span>
+                      {vcamStatus.installed && (
+                        <span
+                          className={cn(
+                            'text-[10.5px] font-medium shrink-0',
+                            webcamStatus.running && webcamStatus.virtualCamActive
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-neutral-500 dark:text-[#85858b]'
+                          )}
+                        >
+                          {webcamStatus.running && webcamStatus.virtualCamActive
+                            ? '· Live'
+                            : (vcamStatus.mfReady && vcamStatus.win11MfSupported
+                                ? '· Win11 Ready'
+                                : (vcamStatus.scope === 'system' ? '· System' : '· Ready'))}
+                        </span>
+                      )}
+                    </div>
+
+                    {vcamStatus.installed ? (
+                      <AdaptiveSwitch
+                        label="Stream to Virtual Camera"
+                        isLabelHidden
+                        size="sm"
+                        checked={virtualCamEnabled}
+                        value={virtualCamEnabled}
+                        disabled={webcamControlDisabled}
+                        onChange={(val) => {
+                          const next = Boolean(val);
+                          haptic.tick();
+                          setVirtualCamEnabled(next);
+                          if (webcamStatus.running && webcamStatus.mode !== 'popout') {
+                            void restartWebcamWithOptions({ virtualCamEnabled: next });
+                          }
+                        }}
+                      />
                     ) : (
                       <button
                         type="button"
                         disabled={isVcamBusy || !vcamStatus.binariesReady}
                         onClick={() => { void handleInstallVirtualCam(); }}
-                        className="h-6 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-medium cursor-pointer disabled:opacity-45 transition-colors shrink-0 inline-flex items-center gap-1"
+                        className="h-6 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium cursor-pointer disabled:opacity-45 transition-colors shrink-0 inline-flex items-center gap-1"
                       >
                         {isVcamBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-                        <span>{isVcamBusy ? 'Enabling...' : 'Enable Driver'}</span>
+                        <span>{isVcamBusy ? 'Enabling...' : 'Enable'}</span>
                       </button>
                     )}
                   </div>
 
                   {vcamStatus.installed ? (
-                    <>
-                      <div className="flex items-center justify-between gap-3 pt-0.5">
-                        <span className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] leading-snug">
-                          Select{' '}
-                          <strong className="font-medium text-neutral-800 dark:text-[#ededed]">
-                            {vcamStatus.deviceName || 'DriverHub PhoneWebcam'}
-                          </strong>{' '}
-                          in {vcamStatus.mfReady ? 'WhatsApp, Meet, Zoom & Discord' : 'Meet, Zoom & Discord'}
-                        </span>
-                        <AdaptiveSwitch
-                          label="Stream to Virtual Camera"
-                          isLabelHidden
-                          size="sm"
-                          checked={virtualCamEnabled}
-                          value={virtualCamEnabled}
-                          disabled={webcamControlDisabled}
-                          onChange={(val) => {
-                            const next = Boolean(val);
-                            haptic.tick();
-                            setVirtualCamEnabled(next);
-                            if (webcamStatus.running && webcamStatus.mode !== 'popout') {
-                              void restartWebcamWithOptions({ virtualCamEnabled: next });
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.05]">
-                        <span className="text-[10.5px] text-neutral-500 dark:text-[#85858b] truncate">
-                          {vcamStatus.needsUpdate
-                            ? 'Updated build ready — click Update'
-                            : (vcamStatus.mfReady
-                                ? 'WhatsApp, Meet & Zoom ready'
-                                : (vcamStatus.win11MfSupported && !vcamStatus.isAdmin
-                                    ? 'Reopen Chrome once · Run Admin for WhatsApp'
-                                    : 'Registered · Reopen Chrome/Zoom once'))}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {vcamStatus.needsUpdate && (
-                            <button
-                              type="button"
-                              disabled={isVcamBusy || webcamStatus.running}
-                              onClick={() => { void handleInstallVirtualCam(); }}
-                              className="h-5 px-2 rounded bg-emerald-600/15 hover:bg-emerald-600/25 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer disabled:opacity-40"
-                            >
-                              Update
-                            </button>
-                          )}
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] truncate">
+                        {vcamStatus.needsUpdate
+                          ? 'Updated driver build ready'
+                          : (vcamStatus.mfReady
+                              ? `Select "${vcamStatus.deviceName || 'DriverHub PhoneWebcam'}" in WhatsApp, Meet & Zoom`
+                              : (vcamStatus.win11MfSupported && !vcamStatus.isAdmin
+                                  ? 'Reopen Chrome · Run Admin for WhatsApp'
+                                  : `Select "${vcamStatus.deviceName || 'DriverHub PhoneWebcam'}" · Reopen apps once`))}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {vcamStatus.needsUpdate && (
                           <button
                             type="button"
                             disabled={isVcamBusy || webcamStatus.running}
-                            onClick={() => { void handleUninstallVirtualCam(); }}
-                            className="h-5 px-2 rounded bg-black/[0.04] hover:bg-rose-500/12 dark:bg-white/[0.05] dark:hover:bg-rose-500/15 text-[10px] font-medium text-neutral-600 dark:text-[#a1a1a6] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40 transition-colors"
+                            onClick={() => { void handleInstallVirtualCam(); }}
+                            className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer disabled:opacity-40"
                           >
-                            Remove
+                            Update
                           </button>
-                        </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isVcamBusy || webcamStatus.running}
+                          onClick={() => { void handleUninstallVirtualCam(); }}
+                          className="text-[11px] font-medium text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40 transition-colors"
+                        >
+                          Remove
+                        </button>
                       </div>
-                    </>
+                    </div>
                   ) : (
                     <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
                       {vcamStatus.binariesReady
-                        ? 'Register our native Windows webcam driver so WhatsApp, Google Meet, Zoom & Chrome see your phone directly.'
+                        ? 'Expose phone camera directly to WhatsApp, Meet, Zoom & Chrome.'
                         : 'Virtual camera binaries not bundled in this build.'}
                     </p>
                   )}
@@ -2103,7 +2105,7 @@ export function PhoneWebcamPage({
                   </div>
                 )}
 
-                {/* Camera Lens Selector */}
+                {/* Camera Lens Selector (Front default first) */}
                 <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-neutral-800 dark:text-[#ededed]">Camera Lens</span>
@@ -2112,16 +2114,16 @@ export function PhoneWebcamPage({
                         type="button"
                         disabled={!isAdbReady || cameraProbe.loading || webcamControlDisabled}
                         onClick={() => { void fetchPhoneCameras(true); }}
-                        className="h-6 px-2 rounded-md bg-black/[0.04] dark:bg-white/[0.05] hover:bg-black/[0.08] dark:hover:bg-white/[0.09] text-[10.5px] font-medium text-neutral-600 dark:text-[#a1a1a6] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        className="px-1.5 py-0.5 rounded-md hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[11px] font-medium text-neutral-500 dark:text-[#85858b] hover:text-neutral-800 dark:hover:text-[#ededed] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 transition-colors"
                       >
                         <RefreshCw className={cn('w-3 h-3', cameraProbe.loading && 'animate-spin')} />
-                        <span>{cameraProbe.loading ? 'Scanning...' : 'Scan Sensors'}</span>
+                        <span>{cameraProbe.loading ? 'Scanning' : 'Scan'}</span>
                       </button>
                     </CleanTooltip>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    {['back', 'front'].map((facingId) => {
+                    {['front', 'back'].map((facingId) => {
                       const camInfo = cameras.find((c) => c.facing === facingId);
                       const available = cameras.length === 0 || Boolean(camInfo);
                       const active = cameraFacing === facingId;
@@ -2140,14 +2142,14 @@ export function PhoneWebcamPage({
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <span className={cn('text-xs font-semibold', active && 'text-emerald-700 dark:text-emerald-300')}>
-                              {facingId === 'back' ? 'Back Camera' : 'Front Camera'}
+                              {facingId === 'front' ? 'Front Camera' : 'Back Camera'}
                             </span>
                             {active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />}
                           </div>
                           <div className="text-[10.5px] font-mono text-neutral-500 dark:text-[#85858b] mt-0.5 truncate">
                             {camInfo
                               ? `${(camInfo.maxResolution || 'HD').replace('x', '×')} · ${Math.max(...(camInfo.fps || [30]))}fps`
-                              : (facingId === 'back' ? 'Main · Torch' : 'Selfie')}
+                              : (facingId === 'front' ? 'Selfie' : 'Main · Torch')}
                           </div>
                         </button>
                       );
@@ -2202,119 +2204,79 @@ export function PhoneWebcamPage({
                   </div>
                 </div>
 
-                {/* Studio Switches */}
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Mirror Flip (Selfie)</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                        Flip preview, photos &amp; MP4 recordings horizontally
-                      </div>
-                    </div>
-                    <AdaptiveSwitch
-                      label="Mirror Flip"
-                      isLabelHidden
-                      size="sm"
-                      checked={mirrorFlip}
-                      value={mirrorFlip}
-                      onChange={(val) => { handleToggleMirrorFlip(val); }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Stop if phone locks</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                        {stopOnPhoneSleep
-                          ? 'Auto-stop camera when phone screen sleeps (safe mode)'
-                          : 'Streams even with phone screen off to save OLED battery'}
-                      </div>
-                    </div>
-                    <AdaptiveSwitch
-                      label="Stop if phone locks"
-                      isLabelHidden
-                      size="sm"
-                      checked={stopOnPhoneSleep}
-                      value={stopOnPhoneSleep}
-                      onChange={(val) => { handleToggleSleepGuard(val); }}
-                    />
-                  </div>
-
-                  <div className={cn('flex items-center justify-between gap-3', cameraFacing !== 'back' && 'opacity-50')}>
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Rear Torch (Flashlight)</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                        {cameraFacing === 'back' ? 'Turn on back LED light during webcam stream' : 'Switch to Back Camera to use LED torch'}
-                      </div>
-                    </div>
-                    <AdaptiveSwitch
-                      label="Rear Torch"
-                      isLabelHidden
-                      size="sm"
-                      checked={effectiveTorch}
-                      value={effectiveTorch}
-                      disabled={webcamControlDisabled || cameraFacing !== 'back'}
-                      onChange={(val) => { void handleToggleTorch(val); }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Include Phone Mic</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                        Capture phone voice mic into .mp4 recordings
-                      </div>
-                    </div>
-                    <AdaptiveSwitch
-                      label="Include Phone Mic"
-                      isLabelHidden
-                      size="sm"
-                      checked={cameraMic}
-                      value={cameraMic}
-                      disabled={webcamControlDisabled}
-                      onChange={(val) => { void handleToggleMic(val); }}
-                    />
-                  </div>
-
-                  {cameraMic && (
-                    <div className="flex items-center justify-between gap-3 pl-2.5 border-l-2 border-emerald-500/30">
+                {/* Studio Switches (Uniform hairline rows) */}
+                <div className="flex flex-col divide-y divide-black/[0.06] dark:divide-white/[0.06] overflow-visible">
+                  {[
+                    {
+                      label: 'Mirror Flip',
+                      desc: 'Flip preview & MP4 horizontally',
+                      checked: mirrorFlip,
+                      disabled: false,
+                      onChange: (val) => handleToggleMirrorFlip(val)
+                    },
+                    ...(cameraFacing === 'back' ? [{
+                      label: 'Rear Flashlight',
+                      desc: 'Turn on back LED light during stream',
+                      checked: effectiveTorch,
+                      disabled: webcamControlDisabled,
+                      onChange: (val) => { void handleToggleTorch(val); }
+                    }] : []),
+                    {
+                      label: 'Include Phone Mic',
+                      desc: 'Record phone voice into MP4 clips',
+                      checked: cameraMic,
+                      disabled: webcamControlDisabled,
+                      onChange: (val) => { void handleToggleMic(val); }
+                    },
+                    ...(cameraMic ? [{
+                      label: 'Monitor Mic on PC',
+                      desc: 'Play mic on speakers (use headphones)',
+                      checked: monitorMicOnPc,
+                      disabled: isBusy,
+                      onChange: (val) => { void handleToggleMonitorMic(val); }
+                    }] : []),
+                    {
+                      label: 'Stop if phone locks',
+                      desc: stopOnPhoneSleep ? 'Auto-stop when phone sleeps' : 'Keep streaming with screen off',
+                      checked: stopOnPhoneSleep,
+                      disabled: false,
+                      onChange: (val) => handleToggleSleepGuard(val)
+                    },
+                    {
+                      label: 'Copy photos to clipboard',
+                      desc: 'Ready to paste with Ctrl+V',
+                      checked: copyShotsToClipboard,
+                      disabled: false,
+                      onChange: (val) => {
+                        haptic.tick();
+                        setCopyShotsToClipboard(Boolean(val));
+                      }
+                    }
+                  ].map((opt, idx) => (
+                    <div
+                      key={opt.label}
+                      className={cn(
+                        'flex items-center justify-between gap-3 overflow-visible',
+                        idx === 0 ? 'pb-2.5' : 'py-2.5'
+                      )}
+                    >
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Monitor Mic on PC Speakers</div>
-                        <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                          Keep OFF unless using headphones to avoid feedback
+                        <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">{opt.label}</div>
+                        <div className="text-[11px] text-neutral-500 dark:text-[#85858b] truncate mt-0.5">
+                          {opt.desc}
                         </div>
                       </div>
                       <AdaptiveSwitch
-                        label="Monitor Mic on PC Speakers"
+                        label={opt.label}
                         isLabelHidden
                         size="sm"
-                        checked={monitorMicOnPc}
-                        value={monitorMicOnPc}
-                        disabled={isBusy}
-                        onChange={(val) => { void handleToggleMonitorMic(val); }}
+                        checked={opt.checked}
+                        value={opt.checked}
+                        disabled={opt.disabled}
+                        onChange={opt.onChange}
                       />
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-neutral-900 dark:text-[#ededed]">Copy photos to clipboard</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                        Ready for Ctrl+V in apps, chats, or folders
-                      </div>
-                    </div>
-                    <AdaptiveSwitch
-                      label="Copy photos to clipboard"
-                      isLabelHidden
-                      size="sm"
-                      checked={copyShotsToClipboard}
-                      value={copyShotsToClipboard}
-                      onChange={(val) => {
-                        haptic.tick();
-                        setCopyShotsToClipboard(Boolean(val));
-                      }}
-                    />
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>

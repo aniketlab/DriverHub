@@ -1044,7 +1044,7 @@ export async function startMirrorSession(options = {}, sender = null) {
   const sourceMode = options.sourceMode === 'camera' ? 'camera' : 'display';
   const isCameraMode = sourceMode === 'camera';
   const preset = options.preset || 'hd';
-  const cameraFacing = options.cameraFacing === 'front' ? 'front' : 'back';
+  const cameraFacing = options.cameraFacing === 'back' ? 'back' : 'front';
   const rawCamSize = String(options.cameraSize || '').trim();
   const cameraSize = /^\d{3,4}x\d{3,4}$/.test(rawCamSize)
     ? rawCamSize
@@ -1561,7 +1561,7 @@ async function startPopoutMirrorSession(options = {}, sender = null) {
   const sourceMode = options.sourceMode === 'camera' ? 'camera' : 'display';
   const isCameraMode = sourceMode === 'camera';
   const preset = options.preset || 'hd';
-  const cameraFacing = options.cameraFacing === 'front' ? 'front' : 'back';
+  const cameraFacing = options.cameraFacing === 'back' ? 'back' : 'front';
   const rawCamSize = String(options.cameraSize || '').trim();
   const cameraSize = /^\d{3,4}x\d{3,4}$/.test(rawCamSize)
     ? rawCamSize
