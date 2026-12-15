@@ -6,19 +6,22 @@ Whether you're fixing a bug, adding OEM drivers for new chipsets, improving tran
 
 ---
 
-## 🧭 Code of Conduct
+## 🧭 Code of Conduct & Security
 
-By participating in this project, you agree to uphold our [Code of Conduct](CODE_OF_CONDUCT.md). Please treat all contributors with kindness and respect.
+By participating in this project, you agree to uphold our [Code of Conduct](../CODE_OF_CONDUCT.md). Please treat all contributors with kindness and respect.
+
+If you discover a security vulnerability, **do not open a public issue** — follow our [Security Policy](../SECURITY.md) to report it privately.
 
 ---
 
 ## 🛠️ Getting Started
 
 ### 1. Prerequisites
-- **Node.js**: v18.x, v20.x, or v22.x+
+- **Node.js**: v20.x or v22.x+
 - **npm**: v9.x+
 - **Git**: Installed and configured
-- **Windows OS**: Windows 10 (1809+) or Windows 11 with PowerShell 5.1+
+- **Windows OS**: Windows 10 (1809+) or Windows 11 (x64) with PowerShell 5.1+
+- *(Optional, for C++ VirtualCam changes)* Visual Studio 2022 Build Tools (x64/x86) for `native/virtualcam/build.bat`
 
 ### 2. Fork & Clone
 1. Fork the repository on GitHub: `https://github.com/aniketlab/DriverHub`
@@ -48,13 +51,17 @@ npm run dev
 ## 🧪 Testing Your Changes
 
 Before submitting a Pull Request, please ensure that:
-1. **Frontend Builds Cleanly**:
+1. **Linter Passes Cleanly**:
+   ```bash
+   npm run lint
+   ```
+2. **Frontend Builds Cleanly**:
    ```bash
    npm run build:vite
    ```
-2. **Device Detection Pipeline**:
+3. **Device Detection Pipeline**:
    Ensure `electron/services/detectDevices.ps1` runs quickly (< 1.5s) and outputs valid JSON.
-3. **No Unused Packages**: Do not introduce unnecessary heavy dependencies.
+4. **No Unused Packages**: Do not introduce unnecessary heavy dependencies.
 
 ---
 

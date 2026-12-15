@@ -12,7 +12,8 @@ Driver Hub (`aniketlab/DriverHub`) is an open-source, MIT-licensed desktop utili
 All core features operate completely locally on your PC and over your local USB / ADB connection:
 
 - **USB & DriverStore Scanning:** Detecting connected Android phones, COM ports, ADB/Fastboot modes, and Windows DriverStore packages uses local Windows APIs (`detectDevices.ps1`, `pnputil.exe`, `adb`, `fastboot`).
-- **Screen Mirroring & Audio Routing:** Embedded `scrcpy v5.0.1` WebCodecs mirroring, touch/keyboard input, screenshots, and USB audio streaming stay strictly between your Android device and your Windows PC.
+- **Screen Mirroring & Audio Routing:** Embedded `scrcpy v5.0.1` WebCodecs mirroring, touch/keyboard input, screenshots, 60 FPS MP4 recording, and USB audio streaming stay strictly between your Android device and your Windows PC.
+- **Phone Webcam & Virtual Camera (`DriverHub PhoneWebcam`):** Local Android Camera2 video and optional PC speaker monitoring stream directly between your device and Windows DirectShow / Media Foundation (`DriverHubCamHost.exe`) over local USB, local LAN Wi-Fi ADB, and local shared memory (`Global\` / `Local\`) — frames are never uploaded or processed in any cloud service.
 - **Power Toolbox & ADB Debloater:** Battery/SoC diagnostics and package enable/disable/uninstall commands execute locally via `adb`.
 - **Settings & Logs:** Preferences (`settings.json`), diagnostic logs, and screenshots are stored locally on your machine under `%LocalAppData%\DriverHub` (and never uploaded automatically).
 

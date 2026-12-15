@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Report a Security Vulnerability (Private)
+    url: https://github.com/aniketlab/DriverHub/security/advisories/new
+    about: Please report security issues privately here instead of opening a public issue.
+  - name: 💬 Questions & Community Help (Discussions)
+    url: https://github.com/aniketlab/DriverHub/discussions
+    about: Ask usage questions, device driver compatibility checks, or community tips here.
+  - name: 📖 Official Website & FAQ
+    url: https://aniketlab.github.io/DriverHub/#faq
+    about: Check the WHCP driver matrix, SmartScreen SHA-256 verification guide, and FAQ.

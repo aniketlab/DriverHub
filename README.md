@@ -31,11 +31,13 @@
   <a href="CHANGELOG.md"><b>📝 v1.5.0 Changelog</b></a> •
   <a href="#-key-features"><b>✨ Key Features</b></a> •
   <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
+  <a href="SECURITY.md"><b>🛡️ Security Policy</b></a> •
   <a href="#code-signing-policy"><b>🔐 Code Signing Policy</b></a> •
-  <a href="#privacy-policy"><b>🔒 Privacy Policy</b></a> •
-  <a href="#-roadmap"><b>🗺️ Roadmap</b></a> •
+  <a href="PRIVACY.md"><b>🔒 Privacy Policy</b></a> •
+  <a href="CODE_OF_CONDUCT.md"><b>🤝 Code of Conduct</b></a> •
+  <a href="THIRD_PARTY_NOTICES.md"><b>📜 Third-Party Notices</b></a> •
+  <a href=".github/CONTRIBUTING.md"><b>🔧 Contributing</b></a> •
   <a href="https://github.com/aniketlab/DriverHub/discussions"><b>💬 Discussions</b></a> •
-  <a href="https://buymeacoffee.com/aniketlab"><b>☕ Sponsor</b></a> •
   <a href="#-building-from-source"><b>💻 Build Guide</b></a>
 </p>
 
@@ -364,9 +366,14 @@ npm run build
 
 ```text
 DriverHub/
-├── .github/workflows/
-│   ├── build.yml                   # Automated Windows NSIS + Portable build & v* GitHub Release
-│   └── sync-upstream-assets.yml    # Daily single-source sync for scrcpy, ADB, UsbDk & driver packs
+├── .github/
+│   ├── ISSUE_TEMPLATE/             # Bug Report, Feature Request & Community Config
+│   ├── workflows/
+│   │   ├── build.yml               # Automated Windows NSIS + Portable build & v* GitHub Release
+│   │   └── sync-upstream-assets.yml# Daily single-source sync for scrcpy, ADB, UsbDk & driver packs
+│   ├── CONTRIBUTING.md             # Contributor workflow & WHCP driver addition guide
+│   ├── PULL_REQUEST_TEMPLATE.md    # Structured PR verification checklist
+│   └── SUPPORT.md                  # Discussions, Issues & private security reporting links
 ├── assets/
 │   ├── logo/                       # Vector SVG, squircle icon, ICO, and wordmarks
 │   └── screenshots/                # Live 4K (4020×2280) UI showcase captures
@@ -400,8 +407,10 @@ DriverHub/
 │   ├── utils/                      # Origin scroll, Eco Idle, WebCodecs MP4 muxer, audio, Liquid Glass & i18n
 │   └── App.jsx                     # App shell, Quick Search (Ctrl+K) & theme/OTA orchestrator
 ├── CHANGELOG.md                    # Complete version release notes (v1.5.0+)
+├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 community standards
 ├── THIRD_PARTY_NOTICES.md          # Complete open-source & upstream license attributions
 ├── PRIVACY.md                      # Local-first Privacy & Code Signing Policy
+├── SECURITY.md                     # Supported versions, private advisories & threat model
 └── LICENSE                         # MIT License
 ```
 
@@ -459,9 +468,19 @@ Yes. The Power Toolbox scans actual installed packages from your connected devic
 
 ---
 
-## 📄 License
+## 📄 License, Security & Community Standards
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for the full text.
+
+| Document | Purpose |
+| :--- | :--- |
+| **[`LICENSE`](LICENSE)** | MIT License covering Driver Hub source code & builds (`Copyright © 2026 Aniket Sharma`) |
+| **[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)** | Upstream license texts & attributions (`Apache-2.0`, `MIT`, `ISC`, `LGPL-2.1+`, `zlib`, `CC-BY-4.0`, `BSD-3-Clause`, `0BSD`, `SIL OFL 1.1`, OEM trademarks) |
+| **[`SECURITY.md`](SECURITY.md)** | Supported versions (`1.5.x`), private vulnerability reporting (`Security Advisories`), UAC/SHM/SHA-256 architecture & scope |
+| **[`PRIVACY.md`](PRIVACY.md)** | Zero-telemetry guarantee, offline architecture, user-initiated endpoints & SignPath code-signing roles |
+| **[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)** | Contributor Covenant v2.1 community guidelines & enforcement policy |
+| **[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)** | Local dev setup, `oxlint`, WHCP driver additions & PR guidelines |
+| **[`.github/SUPPORT.md`](.github/SUPPORT.md)** | Where to ask questions, report bugs, or request OEM chipset drivers |
 
 <br />
 

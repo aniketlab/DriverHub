@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: Driver Hub Version
-      description: What version of Driver Hub are you using? (e.g., v1.0.0)
-      placeholder: v1.0.0
+      description: What version of Driver Hub are you using? (e.g., v1.5.0)
+      placeholder: v1.5.0
     validations:
       required: true
   - type: dropdown
@@ -41,9 +41,13 @@ body:
       label: Connection Mode
       options:
         - File Transfer (MTP)
-        - ADB Debugging
+        - ADB Debugging (USB)
+        - Wireless Wi-Fi Mirror / ADB
+        - Phone Webcam / Virtual Camera
         - Fastboot / Bootloader
         - MediaTek BROM / Preloader
+        - Qualcomm 9008 (EDL)
+        - Unisoc / Spreadtrum (SPD)
         - Unknown / Not Detected
     validations:
       required: true

@@ -779,3 +779,13 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
    or Derivative Works thereof, You may choose to offer warranty or
    indemnity obligations only on Your own behalf and sole responsibility.
 ```
+
+---
+
+## 11. Website Typography (`docs/` Showcase) (SIL Open Font License 1.1)
+
+The project documentation website (`docs/`, hosted via GitHub Pages at `https://aniketlab.github.io/DriverHub/`) loads open-source typefaces licensed under the SIL Open Font License, Version 1.1 (text reproduced in Section 7E above):
+
+- **Bricolage Grotesque:** Copyright 2023 The Bricolage Grotesque Project Authors (`SIL OFL 1.1`)
+- **Inter:** Copyright 2020 The Inter Project Authors (`SIL OFL 1.1`)
+- **JetBrains Mono:** Copyright 2020 JetBrains s.r.o. (`SIL OFL 1.1`)
