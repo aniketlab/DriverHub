@@ -1310,26 +1310,16 @@ export const SettingsPage = React.memo(function SettingsPage({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <AdaptiveButton
-                      variant="primary"
-                      size="md"
-                      disabled={checkingUpdate}
-                      onClick={handleCheckForUpdates}
-                      label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
-                      icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
-                      className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                      clearClassName="w-full"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => { void openChangelogModal(); }}
-                      className="w-full py-1 text-neutral-500 dark:text-[#85858b] hover:text-neutral-900 dark:hover:text-[#ededed] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <FileText className="w-3 h-3" />
-                      <span>{t('about.releaseNotesBtn')}</span>
-                    </button>
-                  </div>
+                  <AdaptiveButton
+                    variant="primary"
+                    size="md"
+                    disabled={checkingUpdate}
+                    onClick={handleCheckForUpdates}
+                    label={checkingUpdate ? t('about.checkingUpdates') : t('about.checkForUpdates')}
+                    icon={<RefreshCw className={cn("w-3.5 h-3.5", checkingUpdate && "animate-spin")} />}
+                    className="w-full h-9 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    clearClassName="w-full"
+                  />
                 )}
               </FluidScrollCard>
 
@@ -1484,7 +1474,7 @@ export const SettingsPage = React.memo(function SettingsPage({
 
                 <div className="flex flex-col gap-1">
                   <button
-                    onClick={() => setShowChangelogModal(true)}
+                    onClick={() => { void openChangelogModal(); }}
                     className="w-full h-9 flex items-center justify-between px-2.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-[#232325] transition-colors text-left cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5">

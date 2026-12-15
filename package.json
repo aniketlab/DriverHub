@@ -41,7 +41,9 @@
     ],
     "asarUnpack": [
       "electron/bin/**/*",
-      "electron/services/detectDevices.ps1"
+      "electron/services/detectDevices.ps1",
+      "dist/logo/icon.ico",
+      "dist/logo/driverhub_app_icon_squircle.png"
     ],
     "toolsets": {
       "nsis": "1.2.1"

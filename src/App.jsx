@@ -38,7 +38,6 @@ import { CleanTooltip } from './components/CleanTooltip';
 import { ToastTray } from './components/ToastTray';
 import {
   FluidAccordion,
-  FluidDropletItem,
   FluidMotionProvider,
   FluidMorphPill,
   FluidSiblingItem,
@@ -1977,19 +1976,45 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
             <div className="flex flex-col gap-2">
               <AnimatePresence mode="popLayout" initial={false}>
                 {deviceStatus.connected && (
-                  <FluidDropletItem
+                  <motion.div
                     key="device-smart-card"
-                    index={0}
-                    sheen
-                    className="mb-1 z-0"
+                    initial={{ opacity: 0, y: -12 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition: {
+                        opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                        y: DROPLET_SPRING
+                      }
+                    }}
+                    exit={{ opacity: 0, y: -8, transition: GLASS_EXIT }}
+                    className="relative mb-1 z-0"
                   >
-                    <div data-icon-trigger className={cn(
-                      "dh-surface-card rounded-xl p-4 transition-colors duration-200 relative",
-                      deviceStatus.driverError
-                        ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
-                        : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
-                    )}>
-                      <FluidSwitchContent contentKey={deviceStatus.driverError ? 'driver-error' : 'device-ready'}>
+                    <div data-icon-trigger className="rounded-xl p-4 relative">
+                      <div
+                        aria-hidden="true"
+                        className={cn(
+                          "dh-surface-card pointer-events-none absolute inset-0 rounded-[inherit] transition-colors duration-200",
+                          deviceStatus.driverError
+                            ? "bg-white dark:bg-[#19191b] border border-amber-500/50 dark:border-amber-500/40 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                            : "bg-white dark:bg-[#19191b] border border-emerald-600/35 dark:border-emerald-500/35 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                        )}
+                      />
+                      <div className="relative z-10">
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.div
+                            key={deviceStatus.driverError ? 'driver-error' : 'device-ready'}
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{
+                              opacity: 1,
+                              y: 0,
+                              transition: {
+                                opacity: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                                y: DROPLET_SPRING
+                              }
+                            }}
+                            exit={{ opacity: 0, y: -3, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+                          >
                         {deviceStatus.driverError ? (
                           /* ERROR / DRIVER MISSING STATE */
                           <div className="flex flex-col gap-3">
@@ -2172,9 +2197,11 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                             </div>
                           </div>
                         )}
-                      </FluidSwitchContent>
+                          </motion.div>
+                        </AnimatePresence>
+                      </div>
                     </div>
-                  </FluidDropletItem>
+                  </motion.div>
                 )}
               </AnimatePresence>
 

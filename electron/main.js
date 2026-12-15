@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeTheme, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { execFile } from 'child_process';
 import { fileURLToPath } from 'url';
 import { checkAdbStatus, checkDriverStore } from './services/scannerService.js';
 import { checkConnectedDevices, setOnAdbDaemonWoke } from './services/monitorService.js';
@@ -123,16 +124,47 @@ let lastConnectedNeedsAdbWake = false;
 let lastConnectedModel = null;
 
 function getAppIconPath() {
-  const candidates = [
-    path.join(__dirname, '../dist/logo/icon.ico'),
+  const candidates = [];
+  if (app.isPackaged && process.resourcesPath) {
+    // Prefer real on-disk unpacked .ico/.png over app.asar virtual path so Win32 loads all native icon sizes cleanly
+    candidates.push(
+      path.join(process.resourcesPath, 'app.asar.unpacked', 'dist', 'logo', 'icon.ico'),
+      path.join(process.resourcesPath, 'app.asar.unpacked', 'dist', 'logo', 'driverhub_app_icon_squircle.png')
+    );
+  }
+  candidates.push(
+    path.join(__dirname, '../build/icon.ico'),
     path.join(__dirname, '../public/logo/icon.ico'),
-    path.join(__dirname, '../dist/logo/driverhub_app_icon_squircle.png'),
+    path.join(__dirname, '../dist/logo/icon.ico'),
     path.join(__dirname, '../public/logo/driverhub_app_icon_squircle.png'),
-  ];
+    path.join(__dirname, '../dist/logo/driverhub_app_icon_squircle.png')
+  );
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
   return undefined;
+}
+
+let windowsIconCacheChecked = false;
+function refreshWindowsShellIconCacheIfNeeded() {
+  if (windowsIconCacheChecked || process.platform !== 'win32' || !app.isPackaged) return;
+  windowsIconCacheChecked = true;
+  try {
+    const markerPath = path.join(app.getPath('userData'), '.icon-cache-ver');
+    const currentVer = app.getVersion();
+    let prevVer = '';
+    try {
+      prevVer = fs.readFileSync(markerPath, 'utf8').trim();
+    } catch {}
+    if (prevVer === currentVer) return;
+    fs.mkdirSync(path.dirname(markerPath), { recursive: true });
+    fs.writeFileSync(markerPath, currentVer, 'utf8');
+    const systemRoot = process.env.SystemRoot || 'C:\\Windows';
+    const ie4uinitPath = path.join(systemRoot, 'System32', 'ie4uinit.exe');
+    if (fs.existsSync(ie4uinitPath)) {
+      execFile(ie4uinitPath, ['-show'], { windowsHide: true }, () => {});
+    }
+  } catch {}
 }
 
 function createTray() {
@@ -174,9 +206,11 @@ function createTray() {
 }
 
 function createWindow() {
+  refreshWindowsShellIconCacheIfNeeded();
   const currentSettings = loadSettings();
   const isDark = currentSettings.theme === 'dark';
   nativeTheme.themeSource = isDark ? 'dark' : 'light';
+  const appIconPath = getAppIconPath();
 
   mainWindow = new BrowserWindow({
     title: 'Driver Hub',
@@ -185,7 +219,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: isDark ? '#141415' : '#fafafa',
-    ...(getAppIconPath() ? { icon: getAppIconPath() } : {}),
+    ...(appIconPath ? { icon: appIconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -194,6 +228,11 @@ function createWindow() {
     frame: false,
     autoHideMenuBar: true
   });
+  if (appIconPath && process.platform === 'win32') {
+    try {
+      mainWindow.setIcon(appIconPath);
+    } catch {}
+  }
 
   mainWindow.on('maximize', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {

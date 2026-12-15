@@ -262,8 +262,7 @@ body {
 }
 
 .animate-motion-tab-enter {
-  animation: motionTabEnter 0.28s cubic-bezier(0.22, 1.04, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: motionTabEnter 0.28s cubic-bezier(0.22, 1.04, 0.36, 1) backwards;
 }
 
 /* Directional Sub-Page Slides (Settings <-> About) */
@@ -290,13 +289,11 @@ body {
 }
 
 .animate-motion-slide-forward {
-  animation: motionSlideForward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: motionSlideForward 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-motion-slide-backward {
-  animation: motionSlideBackward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: motionSlideBackward 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Modal Entrance */
@@ -312,8 +309,7 @@ body {
 }
 
 .animate-motion-modal {
-  animation: motionModalEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: motionModalEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Staggered Card Entrances */
