@@ -7,7 +7,7 @@
 <p><strong>Official Website:</strong> <a href="https://aniketlab.github.io/DriverHub/">aniketlab.github.io/DriverHub</a> • <strong>100% MIT Open-Source · Zero Ads · Zero Telemetry</strong></p>
 
 <p align="center">
-  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.4.5-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
+  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><img src="https://img.shields.io/badge/Release-v1.5.0-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" /></a>
   <a href="https://github.com/aniketlab/DriverHub/actions/workflows/build.yml"><img src="https://img.shields.io/badge/Build-Passing-22c55e?style=for-the-badge&logo=github-actions&logoColor=white" alt="Build Status" /></a>
   <a href="https://github.com/aniketlab/DriverHub/actions/workflows/sync-upstream-assets.yml"><img src="https://img.shields.io/badge/Asset%20Sync-Automated-0ea5e9?style=for-the-badge&logo=github-actions&logoColor=white" alt="Asset Sync" /></a>
   <a href="https://github.com/aniketlab/DriverHub/releases"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Platform" /></a>
@@ -27,7 +27,8 @@
 <br />
 
 <p align="center">
-  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download v1.4.5</b></a> •
+  <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download v1.5.0</b></a> •
+  <a href="CHANGELOG.md"><b>📝 v1.5.0 Changelog</b></a> •
   <a href="#-key-features"><b>✨ Key Features</b></a> •
   <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
   <a href="#code-signing-policy"><b>🔐 Code Signing Policy</b></a> •
@@ -50,10 +51,11 @@
 
 It replaces scattered sketchy driver links, manual Device Manager hacks, bare CLI windows, and outdated Windows utilities with a single **Liquid Glass** desktop workbench that handles:
 - **1-Click WHCP DriverStore Injection** (single UAC elevation + automatic Windows System Restore Points)
-- **Live In-App Screen Mirroring** via `scrcpy v5.0.1` WebCodecs hardware H.264 decoding + USB audio routing + APK/file drag & drop
+- **Live In-App Screen Mirroring & 60 FPS MP4 Recording** via `scrcpy v5.0.1` WebCodecs hardware H.264 decoding, 1-click Wi-Fi wireless mirror, USB low-latency audio routing, continuous rotation-safe MP4 recording (`mp4-muxer`), clipboard screenshots, live telemetry HUD, and APK/file drag & drop
+- **Phone Webcam & Native Windows Virtual Camera (`DriverHub PhoneWebcam`)** converting Android 12+ phones (USB & Wi-Fi) into a native DirectShow + Windows 11 Media Foundation camera for Google Meet, Zoom, WhatsApp Desktop, and Discord
 - **16,580+ Device & Chipset Intelligence** across 153+ brands (offline + online catalog sync)
 - **Power Toolbox** featuring live battery/SoC telemetry and a real multi-brand ADB Debloater with 1-click safety restore
-- **Automated Single-Source Asset Pipeline** syncing `scrcpy`, Google `Platform-Tools`, `UsbDk`, and WHCP packs into `aniketlab/DriverHub` with SHA-256 verification
+- **Performance & Automated Single-Source Asset Pipeline** combining Smart Eco Idle (`powerIdleManager`), lock-free C++ SHM streaming, zero polling storms, and SHA-256 verified GitHub Actions sync into `aniketlab/DriverHub`
 
 <br />
 
@@ -90,16 +92,26 @@ It replaces scattered sketchy driver links, manual Device Manager hacks, bare CL
 
 ### 📱 1. Embedded In-App Screen Mirroring (`scrcpy v5.0.1`)
 - **Zero-Popup Canvas Stage**: Streams crisp hardware-decoded **H.264 video via WebCodecs** directly inside Driver Hub (with optional **Pop-Out** window and **Full** stage mode).
-- **High Refresh Support**: Queries active panel refresh rate (`60 Hz`, `90 Hz`, `120 Hz+`) alongside real-time decoded FPS telemetry.
-- **Full PC Input & Hardware Keys**: Mouse click/drag touch, scroll-wheel gestures, PC keyboard typing, clipboard sync, `Back`, `Home`, `Recents`, `Vol-/+`, **Power Hold Menu** (`550ms` long-press), `Rotate`, and quick screenshots saved to `Captures`.
-- **Live Stream Controls**: Switch between `1080p HD`, `720p Fast`, and `Original Native` quality presets on the fly, toggle **Turn phone screen off** (OLED privacy), **Keep device awake**, and **Route phone audio to PC** (Android 11+ USB audio).
-- **Drag & Drop APK + File Push**: Drop any `.apk` onto the mirror stage to install via `adb install -r`, or drop photos, `.zip`, `.mp4`, and documents directly into `/sdcard/Download/` with instant MediaScanner indexing.
+- **1-Click Wireless Wi-Fi Mirror**: Switch seamlessly between **USB** and **Wi-Fi (`adb tcpip 5555`)** mid-session or connect manually by IP without extra terminals.
+- **60 FPS Zero-Reencode Continuous MP4 Recorder (`mp4-muxer`)**: Capture hardware H.264 + AAC audio directly to `.mp4` with pause/resume and an auto-fit compositor keeping **one continuous video file across phone rotations** (`Match` / `16:9`).
+- **Instant Clipboard Screenshots (`Ctrl+Shift+S`)**: Saves full PNG snapshots to `Captures` and copies both Windows Explorer file drops (`CF_HDROP`) and PNG bitmaps for direct `Ctrl+V` pasting.
+- **Live Stream Controls & Telemetry HUD**: Switch between `1080p HD`, `720p Fast`, and `Original Native`, toggle OLED screen-off, monitor **live gaming & thermal telemetry** (`°C`, `W`, `mA`, RAM, `Hz`, foreground app) above the bezel, and enjoy ultra-low-latency USB audio routing (`interactive AudioContext` + adaptive jitter buffer + speaker restore on mute).
+- **Drag & Drop APK + File Push**: Drop any `.apk` onto the mirror stage to install via `adb install -r`, or drop photos, `.zip`, `.mp4`, and documents directly into `/sdcard/Download/` with live transfer progress, speed, and ETA.
 
-### 🧰 2. Power Toolbox: Hardware Health & Real Multi-Brand ADB Debloater
+### 📷 2. Phone Webcam & Native Windows Virtual Camera (`v1.5.0`)
+- **Works Across Video Apps**: Outputs hardware-decoded Android 12+ Camera2 video to **`DriverHub PhoneWebcam`** (DirectShow) and **`DriverHub PhoneWebcam (Win11)`** (`MFCreateVirtualCamera` / `FrameServer`) for **WhatsApp Desktop, Google Meet, Zoom, Discord, and Chrome**.
+- **Seamless Studio Controls**: Starts on **Front Camera** by default with glitch-free live lens switching (`Front` ↔ `Back`) via native `--preserve` SHM hold, **`720p HD` / `1080p FHD` / `4K UHD`** at **`30`/`60 FPS`**, Mirror Flip, Rear Flashlight, Phone Mic + PC Speaker Monitor, Phone Sleep Guard, and a mirror-safe frosted Standby card.
+
+### ⚡ 3. Performance, Power & Low-Latency Engineering (`v1.5.0`)
+- **Smart Eco Idle**: Automatically reduces animation/WebGL activity when minimized, unfocused, or unattended while explicitly keeping active Screen Mirror and Phone Webcam sessions unthrottled in the background.
+- **Zero Polling Storms & Scroll Reflows**: Batched `execFile` ADB checks with exponential backoff, skipped static ADB queries mid-stream, isolated Device Explorer `16,580+` catalog scroll layers, and excluded live video `<canvas>` from WebGL2 DOM snapshots.
+- **Lock-Free Native Virtual Camera Pipeline**: Custom C++ `DriverHubCamHost` + `DriverHubVirtualCam` using `CMSH264DecoderMFT` low-latency decoding and lock-free Shared Memory v2 double-buffering for stutter-free calls.
+
+### 🧰 4. Power Toolbox: Hardware Health & Real Multi-Brand ADB Debloater
 - **Battery & SoC Diagnostics**: Live `dumpsys battery` health, temperature (`°C`), charging wattage (`W`), voltage (`mV`), active `/data` storage, RAM utilization gauge, Android & Security Patch level, SoC/ABI, active A/B slot, bootloader lock state, and uptime.
 - **Multi-Brand Real-Time ADB Debloater**: Scans **actual packages installed on the connected device** (`pm list packages`) and separates them into **Safe Bloat**, **Optional OEM**, **User Apps**, **Disabled / Removed**, and **Protected Core** (boot-critical packages locked against removal), with **Disable**, **Uninstall (`--user 0`)**, and **1-Click Restore**.
 
-### ⚡ 3. One-Click WHCP DriverStore Installer (`pnputil.exe`)
+### 🔧 5. One-Click WHCP DriverStore Installer (`pnputil.exe`)
 - **Single-UAC Batch Elevation**: Stages selected `.inf` driver packs and `.msi` packages first, then runs **one single Administrator UAC prompt** for everything.
 - **Comprehensive Chipset & OEM Coverage**:
   - **ADB Platform-Tools** (`adb.exe`, `fastboot.exe`, `mke2fs.exe`, `sqlite3.exe`)
@@ -111,14 +123,14 @@ It replaces scattered sketchy driver links, manual Device Manager hacks, bare CL
   - **Unisoc / Spreadtrum (`SPD`) Drivers** (`ADB`, `VCOM Diag`, `Modem`)
   - **UsbDk Kernel USB Filter (`x64`)** for low-level MTK/BROM tools
 
-### 🧠 4. 16,580+ Device Explorer & Live USB Monitor
+### 🧠 6. 16,580+ Device Explorer & Live USB Monitor
 - **Device Explorer**: Instant offline search across **16,580+ smartphones and 153+ brands** powered by the MFDL community database (`mfdl_device_db.json`) with SoC family chips (`Snapdragon`, `MediaTek`, `Unisoc`, `Exynos`, `Tensor`), hardware codes, release years, and required Windows driver readiness badges.
 - **Live Device Monitor**: Real-time Windows PnP + WPD + ADB + Fastboot pipeline monitor showing USB speed (`USB 2.0` / `USB 3.0`), mode states (`MTP`, `ADB`, `Fastboot`, `MTK BROM`, `Qualcomm 9008`), storage meter, bootloader status, and quick mode reboots (`Bootloader`, `Recovery`, `ADB Shell`, `System`).
 
-### 💻 5. Embedded Android Platform-Tools Terminal
+### 💻 7. Embedded Android Platform-Tools Terminal
 - One-click Windows User `PATH` registration, `adbd` (`tcp:5037`) start/restart/kill controls, binary integrity verification, and an embedded terminal with quick `adb` / `fastboot` command chips.
 
-### 🪟 6. Liquid Glass UI, Dual Themes & Seamless OTA Updates
+### 🪟 8. Liquid Glass UI, Dual Themes & Seamless OTA Updates
 - **Apple / Glisse-Inspired Liquid Glass**: Switch live between **Clear**, **Frosted**, and **Off** surface modes with an interactive **Frost Blur Slider** (`0px–28px`), **Light / Dark / System** themes, **Custom Frameless Titlebar**, **Quick Search (`Ctrl+K`)**, **10 Interface Languages**, and **Audio Micro-Haptics**.
 - **In-App OTA Updater**: Automatically detects new stable GitHub releases (`Driver.Hub.Setup.exe` and Portable `Driver.Hub.exe`), verifies download integrity, and restarts seamlessly after update.
 
@@ -140,7 +152,7 @@ Driver Hub distributes every external runtime (`scrcpy`, Google `Platform-Tools`
 
 ## 📸 Interface Walkthrough (4K)
 
-> All screenshots below were captured live at `4020×2280` (4K) on **Driver Hub v1.4.5** connected to a physical **OnePlus 7T (`HD1901` · `Android 16`)**.
+> Capture showcase below originally recorded at `4020×2280` (4K) on physical **OnePlus 7T (`HD1901` · `Android 16`)**, with all `v1.5.0` additions (`Phone Webcam`, `Wi-Fi Mirror`, `60 FPS MP4 Recording`, `Telemetry HUD`) verified live on `v1.5.0`.
 
 <details open>
 <summary><b>🖼️ Expand / Collapse All 4K Screen Previews</b></summary>
@@ -188,7 +200,7 @@ Driver Hub distributes every external runtime (`scrcpy`, Google `Platform-Tools`
 <img src="assets/screenshots/driverhub_settings_4k.png" alt="Settings Liquid Glass" width="94%" />
 
 ### 10. About & In-App OTA Updater
-*Version `1.4.5` release status, bundled tools summary, logs folder access, and open-source attributions.*
+*Release status, bundled tools summary, logs folder access, in-app `v1.5.0` OTA changelog modal, and open-source attributions.*
 <img src="assets/screenshots/driverhub_about_4k.png" alt="About & Updates" width="94%" />
 
 </div>
@@ -211,13 +223,14 @@ flowchart TD
         PnP["Windows PnP & WPD Stack (detectDevices.ps1)"]
         VSS["Volume Shadow Copy (System Restore Point)"]
         DStore["Windows DriverStore (pnputil.exe + msiexec)"]
+        VCam["DirectShow & Win11 Media Foundation Virtual Camera"]
     end
 
     subgraph CORE["⚡ Electron 30 Main Process"]
         Mon["monitorService.js (USB Bus + ADB Telemetry)"]
         Intel["deviceIntelligenceService.js (16,580+ MFDL DB)"]
         Inst["installerService.js (Single-UAC Batch Engine)"]
-        Mirror["screenMirrorService.js (scrcpy 5.0.1 H.264 / Audio / Drop)"]
+        Mirror["screenMirrorService.js (scrcpy 5.0.1 H.264 / Camera2 / Audio)"]
         Box["powerToolboxService.js + bloatIntelligence.js"]
         Sync["driverUpdateService.js + updateService.js"]
     end
@@ -228,7 +241,7 @@ flowchart TD
     end
 
     subgraph UI["🎨 React 19 + Liquid Glass UI"]
-        Views["Dashboard · Drivers · Explorer · Screen Mirror · Toolbox · Monitor · Platform Tools · Settings"]
+        Views["Dashboard · Drivers · Explorer · Screen Mirror · Phone Webcam · Toolbox · Monitor · Platform Tools · Settings"]
     end
 
     USB --> PnP
@@ -236,6 +249,7 @@ flowchart TD
     USB --> Box
     PnP --> Mon
     Mon --> Intel
+    Mirror --> VCam
     Action --> Assets
     Assets --> Sync
     Sync --> Inst
@@ -254,14 +268,14 @@ flowchart TD
 - ✅ **Phase 1 (`v1.1.0`) — Complete:** 16,580+ Device Intelligence DB, chipset resolution, Unisoc SPD, Qualcomm 9008, and UsbDk integration.
 - ✅ **Phase 2 (`v1.2.x`) — Complete:** 3-zone navigation, Device Explorer, Smart Fix dashboard cards, Liquid Glass design system, and Portable/Setup OTA updates.
 - ✅ **Phase 3 (`v1.3.0` – `v1.4.5`) — Complete:** In-app `scrcpy v5.0.1` WebCodecs screen mirroring, live presets & USB audio routing, APK/file drag & drop, Battery & SoC Hardware Inspector, multi-brand ADB Debloater, and Automated Single-Source GitHub Asset Sync.
-- 🔜 **Upcoming `v1.5.0` — Next-Level Screen Mirror Suite:**
-  1. In-App 60 FPS PC Screen Recorder (`.mp4`) + Phone Audio
-  2. 1-Click Wireless Wi-Fi Mirror (`adb tcpip 5555` + auto IP)
-  3. 1-Click Screenshot-to-Clipboard (`Ctrl+V` ready)
-  4. Live Gaming & Thermal Telemetry HUD (foreground app, `°C`, `W`, `mA`, RAM, `Hz`)
-  5. Quick URL / Deep-Link Launcher & Mini App Drawer
-  6. Phone Camera → PC Webcam Preview & Gaming Macro Keymapper
-- 🧭 **Upcoming `v2.0.0` (Phase 4) — Advanced Recovery & Flashing:**
+- ✅ **Phase 4 (`v1.5.0`) — Complete! ([`CHANGELOG.md`](CHANGELOG.md)):**
+  1. **Phone Webcam & Native Windows Virtual Camera:** Android 12+ Camera2 → `DriverHub PhoneWebcam` (`DirectShow` & Windows 11 `MFCreateVirtualCamera`) for Google Meet, Zoom, WhatsApp Desktop & Discord.
+  2. **Zero-Reencode 60 FPS Continuous MP4 Recorder (`mp4-muxer`):** Hardware H.264 + AAC recording with rotation-safe compositing (`Match` / `16:9`).
+  3. **1-Click Wireless Wi-Fi Mirror (`adb tcpip 5555`):** Instant USB ↔ Wi-Fi switching mid-session.
+  4. **Instant Screenshot-to-Clipboard (`Ctrl+Shift+S`):** `CF_HDROP` + `PNG` Windows clipboard paste.
+  5. **Live Screen Mirror Telemetry Tab & Corner Gaming HUD** (`°C`, `W`, `mA`, RAM, `Hz`, foreground app).
+  6. **Smart Eco Idle, WebGL2 & Low-Latency Audio Optimizations** + **NSIS 3.12 Win11 Silent Install Compatibility**.
+- 🧭 **Upcoming `v2.0.0` (Phase 5) — Advanced Recovery & Flashing:**
   - Saved Wireless ADB Manager, Drag & Drop Fastboot Flasher (`boot.img` / `recovery.img` + `getvar all`), and Broken-Display Emergency Data Rescue (`DCIM` / `Download` / WhatsApp pull).
 
 <br />
@@ -271,8 +285,8 @@ flowchart TD
 ## 🚀 Quick Start (For Users & Testers)
 
 1. Head to **[GitHub Releases](https://github.com/aniketlab/DriverHub/releases/latest)** and download either:
-   - **`Driver.Hub.Setup.1.4.5.exe`** — Standard Windows Installer (recommended, supports automatic Setup updates)
-   - **`Driver.Hub.1.4.5.exe`** — Portable single-file executable (runs directly without installation)
+   - **`Driver.Hub.Setup.1.5.0.exe`** — Standard Windows Installer (recommended, supports automatic Setup updates & `/S` silent install)
+   - **`Driver.Hub.1.5.0.exe`** — Portable single-file executable (runs directly without installation)
 2. Launch **Driver Hub** (grant Administrator UAC when prompted so PnPUtil can write to DriverStore).
    > **First-Time Windows SmartScreen Note:** Fresh open-source `.exe` builds do not yet carry a paid Authenticode certificate, so Windows Defender SmartScreen may show *"Windows protected your PC"* once on first launch. Every installer is compiled publicly via GitHub Actions with verifiable [`SHA256SUMS.txt`](https://github.com/aniketlab/DriverHub/releases/latest) hashes — verify with `Get-FileHash <file>.exe -Algorithm SHA256`, then click **More info → Run anyway**.
 3. Connect your Android device via USB, run **Scan PC**, or explore **Device Explorer**, **Screen Mirror**, and **Power Toolbox**.
@@ -354,7 +368,7 @@ DriverHub/
 │   └── screenshots/                # Live 4K (4020×2280) UI showcase captures
 ├── docs/                         # GitHub Pages SEO landing site, sitemap.xml & robots.txt
 ├── electron/
-│   ├── bin/                        # Bundled offline WHCP drivers, Platform-Tools & scrcpy baseline
+│   ├── bin/                        # Bundled offline WHCP drivers, Platform-Tools, scrcpy & VirtualCam
 │   ├── data/
 │   │   ├── deviceDatabase.js       # Hardware VID/PID parser
 │   │   ├── drivers_manifest.json   # Single-source GitHub asset manifest + SHA-256 digests
@@ -369,16 +383,19 @@ DriverHub/
 │   │   ├── platformToolsService.js # ADB/Fastboot PATH & daemon controller
 │   │   ├── powerToolboxService.js  # Hardware diagnostics & non-root ADB debloater
 │   │   ├── scannerService.js       # Windows DriverStore inspector
-│   │   ├── screenMirrorService.js  # In-app scrcpy 5.0.1 H.264/audio & drop bridge
+│   │   ├── screenMirrorService.js  # In-app scrcpy 5.0.1 H.264/Camera2/Audio/VirtualCam bridge
 │   │   └── updateService.js        # Portable & Setup GitHub Releases OTA updater
 │   ├── main.js                     # Electron lifecycle, frameless window & IPC handlers
 │   └── preload.js                  # Context-isolated renderer bridge
+├── native/
+│   └── virtualcam/                 # C++ DirectShow + Win11 MFCreateVirtualCamera + GDI+ driver
 ├── scripts/
 │   └── syncUpstreamAssets.mjs      # Cross-platform deterministic ZIP & upstream mirror script
 ├── src/
-│   ├── components/                 # Page views, FluidMotion, CleanTooltip & ToastTray
-│   ├── utils/                      # Spring physics, Liquid Glass, i18n, release notes & haptics
+│   ├── components/                 # Page views (Mirror, PhoneWebcam), FluidMotion, CleanTooltip & ToastTray
+│   ├── utils/                      # Origin scroll, Eco Idle, WebCodecs MP4 muxer, audio, Liquid Glass & i18n
 │   └── App.jsx                     # App shell, Quick Search (Ctrl+K) & theme/OTA orchestrator
+├── CHANGELOG.md                    # Complete version release notes (v1.5.0+)
 ├── THIRD_PARTY_NOTICES.md          # Complete open-source & upstream license attributions
 ├── PRIVACY.md                      # Local-first Privacy & Code Signing Policy
 └── LICENSE                         # MIT License
@@ -397,6 +414,7 @@ Driver Hub is built on top of incredible open-source projects, design systems, a
 - **[Vercel UI SDK (`vercel-labs/ui`)](https://github.com/vercel-labs/ui)** ([ui-sdk.dev](https://ui-sdk.dev)) (Apache-2.0): `@ui-sdk/core` and `@ui-sdk/react` headless ARIA behaviors, keyboard navigation, and focus primitives powering Clear Glass controls.
 - **[Meta Astryx (`meta/astryx`)](https://github.com/meta/astryx)** by Meta Platforms, Inc. (MIT): `@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex` UI primitives, focus behavior, and `175ms` press-release interaction physics, alongside **`Figtree`** typography (SIL OFL 1.1) and **`FormatJS` (`intl-messageformat`)** (BSD-3-Clause).
 - **[Glisse (`0kzh/glisse`)](https://github.com/0kzh/glisse)** by [Kelvin Zhang](https://glisse.kelvinzhang.com/) (MIT): Inspired the `Clear` / `Frosted` appearance tokens, specular inner rims, and interactive Frost slider.
+- **[`mp4-muxer` (`Vanilagy/mp4-muxer`)](https://github.com/Vanilagy/mp4-muxer)** (MIT): Zero-reencode streaming `.mp4` multiplexer (`Muxer`, `StreamTarget`) powering 60 FPS Screen Mirror and Phone Webcam recordings.
 - **[Motion (`motiondivision/motion`)](https://github.com/motiondivision/motion)** (MIT): Fluid spring physics, `LayoutGroup` FLIP transitions, and `AnimatePresence` animations.
 - **[PulsoIcon (`CityPulso/PulsoIcon-Package`)](https://github.com/CityPulso/PulsoIcon-Package)** (ISC): Animated SVG icons (`pulsoicon-react`), incorporating Lucide, Feather, Tabler Icons, Iconoir, Phosphor Icons, Hugeicons, and Simple Icons attributions.
 - **[Lucide React (`lucide-icons/lucide`)](https://github.com/lucide-icons/lucide)** (ISC): Crisp supporting utility glyphs.
@@ -408,7 +426,7 @@ Driver Hub is built on top of incredible open-source projects, design systems, a
 - **[MFDL / AndroidUtility](https://www.mfdl.io/)**: Community smartphone hardware intelligence dataset powering Driver Hub's 16,580+ offline device catalog.
 - **[Device Models (`bsthen/device-models`)](https://github.com/bsthen/device-models)** (MIT) & **Google Play Supported Devices Catalog** (`supported_devices.csv`): Secondary fallback smartphone catalogs.
 - **[Daynix Computing Ltd / Red Hat `UsbDk`](https://github.com/daynix/UsbDk)** (Apache-2.0): Open-source USB Development Kit kernel filter driver (`UsbDk_1.0.22_x64.msi`).
-- **Hardware Vendor Trademarks & Bundled WHCP Drivers:** Google LLC, Samsung Electronics Co., Ltd., Xiaomi Corporation, Qualcomm Incorporated, MediaTek Inc., Motorola Mobility LLC, Unisoc Communications Inc. / Spreadtrum, and Microsoft Corporation (WinUSB, WDF, `pnputil`, VSS).
+- **Hardware Vendor Trademarks & Bundled WHCP Drivers:** Google LLC, Samsung Electronics Co., Ltd., Xiaomi Corporation, Qualcomm Incorporated, MediaTek Inc., Motorola Mobility LLC, Unisoc Communications Inc. / Spreadtrum, and Microsoft Corporation (WinUSB, WDF, `pnputil`, VSS, DirectShow, Windows Media Foundation `MFCreateVirtualCamera`, GDI+).
 
 ### Core Desktop & Build Stack
 - **[Electron](https://www.electronjs.org/)** (MIT, embedding Chromium, Node.js, V8, and ANGLE), **[React 19](https://react.dev/)**, **[Tailwind CSS v4](https://tailwindcss.com/)**, **[Vite](https://vite.dev/)**, **`oxlint` (`oxc`)**, **`clsx`**, **`tailwind-merge`**, **`tslib`** (`0BSD`), **[electron-builder](https://www.electron.build/)**, & **NSIS**.

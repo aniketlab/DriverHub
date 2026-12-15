@@ -50,9 +50,9 @@ export function isNewerVersion(latest, current) {
 
 export function getCurrentVersion() {
   try {
-    return app?.isPackaged ? app.getVersion() : '1.4.4';
+    return app?.isPackaged ? app.getVersion() : '1.5.0';
   } catch {
-    return '1.4.4';
+    return '1.5.0';
   }
 }
 

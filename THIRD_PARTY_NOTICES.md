@@ -672,7 +672,7 @@ Bundled WHCP-signed OEM driver binaries under `electron/bin/drivers/` and Window
 - **MediaTek Inc.:** MediaTek USB VCOM / Preloader & BootROM Drivers (`mtk/cdc-acm.inf`, `mtk/x64/usb2ser.sys`)
 - **Qualcomm Incorporated:** Qualcomm HS-USB QDLoader 9008 & Diagnostics (`qualcomm/qcmdm.inf`, `qualcomm/qcser.inf`, `qcusbser.sys`)
 - **Unisoc Communications Inc. / Spreadtrum:** Unisoc SPD ADB, VCOM Diag & Modem Drivers (`unisoc/adb/sprdadb.inf`, `unisoc/vcom/sprdvcom.inf`, `unisoc/vmdm/sprdvmdm.inf`)
-- **Microsoft Corporation:** Windows Driver Store (`pnputil.exe`), Volume Shadow Copy Service (`VSS`), `WinUSB`, and Windows Driver Frameworks (`WdfCoInstaller`)
+- **Microsoft Corporation:** Windows Driver Store (`pnputil.exe`), Volume Shadow Copy Service (`VSS`), `WinUSB`, Windows Driver Frameworks (`WdfCoInstaller`), Windows DirectShow, Windows Media Foundation (`MFCreateVirtualCamera`, `CMSH264DecoderMFT`), and Windows GDI+ (native Phone Webcam virtual camera subsystem under `native/virtualcam/`)
 
 ---
 

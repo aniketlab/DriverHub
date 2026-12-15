@@ -34,7 +34,7 @@
         "alternateName": "DriverHub by aniketlab",
         "operatingSystem": "Windows 10, Windows 11 (x64)",
         "applicationCategory": "UtilitiesApplication",
-        "softwareVersion": "1.4.5",
+        "softwareVersion": "1.5.0",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://aniketlab.github.io/DriverHub/",
         "downloadUrl": "https://github.com/aniketlab/DriverHub/releases/latest",
@@ -197,7 +197,7 @@
         <a href="https://github.com/aniketlab/DriverHub">GitHub</a>
         <a href="https://buymeacoffee.com/aniketlab">Sponsor</a>
       </nav>
-      <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.4.5</a>
+      <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.5.0</a>
     </div>
   </header>
 
@@ -209,7 +209,7 @@
         Stop hunting sketchy driver links. Driver Hub injects WHCP-signed OEM drivers cleanly via Windows DriverStore, mirrors your phone in-app with hardware H.264 &amp; USB audio, monitors battery/SoC health, and safely debloats bloatware via ADB.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.4.5 (Setup / Portable)</a>
+        <a class="btn btn-primary" href="https://github.com/aniketlab/DriverHub/releases/latest">Download v1.5.0 (Setup / Portable)</a>
         <a class="btn" href="https://github.com/aniketlab/DriverHub">View Source on GitHub</a>
         <a class="btn" href="https://buymeacoffee.com/aniketlab">Buy Me a Coffee</a>
       </div>
@@ -217,7 +217,7 @@
         Protected by <code>SHA256SUMS.txt</code> &middot; <a href="#code-signing-policy" style="color: #6ee7b7; text-decoration: underline;">Code signing policy</a> &middot; <a href="#privacy-policy" style="color: #6ee7b7; text-decoration: underline;">Privacy policy</a>
       </p>
       <div class="hero-shot">
-        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub v1.4.5 In-App 90Hz Scrcpy Screen Mirroring on Windows" width="1600" height="907" />
+        <img src="https://raw.githubusercontent.com/aniketlab/DriverHub/master/assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub v1.5.0 In-App 90Hz Scrcpy Screen Mirroring on Windows" width="1600" height="907" />
       </div>
     </section>
 
@@ -226,8 +226,12 @@
       <p class="sub">Zero adware, zero telemetry, automatic Windows System Restore protection, and SHA-256 verified binary sync.</p>
       <div class="grid">
         <article class="card">
-          <h3>In-App 90Hz Scrcpy Screen Mirror</h3>
-          <p>Hardware-decoded WebCodecs H.264 video directly inside Driver Hub plus Pop-Out mode, Android 11+ USB audio routing to PC, OLED screen-off toggle, long-press Power Menu, and drag-and-drop APK installation.</p>
+          <h3>In-App 90Hz Screen Mirror, Wi-Fi &amp; 60 FPS MP4</h3>
+          <p>Hardware-decoded WebCodecs H.264 mirror with 1-click Wi-Fi switching, zero-reencode 60 FPS continuous MP4 recording (<code>mp4-muxer</code>), <code>Ctrl+Shift+S</code> clipboard shots, low-latency USB audio, and live thermal Telemetry HUD.</p>
+        </article>
+        <article class="card">
+          <h3>Phone Webcam &amp; Windows Virtual Camera</h3>
+          <p>Turn any Android 12+ phone (USB or Wi-Fi) into a native Windows virtual webcam (<code>DriverHub PhoneWebcam</code> for DirectShow &amp; Win11 FrameServer) for Google Meet, Zoom, WhatsApp Desktop &amp; Discord up to 4K 60 FPS.</p>
         </article>
         <article class="card">
           <h3>1-Click WHCP DriverStore Suite</h3>
@@ -242,12 +246,8 @@
           <p>Inspect live <code>dumpsys battery</code> temperature (°C), wattage (W), voltage (mV), <code>/data</code> storage usage, RAM usage, Security Patch, bootloader lock state, and active A/B slot telemetry.</p>
         </article>
         <article class="card">
-          <h3>16,580+ Device Explorer DB</h3>
-          <p>Offline lookup across 16,580+ smartphone models and 153+ brands by model code (<code>HD1901</code>, <code>SM-A276E</code>) or processor (<code>Snapdragon</code>, <code>Dimensity</code>, <code>Unisoc</code>, <code>Exynos</code>, <code>Tensor</code>) with driver checks.</p>
-        </article>
-        <article class="card">
-          <h3>Platform Tools &amp; Liquid Glass UI</h3>
-          <p>One-click Windows User <code>PATH</code> setup, <code>adb</code>/<code>fastboot</code> interactive console, Setup + Portable OTA updates, and customizable Light/Dark Clear &amp; Frosted Liquid Glass themes.</p>
+          <h3>16,580+ Device DB &amp; Smart Eco Idle</h3>
+          <p>Offline lookup across 16,580+ models and 153+ brands, paired with Smart Eco Idle, scroll-reflow isolation, lock-free VirtualCam double-buffering, and Setup/Portable OTA updates.</p>
         </article>
       </div>
     </section>
@@ -344,7 +344,7 @@
       <a href="https://github.com/aniketlab/DriverHub/blob/master/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
     </p>
     <p style="margin-top: 8px; font-size: 12px; opacity: 0.78;">
-      Open-Source Credits: Electron, React 19, Meta Astryx, Liquid Glass (bilalgursen &amp; Glisse), Vercel UI SDK, Unslop, PulsoIcon, Lucide, Motion, FormatJS, Figtree, Genymobile scrcpy (FFmpeg, SDL3, libusb), Google Android Platform-Tools, Daynix UsbDk, MFDL &amp; bsthen/device-models.
+      Open-Source Credits: Electron, React 19, Meta Astryx, Liquid Glass (bilalgursen &amp; Glisse), Vercel UI SDK, Unslop, PulsoIcon, Lucide, Motion, mp4-muxer (Vanilagy), FormatJS, Figtree, Genymobile scrcpy (FFmpeg, SDL3, libusb), Google Android Platform-Tools, Daynix UsbDk, MFDL &amp; bsthen/device-models.
     </p>
   </footer>
 </body>

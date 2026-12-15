@@ -1621,7 +1621,7 @@ export const SettingsPage = React.memo(function SettingsPage({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleOpenUrl(updateInfo?.htmlUrl || `https://github.com/aniketlab/DriverHub/releases/tag/v${appBuildInfo.version || '1.4.5'}`)}
+                        onClick={() => handleOpenUrl(updateInfo?.htmlUrl || `https://github.com/aniketlab/DriverHub/releases/tag/v${appBuildInfo.version || '1.5.0'}`)}
                         className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         <span>View on GitHub</span>
