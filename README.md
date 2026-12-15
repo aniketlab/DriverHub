@@ -60,13 +60,13 @@ It replaces scattered sketchy driver links, manual Device Manager hacks, bare CL
 <br />
 
 <div align="center">
-  <img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub Embedded Screen Mirror (Dark Liquid Glass)" width="96%" />
-  <p><em>Live In-App 90 Hz Screen Mirroring (WebCodecs H.264) + USB Audio Routing + Drag & Drop APK Install</em></p>
+  <img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub Embedded Screen Mirror (Dark Clear Liquid Glass)" width="96%" />
+  <p><em>Live In-App 60 FPS Screen Mirroring (WebCodecs H.264) + Telemetry HUD + 60 FPS MP4 Recorder + Wireless Wi-Fi Mirror</em></p>
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/driverhub_dashboard_light_4k.png" alt="Driver Hub Flagship Dashboard (Light Liquid Glass)" width="96%" />
-  <p><em>Light & Dark Frosted Liquid Glass Theme — Live Hardware Detection & DriverStore Readiness</em></p>
+  <img src="assets/screenshots/driverhub_dashboard_light_4k.png" alt="Driver Hub Flagship Dashboard (Light Clear Liquid Glass)" width="96%" />
+  <p><em>Light &amp; Dark Clear Liquid Glass Theme — Live Hardware Detection &amp; DriverStore Readiness</em></p>
 </div>
 
 <br />
@@ -152,7 +152,7 @@ Driver Hub distributes every external runtime (`scrcpy`, Google `Platform-Tools`
 
 ## 📸 Interface Walkthrough (4K)
 
-> Capture showcase below originally recorded at `4020×2280` (4K) on physical **OnePlus 7T (`HD1901` · `Android 16`)**, with all `v1.5.0` additions (`Phone Webcam`, `Wi-Fi Mirror`, `60 FPS MP4 Recording`, `Telemetry HUD`) verified live on `v1.5.0`.
+> All `v1.5.0` UI captures below recorded live at `4020×2280` (4K) on **Windows 11 + physical Google Pixel 6a (`Tensor` · `Android 16`)**.
 
 <details open>
 <summary><b>🖼️ Expand / Collapse All 4K Screen Previews</b></summary>
@@ -161,46 +161,50 @@ Driver Hub distributes every external runtime (`scrcpy`, Google `Platform-Tools`
 
 <div align="center">
 
-### 1. Dashboard — Hardware Readiness & Live Driver Summary (Dark Frosted)
+### 1. Dashboard — Hardware Readiness & Live Driver Summary (Dark Clear Glass)
 *Connected device card, Top 5 essential driver packs, live terminal logs, and Device Monitor rail.*
 <img src="assets/screenshots/driverhub_dashboard_4k.png" alt="Driver Hub Dark Dashboard" width="94%" />
 
-### 2. In-App Screen Mirror — 90 Hz WebCodecs H.264 Stream (Dark & Light)
-*Live Android display inside the app with quality presets, USB audio routing, power hold menu, and APK drag & drop.*
+### 2. In-App Screen Mirror — Telemetry HUD, Wireless Wi-Fi & 60 FPS MP4 (Dark & Light)
+*Live Android display inside the app with FPS/Thermal/Wattage HUD, USB audio routing, 60 FPS continuous-rotation MP4 recording, and APK drag & drop.*
 <img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Screen Mirror Dark" width="94%" />
 <br /><br />
 <img src="assets/screenshots/driverhub_screen_mirror_light_4k.png" alt="Screen Mirror Light" width="94%" />
 
-### 3. Driver Packages — Categorized WHCP & Platform-Tools Manager
+### 3. Phone Webcam & Native Windows Virtual Camera (`v1.5.0`)
+*Stream Android 12+ Camera2 video over USB or Wi-Fi into WhatsApp Desktop, Google Meet, Zoom, and Discord via DirectShow & Win11 Media Foundation.*
+<img src="assets/screenshots/driverhub_phone_webcam_4k.png" alt="Phone Webcam Virtual Camera" width="94%" />
+
+### 4. Driver Packages — Categorized WHCP & Platform-Tools Manager
 *9 driver suites with GitHub manifest version tracking, Restore Point guard, and 1-Click UAC batch installation.*
 <img src="assets/screenshots/driverhub_drivers_4k.png" alt="Drivers Page" width="94%" />
 
-### 4. Device Explorer — 16,580+ Models Across 153 Brands
+### 5. Device Explorer — 16,580+ Models Across 153 Brands
 *Search any phone, model number, or chipset to inspect required Windows drivers offline or via catalog sync.*
 <img src="assets/screenshots/driverhub_device_explorer_4k.png" alt="Device Explorer" width="94%" />
 
-### 5. Power Toolbox — Hardware & Battery Telemetry
-*Live `dumpsys battery` diagnostics, wattage, temperature (°C), storage, RAM usage, SoC, active A/B slot, and uptime.*
+### 6. Power Toolbox — Hardware & Battery Telemetry
+*Live `dumpsys battery` diagnostics, temperature (°C), storage, RAM usage, SoC, active A/B slot, and uptime.*
 <img src="assets/screenshots/driverhub_toolbox_health_4k.png" alt="Power Toolbox Battery & Hardware Health" width="94%" />
 
-### 6. Power Toolbox — Multi-Brand ADB Debloater
-*Real-time scan of 373 installed packages categorized into Safe Bloat, Optional OEM, User Apps, Disabled, and Protected.*
+### 7. Power Toolbox — Multi-Brand ADB Debloater
+*Real-time scan of 349 installed packages categorized into Safe Bloat, Optional OEM, User Apps, Disabled, and Protected.*
 <img src="assets/screenshots/driverhub_toolbox_debloater_4k.png" alt="Power Toolbox ADB Debloater" width="94%" />
 
-### 7. Live Device Monitor — USB Pipeline & Mode Switcher
+### 8. Live Device Monitor — USB Pipeline & Mode Switcher
 *Live USB 3.0 ADB tunnel, driver status, storage gauge, mode indicators, and 1-click Bootloader / Recovery / Shell controls.*
 <img src="assets/screenshots/driverhub_device_monitor_4k.png" alt="Live Device Monitor" width="94%" />
 
-### 8. Android Platform Tools & Embedded Console
+### 9. Android Platform Tools & Embedded Console
 *Managed ADB/Fastboot binaries, User `PATH` toggle, `tcp:5037` server state, and interactive quick command terminal.*
 <img src="assets/screenshots/driverhub_platform_tools_4k.png" alt="Platform Tools Console" width="94%" />
 
-### 9. Settings — Liquid Glass Clear / Frosted Controls & Preferences
-*Interactive Frost slider, Dark/Light/System switcher, Administrator elevation, Restore Point, and language selector.*
+### 10. Settings — Liquid Glass Clear / Frosted Controls & Backdrop Picker
+*Clear / Frosted / Off glass switcher, 5 shader backdrops, interactive Frost slider, Dark/Light/System switcher, and language selector.*
 <img src="assets/screenshots/driverhub_settings_4k.png" alt="Settings Liquid Glass" width="94%" />
 
-### 10. About & In-App OTA Updater
-*Release status, bundled tools summary, logs folder access, in-app `v1.5.0` OTA changelog modal, and open-source attributions.*
+### 11. About & In-App OTA Updater
+*`v1.5.0` release status, dynamic release history modal in Links, bundled tools summary, and open-source attributions.*
 <img src="assets/screenshots/driverhub_about_4k.png" alt="About & Updates" width="94%" />
 
 </div>
