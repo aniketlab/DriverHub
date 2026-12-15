@@ -1869,35 +1869,17 @@ export function PhoneWebcamPage({
                   </div>
                 )}
 
-                {/* Windows Virtual Camera Card (Compact 2-row summary & switch) */}
-                <div className="dh-surface-card rounded-xl bg-white/85 dark:bg-[#19191b]/85 border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col gap-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="inline-flex items-center gap-2 min-w-0">
-                      <span
-                        className={cn(
-                          'w-2 h-2 rounded-full shrink-0',
-                          vcamStatus.installed
-                            ? (webcamStatus.running && webcamStatus.virtualCamActive ? 'bg-emerald-500' : 'bg-emerald-500/60')
-                            : 'bg-neutral-400'
-                        )}
-                      />
-                      <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
+                {/* Windows Virtual Camera Row (aligned cleanly with Connection) */}
+                <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-1.5 overflow-visible">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-semibold text-neutral-800 dark:text-[#ededed]">
                         Virtual Camera
                       </span>
-                      {vcamStatus.installed && (
-                        <span
-                          className={cn(
-                            'text-[10.5px] font-medium shrink-0',
-                            webcamStatus.running && webcamStatus.virtualCamActive
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-neutral-500 dark:text-[#85858b]'
-                          )}
-                        >
-                          {webcamStatus.running && webcamStatus.virtualCamActive
-                            ? '· Live'
-                            : (vcamStatus.mfReady && vcamStatus.win11MfSupported
-                                ? '· Win11 Ready'
-                                : (vcamStatus.scope === 'system' ? '· System' : '· Ready'))}
+                      {vcamStatus.installed && webcamStatus.running && webcamStatus.virtualCamActive && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Live
                         </span>
                       )}
                     </div>
@@ -1924,7 +1906,7 @@ export function PhoneWebcamPage({
                         type="button"
                         disabled={isVcamBusy || !vcamStatus.binariesReady}
                         onClick={() => { void handleInstallVirtualCam(); }}
-                        className="h-6 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium cursor-pointer disabled:opacity-45 transition-colors shrink-0 inline-flex items-center gap-1"
+                        className="shrink-0 h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium cursor-pointer disabled:opacity-45 transition-colors inline-flex items-center gap-1"
                       >
                         {isVcamBusy && <Loader2 className="w-3 h-3 animate-spin" />}
                         <span>{isVcamBusy ? 'Enabling...' : 'Enable'}</span>
@@ -1934,16 +1916,21 @@ export function PhoneWebcamPage({
 
                   {vcamStatus.installed ? (
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                      <span className="text-[11px] text-neutral-500 dark:text-[#85858b] truncate">
-                        {vcamStatus.needsUpdate
-                          ? 'Updated driver build ready'
-                          : (vcamStatus.mfReady
-                              ? `Select "${vcamStatus.deviceName || 'DriverHub PhoneWebcam'}" in WhatsApp, Meet & Zoom`
-                              : (vcamStatus.win11MfSupported && !vcamStatus.isAdmin
-                                  ? 'Reopen Chrome · Run Admin for WhatsApp'
-                                  : `Select "${vcamStatus.deviceName || 'DriverHub PhoneWebcam'}" · Reopen apps once`))}
-                      </span>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <CleanTooltip
+                        content={vcamStatus.mfReady
+                          ? `Select "${vcamStatus.deviceName || 'DriverHub PhoneWebcam'}" in WhatsApp, Google Meet, Zoom & Discord`
+                          : 'Reopen Chrome or Zoom after enabling · Run Driver Hub as Admin for WhatsApp Desktop'}
+                        placement="below"
+                      >
+                        <span className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                          {vcamStatus.needsUpdate
+                            ? 'Updated driver build ready'
+                            : (vcamStatus.win11MfSupported && !vcamStatus.mfReady && !vcamStatus.isAdmin
+                                ? `${vcamStatus.deviceName || 'DriverHub PhoneWebcam'} · Admin for WhatsApp`
+                                : (vcamStatus.deviceName || 'DriverHub PhoneWebcam'))}
+                        </span>
+                      </CleanTooltip>
+                      <div className="flex items-center gap-2.5 shrink-0">
                         {vcamStatus.needsUpdate && (
                           <button
                             type="button"
@@ -1967,7 +1954,7 @@ export function PhoneWebcamPage({
                   ) : (
                     <p className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
                       {vcamStatus.binariesReady
-                        ? 'Expose phone camera directly to WhatsApp, Meet, Zoom & Chrome.'
+                        ? 'Use phone camera in WhatsApp, Meet & Zoom'
                         : 'Virtual camera binaries not bundled in this build.'}
                     </p>
                   )}
