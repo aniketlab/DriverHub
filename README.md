@@ -29,6 +29,7 @@
 <p align="center">
   <a href="https://github.com/aniketlab/DriverHub/releases/latest"><b>⬇️ Download v1.5.0</b></a> •
   <a href="CHANGELOG.md"><b>📝 v1.5.0 Changelog</b></a> •
+  <a href="#-launch-film"><b>🎬 Launch Film</b></a> •
   <a href="#-key-features"><b>✨ Key Features</b></a> •
   <a href="#-interface-walkthrough-4k"><b>📸 4K Interface Tour</b></a> •
   <a href="SECURITY.md"><b>🛡️ Security Policy</b></a> •
@@ -60,6 +61,17 @@ It replaces scattered sketchy driver links, manual Device Manager hacks, bare CL
 - **Performance & Automated Single-Source Asset Pipeline** combining Smart Eco Idle (`powerIdleManager`), lock-free C++ SHM streaming, zero polling storms, and SHA-256 verified GitHub Actions sync into `aniketlab/DriverHub`
 
 <br />
+
+### 🎬 Launch Film
+
+<div align="center">
+  <a href="https://aniketlab.github.io/DriverHub/#showcase" title="Watch the 1080p 60 FPS Launch Film on Driver Hub Official Site">
+    <img src="assets/media/driverhub-v1.5.0-preview.webp" alt="Driver Hub v1.5.0 1080p 60 FPS Launch Showcase Preview" width="96%" />
+  </a>
+  <p>
+    <em>30-second motion showcase — Watch in crisp 1080p 60 FPS with sound on the <a href="https://aniketlab.github.io/DriverHub/#showcase"><b>Official Site</b></a> or download <a href="https://github.com/aniketlab/DriverHub/raw/master/docs/media/driverhub-v1.5.0-showcase.mp4"><b>driverhub-v1.5.0-showcase.mp4 (7.9 MiB)</b></a></em>
+  </p>
+</div>
 
 <div align="center">
   <img src="assets/screenshots/driverhub_screen_mirror_4k.png" alt="Driver Hub Embedded Screen Mirror (Dark Clear Liquid Glass)" width="96%" />
@@ -376,8 +388,9 @@ DriverHub/
 │   └── SUPPORT.md                  # Discussions, Issues & private security reporting links
 ├── assets/
 │   ├── logo/                       # Vector SVG, squircle icon, ICO, and wordmarks
+│   ├── media/                      # Animated WebP showcase preview
 │   └── screenshots/                # Live 4K (4020×2280) UI showcase captures
-├── docs/                         # GitHub Pages SEO landing site, sitemap.xml & robots.txt
+├── docs/                         # GitHub Pages site, 1080p60 showcase MP4, sitemap.xml & robots.txt
 ├── electron/
 │   ├── bin/                        # Bundled offline WHCP drivers, Platform-Tools, scrcpy & VirtualCam
 │   ├── data/
