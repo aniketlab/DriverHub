@@ -9,18 +9,19 @@ import {
   Check, 
   RefreshCw, 
   Loader2, 
-  X, 
   Download,
   AlertCircle,
   Volume2,
   VolumeX,
   Smartphone,
-  ArrowUpRight
+  ArrowUpRight,
+  Wrench
 } from 'pulsoicon-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { DriverConflictModal } from './DriverConflictModal';
 import { FluidAccordion, FluidMorphPill, FluidScrollCard, FluidSiblingItem } from './FluidMotion';
 import {
   AdaptiveButton,
@@ -146,6 +147,8 @@ export const DriversPage = React.memo(function DriversPage({
   onScan,
   onCheckDriverUpdates,
   onInstallDrivers,
+  onNotifyToast,
+  addLog,
   isActive = false,
 }) {
   const { t } = useLanguage();
@@ -154,6 +157,11 @@ export const DriversPage = React.memo(function DriversPage({
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'installed' | 'updates' | 'not_installed'
   const listScrollRef = useRef(null);
   const [soundEnabled, setSoundEnabled] = useState(() => haptic.isEnabled());
+  const [conflictModalOpen, setConflictModalOpen] = useState(false);
+  const [conflictReport, setConflictReport] = useState(null);
+  const [isConflictScanning, setIsConflictScanning] = useState(false);
+  const [resolvingConflictId, setResolvingConflictId] = useState(null);
+  const hasAutoConflictScannedRef = useRef(false);
   const [createRestorePoint, setCreateRestorePoint] = useState(() => {
     try {
       const saved = localStorage.getItem('driverhub_restore_point');
@@ -278,6 +286,75 @@ export const DriversPage = React.memo(function DriversPage({
   latestPackagesRef.current = packagesData;
   const isInstallingRef = useRef(isInstalling);
   isInstallingRef.current = isInstalling;
+
+  const runConflictScan = async () => {
+    if (isConflictScanning) return null;
+    setIsConflictScanning(true);
+    try {
+      const res = await window.electronAPI?.scanDriverConflicts?.();
+      if (res?.success) {
+        setConflictReport(res);
+      }
+      return res || null;
+    } catch {
+      return null;
+    } finally {
+      setIsConflictScanning(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isActive || hasAutoConflictScannedRef.current) return undefined;
+    const timer = setTimeout(() => {
+      hasAutoConflictScannedRef.current = true;
+      void runConflictScan();
+    }, 550);
+    return () => clearTimeout(timer);
+  }, [isActive]);
+
+  const handleOpenConflictResolver = () => {
+    haptic.tick();
+    setConflictModalOpen(true);
+    if (!conflictReport || Date.now() - (conflictReport.scannedAt || 0) > 20000) {
+      void runConflictScan();
+    }
+  };
+
+  const handleResolveConflict = async (issue) => {
+    if (!issue?.fixAction || resolvingConflictId) return;
+    setResolvingConflictId(issue.id);
+    try {
+      const res = await window.electronAPI?.resolveDriverConflict?.(issue.fixAction);
+      if (res?.success) {
+        haptic.success();
+        addLog?.('success', res.message || `Resolved: ${issue.title}`);
+        onNotifyToast?.({
+          uniqueID: `conflict-fix-${issue.id}`,
+          type: 'success',
+          body: res.message || 'Conflict resolved cleanly.'
+        });
+        await runConflictScan();
+        onScan?.();
+      } else {
+        onNotifyToast?.({
+          uniqueID: `conflict-err-${issue.id}`,
+          type: 'warning',
+          body: res?.error || 'Could not resolve this conflict automatically.'
+        });
+      }
+    } catch (err) {
+      onNotifyToast?.({
+        uniqueID: `conflict-err-${issue.id}`,
+        type: 'warning',
+        body: err?.message || 'Driver conflict fix failed.'
+      });
+    } finally {
+      setResolvingConflictId(null);
+    }
+  };
+
+  const conflictCount = conflictReport?.summary?.total || 0;
+  const hasCriticalConflict = (conflictReport?.summary?.critical || 0) > 0;
 
   // Reset search, active filter tab, scroll position, and default selection when leaving/returning to Drivers
   useEffect(() => {
@@ -457,7 +534,7 @@ export const DriversPage = React.memo(function DriversPage({
 
           <div className="flex items-center gap-2">
             {/* Search Input */}
-            <div className="w-60">
+            <div className="w-52">
               <AdaptiveInput
                 value={searchQuery}
                 onChange={(val) => setSearchQuery(val)}
@@ -472,6 +549,31 @@ export const DriversPage = React.memo(function DriversPage({
 
             {isClearWebGL ? (
               <AdaptiveButtonGroup ariaLabel="Driver catalog actions" material="clear" size="sm">
+                <CleanTooltip content={conflictCount > 0 ? `${conflictCount} conflict/clutter item(s) found — click to resolve` : 'Driver & Port Conflict Resolver'} placement="above">
+                  <AdaptiveButtonGroupItem
+                    ariaLabel="Open Driver Conflict Resolver"
+                    active={conflictModalOpen}
+                    onClick={handleOpenConflictResolver}
+                  >
+                    <span className="relative inline-flex items-center justify-center">
+                      <Wrench className={cn(
+                        'w-3.5 h-3.5 stroke-[1.75]',
+                        hasCriticalConflict
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : conflictCount > 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : ''
+                      )} />
+                      {conflictCount > 0 && (
+                        <span className={cn(
+                          'absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-white dark:ring-[#19191b]',
+                          hasCriticalConflict ? 'bg-rose-500' : 'bg-amber-500'
+                        )} />
+                      )}
+                    </span>
+                  </AdaptiveButtonGroupItem>
+                </CleanTooltip>
+                <AdaptiveButtonGroupSeparator />
                 <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
                   <AdaptiveButtonGroupItem
                     ariaLabel="Check driver updates"
@@ -521,6 +623,42 @@ export const DriversPage = React.memo(function DriversPage({
               </AdaptiveButtonGroup>
             ) : (
               <>
+                {/* Driver Conflict Resolver Button */}
+                <CleanTooltip content="Inspect port 5037 locks, PnP driver errors & duplicate INFs" placement="above">
+                  <button
+                    type="button"
+                    onClick={handleOpenConflictResolver}
+                    className={cn(
+                      'h-9 px-3 bg-white dark:bg-[#19191b] border hover:bg-neutral-50 dark:hover:bg-[#232325] active:scale-[0.98] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer',
+                      hasCriticalConflict
+                        ? 'border-rose-500/35 text-rose-700 dark:text-rose-300'
+                        : conflictCount > 0
+                          ? 'border-amber-500/35 text-amber-800 dark:text-amber-300'
+                          : 'border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#ededed]'
+                    )}
+                  >
+                    <Wrench className={cn(
+                      'w-3.5 h-3.5 stroke-[1.75]',
+                      hasCriticalConflict
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : conflictCount > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-neutral-500 dark:text-[#a1a1a6]'
+                    )} />
+                    <span>Conflicts</span>
+                    {conflictCount > 0 && (
+                      <span className={cn(
+                        'px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums leading-none',
+                        hasCriticalConflict
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                      )}>
+                        {conflictCount}
+                      </span>
+                    )}
+                  </button>
+                </CleanTooltip>
+
                 {/* Check GitHub Driver Updates Button */}
                 <CleanTooltip content="Check GitHub manifest for newer driver packs" placement="above">
                   <button
@@ -1014,6 +1152,16 @@ export const DriversPage = React.memo(function DriversPage({
 
         </div>
       </div>
+
+      <DriverConflictModal
+        isOpen={conflictModalOpen}
+        onOpenChange={setConflictModalOpen}
+        report={conflictReport}
+        isScanning={isConflictScanning}
+        resolvingId={resolvingConflictId}
+        onRescan={() => { void runConflictScan(); }}
+        onResolveIssue={handleResolveConflict}
+      />
 
     </div>
   );

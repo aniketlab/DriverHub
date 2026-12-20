@@ -1788,6 +1788,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   onScan={stableCallbacks.onScan}
                   onCheckDriverUpdates={stableCallbacks.onCheckDriverUpdates}
                   onInstallDrivers={stableCallbacks.onInstallDrivers}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
                   isActive={activeTab === 'Drivers'}
                 />
               </Suspense>

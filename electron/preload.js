@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onInstallStep: (callback) => ipcRenderer.on('install-step', (_event, value) => callback(value)),
   removeInstallStepListener: () => ipcRenderer.removeAllListeners('install-step'),
   checkDriverUpdates: () => ipcRenderer.invoke('drivers:check-updates'),
+  scanDriverConflicts: () => ipcRenderer.invoke('drivers:scan-conflicts'),
+  resolveDriverConflict: (action) => ipcRenderer.invoke('drivers:resolve-conflict', action),
   onDriverUpdatesChecked: (callback) => ipcRenderer.on('drivers:updates-checked', (_e, v) => callback(v)),
   removeDriverUpdatesListener: () => ipcRenderer.removeAllListeners('drivers:updates-checked'),
 
@@ -98,6 +100,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   connectWirelessMirror: (target) => ipcRenderer.invoke('mirror:wireless-connect', target),
   disconnectWirelessMirror: (target) => ipcRenderer.invoke('mirror:wireless-disconnect', target),
   setMirrorTransport: (mode) => ipcRenderer.invoke('mirror:set-transport', mode),
+  startWirelessQrPairing: () => ipcRenderer.invoke('mirror:wireless-qr-start'),
+  stopWirelessQrPairing: () => ipcRenderer.invoke('mirror:wireless-qr-stop'),
+  pairWirelessWithCode: (payload) => ipcRenderer.invoke('mirror:wireless-pair-code', payload),
+  onWirelessPairingEvent: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('wireless:pairing-event', fn);
+    return () => ipcRenderer.removeListener('wireless:pairing-event', fn);
+  },
   logMirrorClient: (msg, meta = null) => ipcRenderer.send('mirror:client-log', { msg, meta }),
   onMirrorStateChanged: (callback) => {
     const fn = (_e, val) => callback(val);

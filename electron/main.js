@@ -10,6 +10,12 @@ import { getEffectiveManifest } from './services/driverUpdateService.js';
 import { logMirrorDiag } from './services/mirrorLogger.js';
 import { syncDeviceDatabase } from './services/deviceSyncService.js';
 import { rebootDevice, openAdbShell, openPhoneStorage } from './services/deviceActionService.js';
+import { scanDriverConflicts, resolveDriverConflict } from './services/driverConflictService.js';
+import {
+  startWirelessQrSession,
+  stopWirelessQrSession,
+  pairWirelessWithCode
+} from './services/wirelessPairingService.js';
 import {
   getScrcpyStatus,
   startMirrorSession,
@@ -46,7 +52,8 @@ import {
   installVirtualCamDriver,
   uninstallVirtualCamDriver,
   setWebcamMirrorFlip,
-  setWebcamSleepGuard
+  setWebcamSleepGuard,
+  notifyMirrorTransportUpdated
 } from './services/screenMirrorService.js';
 import {
   getHardwareDiagnostics,
@@ -353,9 +360,9 @@ function triggerMonitorRefreshOnWake() {
   runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: true });
 }
 
-async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = false } = {}) {
+async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = false, forceImmediateDisconnect = false } = {}) {
   const settings = loadSettings();
-  if (!settings.autoDetectDevices) return;
+  if (!settings.autoDetectDevices && !forceImmediateDisconnect) return;
   if (!mainWindow || mainWindow.isDestroyed()) return;
 
   const now = Date.now();
@@ -369,7 +376,8 @@ async function runDeviceMonitorPass({ forcePnp = false, allowColdAdbSpawn = fals
 
   const devices = await checkConnectedDevices({
     allowColdAdbSpawn: allowColdAdbSpawn || forcePnp || Boolean(lastConnectedState),
-    allowPnpFallback: shouldRunPnp
+    allowPnpFallback: shouldRunPnp,
+    forceImmediateDisconnect
   });
   if (devices === null || !mainWindow || mainWindow.isDestroyed()) return;
 
@@ -955,7 +963,7 @@ function setupIpc() {
 
   ipcMain.handle('mirror:wireless-disconnect', async (event, target) => {
     const res = await disconnectWirelessMirror(target, event.sender);
-    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+    await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false, forceImmediateDisconnect: true }).catch(() => {});
     return res;
   });
 
@@ -963,6 +971,42 @@ function setupIpc() {
     const res = await setMirrorTransportPreference(mode, event.sender);
     await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
     return res;
+  });
+
+  // Driver Conflict Resolver & Wireless QR Pairing APIs
+  ipcMain.handle('drivers:scan-conflicts', async () => {
+    return await scanDriverConflicts();
+  });
+
+  ipcMain.handle('drivers:resolve-conflict', async (_event, action) => {
+    const res = await resolveDriverConflict(action);
+    if (res?.success) {
+      await checkDriverStore(null, { forceRefresh: true }).catch(() => {});
+      await runDeviceMonitorPass({ forcePnp: true, allowColdAdbSpawn: false }).catch(() => {});
+    }
+    return res;
+  });
+
+  ipcMain.handle('mirror:wireless-qr-start', async (event) => {
+    return await startWirelessQrSession(event.sender, {
+      onConnected: async () => {
+        await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+        notifyMirrorTransportUpdated(event.sender);
+      }
+    });
+  });
+
+  ipcMain.handle('mirror:wireless-qr-stop', async () => {
+    return stopWirelessQrSession();
+  });
+
+  ipcMain.handle('mirror:wireless-pair-code', async (event, payload) => {
+    return await pairWirelessWithCode(payload, event.sender, {
+      onConnected: async () => {
+        await runDeviceMonitorPass({ forcePnp: false, allowColdAdbSpawn: false }).catch(() => {});
+        notifyMirrorTransportUpdated(event.sender);
+      }
+    });
   });
 
   ipcMain.on('mirror:client-log', (_event, payload) => {
@@ -1048,6 +1092,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', async (event) => {
   isQuitting = true;
+  stopWirelessQrSession();
   setMirrorPowerBlocker(false);
   if (!cleanupBeforeQuitDone && hasMirrorCleanupPending()) {
     event.preventDefault();

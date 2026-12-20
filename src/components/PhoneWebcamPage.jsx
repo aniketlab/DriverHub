@@ -16,7 +16,6 @@ import {
   Pause,
   FolderOpen,
   Wifi,
-  WifiOff,
   Copy,
   Check,
   X,
@@ -28,6 +27,7 @@ import {
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { CleanTooltip } from './CleanTooltip';
+import { WirelessConnectionControl } from './WirelessConnectionControl';
 import {
   AdaptiveButton,
   AdaptiveButtonGroup,
@@ -193,9 +193,6 @@ export function PhoneWebcamPage({
   const [copyShotsToClipboard, setCopyShotsToClipboard] = useState(true);
 
   const [isBusy, setIsBusy] = useState(false);
-  const [isWirelessBusy, setIsWirelessBusy] = useState(false);
-  const [showManualIp, setShowManualIp] = useState(false);
-  const [manualIpInput, setManualIpInput] = useState('');
   const [isCapturing, setIsCapturing] = useState(false);
   const [capturedPreview, setCapturedPreview] = useState(null);
   const [copiedShotFeedback, setCopiedShotFeedback] = useState(false);
@@ -691,8 +688,6 @@ export function PhoneWebcamPage({
       void refreshStatus();
     } else {
       setIsExpandedStage(false);
-      setShowManualIp(false);
-      setManualIpInput('');
       setCopiedShotFeedback(false);
       if (copyFeedbackTimerRef.current) {
         clearTimeout(copyFeedbackTimerRef.current);
@@ -1223,92 +1218,6 @@ export function PhoneWebcamPage({
       }
     } finally {
       setIsVcamBusy(false);
-    }
-  };
-
-  const handleEnableWireless = async () => {
-    if (isWirelessBusy || recStatus?.active) return;
-    haptic.tick();
-    setIsWirelessBusy(true);
-    try {
-      const res = await window.electronAPI?.enableWirelessMirror?.();
-      await refreshStatus();
-      if (res?.success) {
-        const msg = res.restartedMirror
-          ? `Phone Webcam switched to Wi-Fi (${res.ip}:5555) — safe to unplug USB`
-          : `Wireless Wi-Fi ready (${res.ip}:5555) — safe to unplug USB cable`;
-        addLog?.('success', msg);
-        onNotifyToast?.({ uniqueID: 'webcam-wifi-on', type: 'success', body: msg });
-      } else {
-        onNotifyToast?.({
-          uniqueID: 'webcam-wifi-err',
-          type: 'warning',
-          body: res?.error || 'Could not enable Wireless Wi-Fi ADB.'
-        });
-      }
-    } finally {
-      setIsWirelessBusy(false);
-    }
-  };
-
-  const handleConnectWireless = async (targetOverride = null) => {
-    if (isWirelessBusy || recStatus?.active) return;
-    haptic.tick();
-    setIsWirelessBusy(true);
-    try {
-      const target = typeof targetOverride === 'string' && targetOverride.trim()
-        ? targetOverride.trim()
-        : manualIpInput.trim();
-      const res = await window.electronAPI?.connectWirelessMirror?.(target || null);
-      await refreshStatus();
-      if (res?.success) {
-        setShowManualIp(false);
-        setManualIpInput('');
-        addLog?.('success', `Connected to Wireless Wi-Fi ADB (${res.target}).`);
-        onNotifyToast?.({ uniqueID: 'webcam-wifi-on', type: 'success', body: `Wireless Wi-Fi connected (${res.target})` });
-      } else {
-        onNotifyToast?.({
-          uniqueID: 'webcam-wifi-err',
-          type: 'warning',
-          body: res?.error || 'Could not connect to wireless phone IP.'
-        });
-      }
-    } finally {
-      setIsWirelessBusy(false);
-    }
-  };
-
-  const handleDisconnectWireless = async () => {
-    if (isWirelessBusy || recStatus?.active) return;
-    haptic.tick();
-    setIsWirelessBusy(true);
-    try {
-      const res = await window.electronAPI?.disconnectWirelessMirror?.();
-      await refreshStatus();
-      if (res?.success) {
-        onNotifyToast?.({ uniqueID: 'webcam-wifi-off', type: 'info', body: 'Wireless Wi-Fi ADB disconnected' });
-      } else if (res?.error) {
-        onNotifyToast?.({ uniqueID: 'webcam-wifi-err', type: 'warning', body: res.error });
-      }
-    } finally {
-      setIsWirelessBusy(false);
-    }
-  };
-
-  const handleSwitchTransport = async (mode) => {
-    if (isWirelessBusy || recStatus?.active || !mode) return;
-    haptic.tick();
-    setIsWirelessBusy(true);
-    try {
-      const res = await window.electronAPI?.setMirrorTransport?.(mode);
-      await refreshStatus();
-      if (res?.success) {
-        addLog?.('info', `Webcam transport switched to ${mode === 'wifi' ? 'Wi-Fi' : 'USB'}.`);
-      } else if (res?.error) {
-        onNotifyToast?.({ uniqueID: 'webcam-wifi-err', type: 'warning', body: res.error });
-      }
-    } finally {
-      setIsWirelessBusy(false);
     }
   };
 
@@ -1961,129 +1870,24 @@ export function PhoneWebcamPage({
                 </div>
 
                 {/* Connection Row (Independent USB / Wi-Fi Wireless ADB) */}
-                <div className="pb-3 border-b border-black/[0.06] dark:border-white/[0.06] flex flex-col gap-2.5 overflow-visible">
-                  <div className="flex items-center justify-between gap-3 overflow-visible">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-neutral-800 dark:text-[#ededed]">Connection</div>
-                      <div className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5 truncate">
-                        {hasUsbTransport && hasWifiTransport
-                          ? (activeTransport === 'wifi'
-                            ? `Wi-Fi · ${activeWifiIp || 'Ready'} · Safe to unplug USB`
-                            : `USB cable · Wi-Fi ${activeWifiIp || ''} ready`.trim())
-                          : hasWifiTransport
-                            ? `Wi-Fi · ${activeWifiIp || 'Connected'}:5555`
-                            : hasUsbTransport
-                              ? 'USB cable connected'
-                              : savedWireless?.ip
-                                ? `Last phone · ${savedWireless.ip}`
-                                : 'Plug USB or connect via Wi-Fi IP'}
-                      </div>
-                    </div>
-
-                    {hasUsbTransport && !hasWifiTransport && (
-                      <button
-                        type="button"
-                        disabled={isWirelessBusy || webcamControlDisabled}
-                        onClick={() => { void handleEnableWireless(); }}
-                        className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                      >
-                        {isWirelessBusy
-                          ? <Loader2 className="w-3.5 h-3.5 animate-spin text-neutral-500" />
-                          : <Wifi className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#a1a1a6]" />}
-                        <span>Go Wireless</span>
-                      </button>
-                    )}
-
-                    {hasUsbTransport && hasWifiTransport && (
-                      <div className="shrink-0 flex items-center gap-1.5 overflow-visible">
-                        <div className={cn((isWirelessBusy || Boolean(recStatus?.active)) && 'opacity-50 pointer-events-none')}>
-                          <AdaptiveTabs
-                            ariaLabel="Webcam connection transport"
-                            value={activeTransport === 'wifi' ? 'wifi' : 'usb'}
-                            onChange={(val) => { void handleSwitchTransport(val); }}
-                            size="sm"
-                            options={[
-                              { value: 'usb', label: 'USB' },
-                              { value: 'wifi', label: 'Wi-Fi' }
-                            ]}
-                          />
-                        </div>
-                        <CleanTooltip content="Disconnect Wi-Fi ADB" placement="above">
-                          <button
-                            type="button"
-                            aria-label="Disconnect Wi-Fi ADB"
-                            disabled={isWirelessBusy || Boolean(recStatus?.active)}
-                            onClick={() => { void handleDisconnectWireless(); }}
-                            className="w-7 h-7 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45"
-                          >
-                            {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WifiOff className="w-3.5 h-3.5 stroke-[1.75]" />}
-                          </button>
-                        </CleanTooltip>
-                      </div>
-                    )}
-
-                    {!hasUsbTransport && hasWifiTransport && (
-                      <button
-                        type="button"
-                        disabled={isWirelessBusy || Boolean(recStatus?.active)}
-                        onClick={() => { void handleDisconnectWireless(); }}
-                        className="shrink-0 h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                      >
-                        {isWirelessBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WifiOff className="w-3.5 h-3.5 stroke-[1.75] text-neutral-500 dark:text-[#a1a1a6]" />}
-                        <span>Disconnect</span>
-                      </button>
-                    )}
-
-                    {!hasUsbTransport && !hasWifiTransport && (
-                      <div className="shrink-0 flex items-center gap-1.5">
-                        {savedWireless?.ip && (
-                          <button
-                            type="button"
-                            disabled={isWirelessBusy}
-                            onClick={() => { void handleConnectWireless(savedWireless.target || savedWireless.ip); }}
-                            className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-800 dark:text-[#ededed] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                          >
-                            {isWirelessBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3 stroke-[1.75]" />}
-                            <span>Reconnect</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={isWirelessBusy}
-                          onClick={() => setShowManualIp((v) => !v)}
-                          className="h-7 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-[11px] font-medium text-neutral-700 dark:text-[#d4d4d8] cursor-pointer transition-colors"
-                        >
-                          {showManualIp ? 'Hide' : 'Enter IP'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {!hasUsbTransport && !hasWifiTransport && showManualIp && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={manualIpInput}
-                        onChange={(e) => setManualIpInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && manualIpInput.trim()) {
-                            void handleConnectWireless(manualIpInput);
-                          }
-                        }}
-                        placeholder="192.168.1.45 or ip:port"
-                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] focus:outline-none focus:border-emerald-500"
-                      />
-                      <button
-                        type="button"
-                        disabled={!manualIpInput.trim() || isWirelessBusy}
-                        onClick={() => { void handleConnectWireless(manualIpInput); }}
-                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-45"
-                      >
-                        Connect
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <WirelessConnectionControl
+                  hasUsbTransport={hasUsbTransport}
+                  hasWifiTransport={hasWifiTransport}
+                  activeTransport={activeTransport}
+                  activeWifiIp={activeWifiIp}
+                  wifiSerial={webcamStatus.wifiSerial || deviceStatus?.wifiSerial || null}
+                  savedWireless={savedWireless}
+                  disableEnable={webcamControlDisabled}
+                  disableSessionChange={Boolean(recStatus?.active)}
+                  isActive={isActive}
+                  transportAriaLabel="Webcam connection transport"
+                  featureLabel="Phone Webcam"
+                  toastPrefix="webcam"
+                  onRefreshStatus={refreshStatus}
+                  onNotifyToast={onNotifyToast}
+                  addLog={addLog}
+                  className="pb-3"
+                />
 
                 {/* Android 12+ Compatibility Error if unsupported */}
                 {cameraProbe.probed && cameraProbe.error && (

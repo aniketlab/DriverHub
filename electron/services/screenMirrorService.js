@@ -3419,6 +3419,10 @@ async function connectAdbTargetAndVerify(adb, target, attempts = 1, settleMs = 7
   return { ok: false, message: lastMsg };
 }
 
+export function notifyMirrorTransportUpdated(sender = null) {
+  emitMirrorState(sender);
+}
+
 /**
  * Enable `adb tcpip 5555` over USB, detect phone Wi-Fi IP, connect wirelessly, and keep mirroring active.
  */
@@ -3559,31 +3563,54 @@ export async function connectWirelessMirror(targetInput = null, sender = null) {
 }
 
 /**
- * Disconnect wireless ADB endpoint cleanly and revert transport selection to USB/auto.
+ * Disconnect wireless ADB endpoints cleanly (both ip:port and mDNS TLS serials)
+ * while keeping any physical USB connection untouched.
  */
 export async function disconnectWirelessMirror(targetInput = null, sender = null) {
   if (activeSession?.recorder) {
     return { success: false, error: 'Stop the active screen recording before disconnecting Wireless ADB.' };
   }
   const adb = getAdbPath();
-  const statusNow = await queryAuthorizedAdbDevice().catch(() => ({ ok: false }));
-  const target = targetInput ? String(targetInput).trim() : (statusNow.wifiSerial || null);
+  const statusNow = await queryAuthorizedAdbDevice().catch(() => ({ ok: false, parsed: null }));
+  const explicitTarget = targetInput ? String(targetInput).trim() : null;
 
   if (activeSession?.serial && isWirelessSerial(activeSession.serial)) {
     await stopMirrorSession(sender);
   }
 
-  if (target) {
-    await execFilePromise(adb, ['disconnect', target], { timeout: 4000, windowsHide: true }).catch(() => {});
+  const disconnectedTargets = [];
+  if (explicitTarget) {
+    await execFilePromise(adb, ['disconnect', explicitTarget], { timeout: 4000, windowsHide: true }).catch(() => {});
+    disconnectedTargets.push(explicitTarget);
   } else {
-    await execFilePromise(adb, ['disconnect'], { timeout: 4000, windowsHide: true }).catch(() => {});
+    const wirelessEntries = (statusNow.parsed?.entries || []).filter((e) => e.isWireless);
+    const targets = [...new Set(wirelessEntries.map((e) => e.serial).filter(Boolean))];
+    if (statusNow.wifiSerial && !targets.includes(statusNow.wifiSerial)) {
+      targets.push(statusNow.wifiSerial);
+    }
+
+    for (const tgt of targets) {
+      await execFilePromise(adb, ['disconnect', tgt], { timeout: 4000, windowsHide: true }).catch(() => {});
+      disconnectedTargets.push(tgt);
+    }
+
+    // Verify no stale mDNS/duplicate wireless handles remain; `adb disconnect` (no args) closes only TCP/TLS transports
+    const verifyAfter = await execFilePromise(adb, ['devices', '-l'], { timeout: 3000, windowsHide: true }).catch(() => ({ stdout: '' }));
+    const leftoverWireless = parseAdbDevicesOutput(verifyAfter.stdout).entries.some((e) => e.isWireless);
+    if (leftoverWireless || targets.length === 0) {
+      await execFilePromise(adb, ['disconnect'], { timeout: 4000, windowsHide: true }).catch(() => {});
+    }
   }
 
   setPreferredTransport('auto');
-  appendLog(target ? `Disconnected Wireless ADB (${target}).` : 'Disconnected Wireless ADB.');
+  appendLog(
+    disconnectedTargets.length > 0
+      ? `Disconnected Wireless ADB (${disconnectedTargets.join(', ')}).`
+      : 'Disconnected Wireless ADB.'
+  );
   await checkConnectedDevices({ forceImmediateDisconnect: true, allowColdAdbSpawn: false }).catch(() => {});
   emitMirrorState(sender);
-  return { success: true, disconnectedTarget: target };
+  return { success: true, disconnectedTarget: disconnectedTargets[0] || explicitTarget || null, disconnectedTargets };
 }
 
 /**
