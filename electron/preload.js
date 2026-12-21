@@ -179,6 +179,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
   disableDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:disable-debloat', packages),
   restoreDebloatPackages: (packages) => ipcRenderer.invoke('toolbox:restore-debloat', packages),
 
+  // v1.6.0: Emergency Rescue Studio APIs
+  probeEmergencyRescue: (hint) => ipcRenderer.invoke('rescue:probe', hint),
+  launchUsbOtgControl: (options) => ipcRenderer.invoke('rescue:launch-otg', options),
+  stopUsbOtgControl: () => ipcRenderer.invoke('rescue:stop-otg'),
+  remoteUnlockAdbDevice: (payload) => ipcRenderer.invoke('rescue:unlock', payload),
+  pickRescueFolder: () => ipcRenderer.invoke('rescue:pick-folder'),
+  startEmergencyBackup: (payload) => ipcRenderer.invoke('rescue:start-backup', payload),
+  cancelEmergencyBackup: () => ipcRenderer.invoke('rescue:cancel-backup'),
+  onRescueBackupProgress: (callback) => {
+    const fn = (_e, val) => callback(val);
+    ipcRenderer.on('rescue:backup-progress', fn);
+    return () => ipcRenderer.removeListener('rescue:backup-progress', fn);
+  },
+
   // Windows UAC Elevation APIs
   checkAdmin: () => ipcRenderer.invoke('app:check-admin'),
   relaunchAsAdmin: () => ipcRenderer.invoke('app:relaunch-admin'),

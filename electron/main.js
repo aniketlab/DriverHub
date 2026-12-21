@@ -17,6 +17,14 @@ import {
   pairWirelessWithCode
 } from './services/wirelessPairingService.js';
 import {
+  probeEmergencyState,
+  launchUsbOtgControl,
+  stopUsbOtgControl,
+  remoteUnlockAdbDevice,
+  startEmergencyBackup,
+  cancelEmergencyBackup
+} from './services/emergencyRescueService.js';
+import {
   getScrcpyStatus,
   startMirrorSession,
   stopMirrorSession,
@@ -1033,6 +1041,42 @@ function setupIpc() {
   ipcMain.handle('toolbox:restore-debloat', async (event, packages) => {
     return await restoreBloatPackages(packages);
   });
+
+  // v1.6.0: Emergency & Broken-Display Rescue Studio APIs
+  ipcMain.handle('rescue:probe', async (_event, hint) => {
+    return await probeEmergencyState(hint || null);
+  });
+
+  ipcMain.handle('rescue:launch-otg', async (_event, options) => {
+    return await launchUsbOtgControl(options || {});
+  });
+
+  ipcMain.handle('rescue:stop-otg', async () => {
+    return stopUsbOtgControl();
+  });
+
+  ipcMain.handle('rescue:unlock', async (_event, payload) => {
+    return await remoteUnlockAdbDevice(payload || {});
+  });
+
+  ipcMain.handle('rescue:pick-folder', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Choose Emergency Backup Folder',
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (res.canceled || !res.filePaths?.[0]) {
+      return { canceled: true, path: null };
+    }
+    return { canceled: false, path: res.filePaths[0] };
+  });
+
+  ipcMain.handle('rescue:start-backup', async (event, payload) => {
+    return await startEmergencyBackup(payload || {}, event.sender);
+  });
+
+  ipcMain.handle('rescue:cancel-backup', async () => {
+    return cancelEmergencyBackup();
+  });
 }
 
 app.whenReady().then(async () => {
@@ -1093,6 +1137,8 @@ app.whenReady().then(async () => {
 app.on('before-quit', async (event) => {
   isQuitting = true;
   stopWirelessQrSession();
+  stopUsbOtgControl();
+  cancelEmergencyBackup();
   setMirrorPowerBlocker(false);
   if (!cleanupBeforeQuitDone && hasMirrorCleanupPending()) {
     event.preventDefault();

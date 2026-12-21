@@ -1762,6 +1762,8 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     onRebootRecovery={stableCallbacks.onRebootRecovery}
                     onRebootSystem={stableCallbacks.onRebootSystem}
                     onOpenShell={stableCallbacks.onOpenAdbShell}
+                    onNotifyToast={notifyToast}
+                    addLog={addLog}
                     activityLogs={activityLogs}
                     isRefreshing={isScanning}
                     isActive={activeTab === 'Device Monitor'}

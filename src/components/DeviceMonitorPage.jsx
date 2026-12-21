@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { 
   Terminal, 
   ArrowDownToLine, 
@@ -6,6 +6,7 @@ import {
   Database,
   RefreshCw, 
   ShieldCheck, 
+  ShieldHeart,
   Smartphone,
   Laptop,
   FolderOpen
@@ -20,6 +21,10 @@ import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '..
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { useLanguage } from '../utils/i18n.jsx';
 
+const LazyEmergencyRescueModal = lazy(() =>
+  import('./EmergencyRescueModal').then((m) => ({ default: m.EmergencyRescueModal }))
+);
+
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
@@ -33,12 +38,15 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   onRebootRecovery,
   onRebootSystem,
   onOpenShell,
+  onNotifyToast,
+  addLog,
   activityLogs = [],
   isRefreshing = false,
   isActive = false
 }) {
   const { t } = useLanguage();
   const [showUsbGuide, setShowUsbGuide] = useState(false);
+  const [rescueModalOpen, setRescueModalOpen] = useState(false);
   const pageScrollRef = useRef(null);
 
   useEffect(() => {
@@ -135,6 +143,18 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                 <span>{t('dashboard.status.scanning')}</span>
               </div>
             )}
+
+            {/* Emergency & Broken-Display Rescue Button */}
+            <CleanTooltip content="Broken display X-Ray, USB OTG mouse, remote unlock & backup" placement="below">
+              <AdaptiveButton
+                variant="secondary"
+                size="md"
+                onClick={() => setRescueModalOpen(true)}
+                label="Emergency Rescue"
+                icon={<ShieldHeart className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />}
+                className="h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
+              />
+            </CleanTooltip>
 
             {/* Refresh Button */}
             <CleanTooltip content="Refresh live hardware and driver status" placement="below">
@@ -244,6 +264,15 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
                     Unlock the screen
                   </span>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setRescueModalOpen(true)}
+                  className="mt-5 h-8 px-3.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/15 border border-emerald-600/25 text-xs font-medium text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ShieldHeart className="w-3.5 h-3.5" />
+                  <span>Broken Screen / Dead-Phone Rescue</span>
+                </button>
 
               </div>
             ) : (
@@ -1070,6 +1099,19 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
           </div>
         </div>
       </FluidDialog>
+
+      <Suspense fallback={null}>
+        {rescueModalOpen && isActive && (
+          <LazyEmergencyRescueModal
+            isOpen={rescueModalOpen && isActive}
+            onOpenChange={setRescueModalOpen}
+            deviceStatus={deviceStatus}
+            onNavigateToDrivers={onNavigateToDrivers}
+            onNotifyToast={onNotifyToast}
+            addLog={addLog}
+          />
+        )}
+      </Suspense>
     </div>
   );
 });
