@@ -13,6 +13,7 @@ import {
   Terminal,
   ShieldCheck,
   ShieldAlert,
+  ShieldHeart,
   Copy,
   Check,
   AlertTriangle,
@@ -69,6 +70,7 @@ const loadDeviceExplorerPage = () => import('./components/DeviceExplorerPage').t
 const loadScreenMirrorPage = () => import('./components/ScreenMirrorPage').then(m => ({ default: m.ScreenMirrorPage }));
 const loadPhoneWebcamPage = () => import('./components/PhoneWebcamPage').then(m => ({ default: m.PhoneWebcamPage }));
 const loadPowerToolboxPage = () => import('./components/PowerToolboxPage').then(m => ({ default: m.PowerToolboxPage }));
+const loadEmergencyRescuePage = () => import('./components/EmergencyRescuePage').then(m => ({ default: m.EmergencyRescuePage }));
 const loadPlatformToolsPage = () => import('./components/PlatformToolsPage').then(m => ({ default: m.PlatformToolsPage }));
 const loadSettingsPage = () => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage }));
 const loadCommandPalette = () => import('@astryxdesign/core/CommandPalette').then(m => ({ default: m.CommandPalette }));
@@ -79,6 +81,7 @@ const DeviceExplorerPage = lazy(loadDeviceExplorerPage);
 const ScreenMirrorPage = lazy(loadScreenMirrorPage);
 const PhoneWebcamPage = lazy(loadPhoneWebcamPage);
 const PowerToolboxPage = lazy(loadPowerToolboxPage);
+const EmergencyRescuePage = lazy(loadEmergencyRescuePage);
 const PlatformToolsPage = lazy(loadPlatformToolsPage);
 const SettingsPage = lazy(loadSettingsPage);
 const LazyCommandPalette = lazy(loadCommandPalette);
@@ -212,6 +215,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       loadScreenMirrorPage().catch(() => {});
       loadPhoneWebcamPage().catch(() => {});
       loadPowerToolboxPage().catch(() => {});
+      loadEmergencyRescuePage().catch(() => {});
       loadPlatformToolsPage().catch(() => {});
       loadSettingsPage().catch(() => {});
       loadCommandPalette().catch(() => {});
@@ -1442,6 +1446,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
     onThemeChange: (newTheme, event) => actionsRef.current.applyTheme(newTheme, event, false),
     navDrivers: () => setActiveTab('Drivers'),
     navMonitor: () => setActiveTab('Device Monitor'),
+    navRescue: () => setActiveTab('Emergency Rescue'),
     navDashboard: () => setActiveTab('Dashboard')
   }), [setActiveTab]);
 
@@ -1453,6 +1458,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
       { id: 'nav:Screen Mirror', label: 'Go to Screen Mirror', auxiliaryData: { group: 'Navigation', hint: 'scrcpy', aliases: ['mirror', 'scrcpy', 'display', 'cast', 'screen', 'screenshot'] } },
       { id: 'nav:Phone Webcam', label: 'Go to Phone Webcam', auxiliaryData: { group: 'Navigation', hint: 'Camera', aliases: ['webcam', 'camera', 'cam', 'obs', 'zoom', 'meet', 'mic'] } },
       { id: 'nav:Power Toolbox', label: 'Go to Power Toolbox', auxiliaryData: { group: 'Navigation', hint: 'Health & Debloat', aliases: ['toolbox', 'battery', 'health', 'debloat', 'bloatware', 'cycles', 'ram'] } },
+      { id: 'nav:Emergency Rescue', label: 'Go to Emergency Rescue', auxiliaryData: { group: 'Navigation', hint: 'Broken Display', aliases: ['rescue', 'broken', 'dead', 'otg', 'unlock', 'backup', 'xray'] } },
       { id: 'nav:Platform Tools', label: 'Go to Platform Tools', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['adb', 'fastboot', 'terminal', 'shell', 'path'] } },
       { id: 'nav:Device Monitor', label: 'Go to Device Monitor', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['usb', 'diagnostics', 'live', 'phone', 'reboot'] } },
       { id: 'nav:Settings', label: 'Go to Settings', auxiliaryData: { group: 'Navigation', hint: 'Tab', aliases: ['theme', 'language', 'preferences', 'about'] } },
@@ -1671,6 +1677,7 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   <NavItem icon={TvMinimalPlay} label={t('nav.screenMirror', 'Screen Mirror')} active={activeTab === 'Screen Mirror'} onClick={() => setActiveTab('Screen Mirror')} />
                   <NavItem icon={Webcam} label={t('nav.phoneWebcam', 'Phone Webcam')} active={activeTab === 'Phone Webcam'} onClick={() => setActiveTab('Phone Webcam')} />
                   <NavItem icon={Toolbox} label={t('nav.powerToolbox', 'Power Toolbox')} active={activeTab === 'Power Toolbox'} onClick={() => setActiveTab('Power Toolbox')} />
+                  <NavItem icon={ShieldHeart} label={t('nav.emergencyRescue', 'Emergency Rescue')} active={activeTab === 'Emergency Rescue'} onClick={() => setActiveTab('Emergency Rescue')} />
                   <NavItem icon={MonitorSmartphone} label={t('nav.deviceMonitor')} active={activeTab === 'Device Monitor'} onClick={() => setActiveTab('Device Monitor')} />
                   <NavItem icon={Terminal} label={t('nav.platformTools')} active={activeTab === 'Platform Tools'} onClick={() => setActiveTab('Platform Tools')} />
                 </nav>
@@ -1757,13 +1764,12 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                     deviceStatus={deviceStatus}
                     onRefresh={stableCallbacks.onRefreshMonitor}
                     onNavigateToDrivers={stableCallbacks.navDrivers}
+                    onNavigateToRescue={stableCallbacks.navRescue}
                     onOpenPhoneStorage={stableCallbacks.onOpenPhoneStorage}
                     onRebootBootloader={stableCallbacks.onRebootBootloader}
                     onRebootRecovery={stableCallbacks.onRebootRecovery}
                     onRebootSystem={stableCallbacks.onRebootSystem}
                     onOpenShell={stableCallbacks.onOpenAdbShell}
-                    onNotifyToast={notifyToast}
-                    addLog={addLog}
                     activityLogs={activityLogs}
                     isRefreshing={isScanning}
                     isActive={activeTab === 'Device Monitor'}
@@ -1865,6 +1871,23 @@ function App({ theme, setTheme, activeTab, setActiveTab }) {
                   onNotifyToast={notifyToast}
                   addLog={addLog}
                   isActive={activeTab === 'Power Toolbox'}
+                />
+              </Suspense>
+            </div>
+          </ClearGlassScope>
+        )}
+
+        {/* VIEW 2E: Emergency Rescue (Dead-Phone X-Ray, OTG Mouse, Remote Unlock & Media Backup) */}
+        {(visitedTabs.has('Emergency Rescue') || activeTab === 'Emergency Rescue') && (
+          <ClearGlassScope active={activeTab === 'Emergency Rescue'}>
+            <div className={cn("flex-1 h-full min-w-0 flex flex-col", activeTab === 'Emergency Rescue' ? "animate-motion-tab-enter" : "hidden")}>
+              <Suspense fallback={null}>
+                <EmergencyRescuePage
+                  deviceStatus={deviceStatus}
+                  onNavigateToDrivers={stableCallbacks.navDrivers}
+                  onNotifyToast={notifyToast}
+                  addLog={addLog}
+                  isActive={activeTab === 'Emergency Rescue'}
                 />
               </Suspense>
             </div>

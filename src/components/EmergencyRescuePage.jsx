@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldHeart,
   RefreshCw,
@@ -15,9 +15,9 @@ import {
 } from 'pulsoicon-react';
 import clsx from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { FluidDialog } from './FluidMotion';
-import { AdaptiveButton, AdaptiveTabs } from './clear-glass';
+import { AdaptiveButton } from './clear-glass';
 import { haptic } from '../utils/soundEffects';
+import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -31,15 +31,14 @@ const RESCUE_CATEGORIES = [
   { id: 'pictures', label: 'Pictures', pathHint: 'Pictures' }
 ];
 
-export function EmergencyRescueModal({
-  isOpen,
-  onOpenChange,
+export const EmergencyRescuePage = React.memo(function EmergencyRescuePage({
   deviceStatus,
   onNavigateToDrivers,
   onNotifyToast,
-  addLog
+  addLog,
+  isActive = false
 }) {
-  const [activeTab, setActiveTab] = useState('xray'); // 'xray' | 'otg' | 'backup'
+  const pageScrollRef = useRef(null);
   const [probe, setProbe] = useState(null);
   const [isProbing, setIsProbing] = useState(false);
 
@@ -74,7 +73,8 @@ export function EmergencyRescueModal({
   }, [deviceStatus?.brand, deviceStatus?.model, deviceStatus?.usbSpeed]);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
+    resetScrollContainerImmediate(pageScrollRef.current);
+    if (!isActive) return undefined;
     const t = setTimeout(() => {
       void runProbe();
     }, 0);
@@ -85,16 +85,7 @@ export function EmergencyRescueModal({
       clearTimeout(t);
       unsub?.();
     };
-  }, [isOpen, runProbe]);
-
-  const handleClose = useCallback((nextOpen) => {
-    if (!nextOpen) {
-      setUnlockPin('');
-      setUnlockResult(null);
-      setOtgStatus(null);
-    }
-    onOpenChange?.(nextOpen);
-  }, [onOpenChange]);
+  }, [isActive, runProbe]);
 
   const handleLaunchOtg = async (keyboardOnly = false) => {
     if (otgBusy) return;
@@ -198,7 +189,7 @@ export function EmergencyRescueModal({
         cls: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300',
         title: 'ADB Authorized — Black-Screen Shield Active',
         desc: probe?.adb?.isLocked === true
-          ? 'Phone screen appears locked. Use Remote Unlock or start 1-Click Backup directly.'
+          ? 'Phone screen appears locked. Use Remote Screen Unlock or start 1-Click Backup directly.'
           : 'This PC is trusted. Unlock, mirror, or pull Photos/WhatsApp/Docs safely.'
       };
     }
@@ -206,14 +197,14 @@ export function EmergencyRescueModal({
       return {
         cls: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300',
         title: 'Unlocked MTP Storage Active (No ADB Required)',
-        desc: `Windows sees "${probe?.mtp?.deviceName || 'Phone'}" storage. Switch to 1-Click Backup to pull Photos & Media.`
+        desc: `Windows sees "${probe?.mtp?.deviceName || 'Phone'}" storage. Use 1-Click Backup on the right to pull Photos & Media.`
       };
     }
     if (adbUnauthorized) {
       return {
         cls: 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300',
         title: 'USB Debugging ON — RSA Trust Prompt Waiting on Phone',
-        desc: 'Android blocks automatic RSA bypass. If your display is visible with dead touch, use Dead Touch (USB OTG) to click "Allow".'
+        desc: 'Android blocks automatic RSA bypass. If your display is visible with dead touch, launch USB OTG Mouse below to click "Allow".'
       };
     }
     if (fastbootActive) {
@@ -233,213 +224,186 @@ export function EmergencyRescueModal({
       };
     }
     return {
-      cls: 'bg-black/[0.03] dark:bg-white/[0.04] border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#d4d4d8]',
+      cls: 'bg-white/70 dark:bg-[#19191b]/80 border-black/[0.08] dark:border-white/[0.08] text-neutral-700 dark:text-[#d4d4d8]',
       title: 'Waiting for Device Channel (USB / Fastboot / MTP / Modem)',
-      desc: 'Plug in your phone via a data cable. Even with a black or broken screen, Driver Hub inspects every non-ADB channel.'
+      desc: 'Plug in your phone via a data cable. Even with a black or broken screen, Driver Hub inspects every non-ADB channel on demand.'
     };
   };
 
   const banner = getSituationBanner();
 
   return (
-    <FluidDialog
-      isOpen={isOpen}
-      onOpenChange={handleClose}
-      width={630}
-      title="Emergency & Dead-Phone Rescue Studio"
-      subtitle="Low-level board X-Ray, USB OTG dead-touch mouse, remote unlock, and media rescue"
-      startContent={
-        <div className="w-9 h-9 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-          <ShieldHeart className="w-4 h-4 stroke-[1.8]" />
-        </div>
-      }
-      footer={
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[11px] text-neutral-500 dark:text-[#85858b] truncate">
-            Zero telemetry — PIN &amp; files never leave your PC
-          </span>
-          <div className="flex items-center gap-2">
-            <AdaptiveButton
-              variant="secondary"
-              size="sm"
-              disabled={isProbing}
-              onClick={() => {
-                haptic.tick();
-                void runProbe();
-              }}
-              icon={<RefreshCw className={cn('w-3.5 h-3.5 stroke-[1.75]', isProbing && 'animate-spin')} />}
-              label={isProbing ? 'Probing...' : 'Re-scan Channels'}
-              className="h-8 px-3 rounded-lg text-xs"
-            />
-            <AdaptiveButton
-              variant="primary"
-              size="sm"
-              onClick={() => handleClose(false)}
-              label="Done"
-              className="h-8 px-3.5 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-            />
+    <div ref={pageScrollRef} className="flex-1 flex flex-col h-full bg-transparent relative overflow-y-auto overflow-x-hidden no-drag-region p-6 pt-5 select-none min-w-0">
+      <div data-scroll-spring className="max-w-6xl w-full mx-auto flex flex-col gap-4 min-w-0 pb-4">
+
+        {/* TOP HEADER */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <ShieldHeart className="w-5 h-5 stroke-[1.75]" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-[#ededed] leading-tight">
+                Emergency Rescue
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-[#a1a1a6] mt-0.5 truncate">
+                Dead-phone hardware X-Ray, USB OTG dead-touch mouse, remote unlock &amp; 1-click backup
+              </p>
+            </div>
           </div>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-3.5">
-        <div className="flex justify-center">
-          <AdaptiveTabs
-            ariaLabel="Emergency rescue mode"
-            size="sm"
-            value={activeTab}
-            onChange={(val) => {
-              if (val !== activeTab) haptic.tab();
-              setActiveTab(val);
+
+          <AdaptiveButton
+            variant="secondary"
+            size="md"
+            disabled={isProbing}
+            onClick={() => {
+              haptic.tick();
+              void runProbe();
             }}
-            options={[
-              { value: 'xray', label: 'X-Ray & Shield' },
-              { value: 'otg', label: 'Dead Touch & Unlock' },
-              { value: 'backup', label: '1-Click Backup' }
-            ]}
+            label={isProbing ? 'Probing...' : 'Re-scan Channels'}
+            icon={<RefreshCw className={cn('w-3.5 h-3.5 stroke-[1.75]', isProbing && 'animate-spin text-emerald-600 dark:text-emerald-400')} />}
+            className="h-9 px-3.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs shrink-0"
           />
         </div>
 
-        {/* Situation Detection Banner */}
-        <div className={cn('rounded-xl border px-3.5 py-2.5 text-xs', banner.cls)}>
+        {/* LIVE CHANNEL SITUATION BANNER */}
+        <div className={cn('dh-surface-card rounded-xl border px-4 py-3 text-xs transition-colors', banner.cls)}>
           <div className="font-semibold flex items-center gap-2">
             {isProbing && !probe ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             ) : (
-              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <Smartphone className="w-4 h-4 shrink-0" />
             )}
             <span>{banner.title}</span>
           </div>
-          <p className="text-[11px] opacity-90 mt-1 leading-relaxed">{banner.desc}</p>
+          <p className="text-[11.5px] opacity-90 mt-1 leading-relaxed">{banner.desc}</p>
         </div>
 
-        {activeTab === 'xray' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Card 1: Blackout Shield (ADB RSA Key Audit) */}
-            <div className="rounded-xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Blackout Shield (ADB Key)</span>
-                {adbAuthorized ? (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Ready</span>
-                ) : adbUnauthorized ? (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300">Trust Pending</span>
-                ) : (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.07] text-neutral-500">Idle</span>
-                )}
-              </div>
-              <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                {adbAuthorized ? 'PC Key Permanently Trusted' : adbUnauthorized ? 'RSA Prompt Unconfirmed' : 'ADB Not Attached'}
-              </div>
-              <div className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] truncate">
-                {probe?.adb?.rsaKey?.exists ? `RSA ${probe.adb.rsaKey.fingerprint}` : 'No ~/.android/adbkey.pub yet'}
-              </div>
-            </div>
+        {/* 2-COLUMN BENTO WORKSPACE */}
+        <div className="grid grid-cols-12 gap-4 items-start min-w-0">
 
-            {/* Card 2: Fastboot Live Voltage & Bootloader */}
-            <div className="rounded-xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Fastboot Hardware Probe</span>
-                <Cpu className="w-3.5 h-3.5 text-neutral-400" />
-              </div>
-              {fastbootActive ? (
-                <>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                    {probe.fastboot.product || 'Fastboot'} · Slot {probe.fastboot.slot || '?'}
-                  </div>
-                  <div className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] truncate">
-                    Battery: {probe.fastboot.batteryVoltage || 'Reported'} · Lock: {probe.fastboot.unlocked === 'yes' ? 'Unlocked' : 'Locked'}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">Not in Fastboot</div>
-                  <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">Hold Power + Vol Down on black screen to read battery mV &amp; lock</div>
-                </>
-              )}
-            </div>
+          {/* LEFT COLUMN: X-RAY + OTG + REMOTE UNLOCK */}
+          <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 min-w-0">
 
-            {/* Card 3: Samsung AT Modem & Low-Level COM Ports */}
-            <div className="rounded-xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Modem AT / Service COM</span>
-                <Usb className="w-3.5 h-3.5 text-neutral-400" />
-              </div>
-              {samsungAt ? (
-                <>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                    {samsungAt.model || 'Samsung Galaxy'} ({samsungAt.port})
-                  </div>
-                  <div className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] truncate">
-                    {samsungAt.firmware || 'AT Firmware Read'} {samsungAt.country ? `· ${samsungAt.country}` : ''}
-                  </div>
-                </>
-              ) : comPorts.length > 0 ? (
-                <>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
-                    {comPorts[0].name}
-                  </div>
-                  <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">
-                    {comPorts[0].errorCode ? `Driver Code ${comPorts[0].errorCode}` : 'Port enumerated cleanly'}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">No Flash/Modem Ports</div>
-                  <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">Reads Samsung Modem AT &amp; detects EDL 9008 / MTK VCOM</div>
-                </>
-              )}
-            </div>
-
-            {/* Card 4: MTP Storage + HDMI Alt-Mode */}
-            <div className="rounded-xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">MTP &amp; HDMI Alt-Mode</span>
-                <FolderOpen className="w-3.5 h-3.5 text-neutral-400" />
-              </div>
-              <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
-                {mtpAvailable ? `MTP Open (${probe.mtp.accessibleFolders?.length || 0} folders)` : 'MTP Locked / Closed'}
-              </div>
-              <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
-                {probe?.hdmiHint || 'USB-C HDMI works on USB 3.x flagships'}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'otg' && (
-          <div className="flex flex-col gap-3">
-            {/* Section A: USB HID OTG Mode (No ADB Required) */}
-            <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] flex items-center gap-2">
-                    <span>USB HID Mouse &amp; Keyboard (No ADB Needed)</span>
-                    <span
-                      className={cn(
-                        'text-[10px] font-medium px-1.5 py-0.5 rounded border',
-                        usbdkReady
-                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                          : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
-                      )}
-                    >
-                      {usbdkReady ? 'UsbDk Ready' : 'UsbDk Missing'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] mt-1 leading-relaxed">
-                    When touch is dead but the display is visible, your PC mouse and keyboard control the phone via OTG (`scrcpy --otg`) so you can unlock PIN and tap &quot;Allow USB Debugging&quot;.
-                  </p>
+            {/* 4-Channel X-Ray Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Blackout Shield */}
+              <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-3.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Blackout Shield (ADB Key)</span>
+                  {adbAuthorized ? (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Ready</span>
+                  ) : adbUnauthorized ? (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300">Trust Pending</span>
+                  ) : (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.07] text-neutral-500">Idle</span>
+                  )}
+                </div>
+                <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                  {adbAuthorized ? 'PC Key Permanently Trusted' : adbUnauthorized ? 'RSA Prompt Unconfirmed' : 'ADB Not Attached'}
+                </div>
+                <div className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b] truncate">
+                  {probe?.adb?.rsaKey?.exists ? `RSA ${probe.adb.rsaKey.fingerprint}` : 'No ~/.android/adbkey.pub yet'}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Fastboot Probe */}
+              <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-3.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Fastboot Hardware Probe</span>
+                  <Cpu className="w-3.5 h-3.5 text-neutral-400" />
+                </div>
+                {fastbootActive ? (
+                  <>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                      {probe.fastboot.product || 'Fastboot'} · Slot {probe.fastboot.slot || '?'}
+                    </div>
+                    <div className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] truncate">
+                      Battery: {probe.fastboot.batteryVoltage || 'Reported'} · Lock: {probe.fastboot.unlocked === 'yes' ? 'Unlocked' : 'Locked'}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">Not in Fastboot</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">Hold Power + Vol Down on black screen to read battery mV &amp; lock</div>
+                  </>
+                )}
+              </div>
+
+              {/* Samsung AT Modem / COM Ports */}
+              <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-3.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">Modem AT / Service COM</span>
+                  <Usb className="w-3.5 h-3.5 text-neutral-400" />
+                </div>
+                {samsungAt ? (
+                  <>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                      {samsungAt.model || 'Samsung Galaxy'} ({samsungAt.port})
+                    </div>
+                    <div className="text-[11px] text-neutral-600 dark:text-[#a1a1a6] truncate">
+                      {samsungAt.firmware || 'AT Firmware Read'} {samsungAt.country ? `· ${samsungAt.country}` : ''}
+                    </div>
+                  </>
+                ) : comPorts.length > 0 ? (
+                  <>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] truncate">
+                      {comPorts[0].name}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">
+                      {comPorts[0].errorCode ? `Driver Code ${comPorts[0].errorCode}` : 'Port enumerated cleanly'}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">No Flash/Modem Ports</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-[#85858b]">Reads Samsung Modem AT &amp; detects EDL 9008 / MTK VCOM</div>
+                  </>
+                )}
+              </div>
+
+              {/* MTP & HDMI Alt-Mode */}
+              <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-3.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-neutral-500 dark:text-[#85858b]">MTP &amp; HDMI Alt-Mode</span>
+                  <FolderOpen className="w-3.5 h-3.5 text-neutral-400" />
+                </div>
+                <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                  {mtpAvailable ? `MTP Open (${probe.mtp.accessibleFolders?.length || 0} folders)` : 'MTP Locked / Closed'}
+                </div>
+                <div className="text-[11px] text-neutral-500 dark:text-[#85858b] leading-snug">
+                  {probe?.hdmiHint || 'USB-C HDMI works on USB 3.x flagships'}
+                </div>
+              </div>
+            </div>
+
+            {/* Dead-Touch USB OTG HID Controller */}
+            <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-neutral-900 dark:text-[#ededed]">
+                  Dead Touch? USB HID Mouse &amp; Keyboard (No ADB Needed)
+                </span>
+                <span
+                  className={cn(
+                    'text-[10.5px] font-medium px-2 py-0.5 rounded border shrink-0',
+                    usbdkReady
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
+                  )}
+                >
+                  {usbdkReady ? 'UsbDk Ready' : 'UsbDk Missing'}
+                </span>
+              </div>
+              <p className="text-[11.5px] text-neutral-600 dark:text-[#a1a1a6] leading-relaxed">
+                When touch is broken but display is visible, turn your PC mouse/keyboard into a physical USB OTG mouse (`scrcpy --otg`) to enter PIN or tap &quot;Allow USB Debugging&quot;.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 {!usbdkReady ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      handleClose(false);
-                      onNavigateToDrivers?.();
-                    }}
-                    className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    onClick={() => onNavigateToDrivers?.()}
+                    className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Install UsbDk in Drivers Tab</span>
@@ -471,7 +435,7 @@ export function EmergencyRescueModal({
               {otgStatus && (
                 <div
                   className={cn(
-                    'rounded-lg px-2.5 py-2 text-[11px] border leading-snug',
+                    'rounded-lg px-3 py-2 text-[11.5px] border leading-snug',
                     otgStatus.success
                       ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
                       : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
@@ -482,8 +446,8 @@ export function EmergencyRescueModal({
               )}
             </div>
 
-            {/* Section B: Remote PIN Unlock (When ADB already Trusted / Authorized) */}
-            <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] p-3.5 flex flex-col gap-2">
+            {/* Remote Screen Unlock */}
+            <div className="dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-4 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-semibold text-neutral-900 dark:text-[#ededed] flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -494,7 +458,7 @@ export function EmergencyRescueModal({
                 )}
               </div>
               <p className="text-[11px] text-neutral-500 dark:text-[#85858b]">
-                Wakes a black screen, swipes lockscreen, enters your PIN/password, and unlocks without saving or logging your PIN.
+                Wakes black display, swipes lockscreen, and enters PIN/password locally (never saved or logged).
               </p>
 
               <div className="flex items-center gap-2">
@@ -509,14 +473,14 @@ export function EmergencyRescueModal({
                       void handleRemoteUnlock();
                     }
                   }}
-                  placeholder={adbAuthorized ? 'Enter phone PIN or password...' : 'Connect an ADB-authorized device first'}
-                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.1] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] focus:outline-none focus:border-emerald-500 disabled:opacity-50"
+                  placeholder={adbAuthorized ? 'Enter phone PIN or password...' : 'Connect an ADB-authorized phone first'}
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#121214] border border-black/[0.1] dark:border-white/[0.1] text-xs font-mono text-neutral-900 dark:text-[#ededed] focus:outline-none focus:border-emerald-500 disabled:opacity-50"
                 />
                 <button
                   type="button"
                   disabled={!adbAuthorized || !unlockPin || unlockBusy}
                   onClick={() => { void handleRemoteUnlock(); }}
-                  className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-45 shrink-0 inline-flex items-center gap-1.5"
+                  className="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-45 shrink-0 inline-flex items-center gap-1.5"
                 >
                   {unlockBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Unlock Phone'}
                 </button>
@@ -536,23 +500,27 @@ export function EmergencyRescueModal({
               )}
             </div>
           </div>
-        )}
 
-        {activeTab === 'backup' && (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-neutral-900 dark:text-[#ededed]">
-                Transfer Mode:{' '}
-                <span className={cn(adbAuthorized || mtpAvailable ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}>
-                  {adbAuthorized ? 'ADB High-Speed Pull' : mtpAvailable ? 'Windows MTP (No ADB)' : 'No Unlocked Storage Active'}
-                </span>
-              </span>
-              <span className="text-[11px] text-neutral-500 dark:text-[#85858b]">
+          {/* RIGHT COLUMN: 1-CLICK EMERGENCY BACKUP */}
+          <div className="col-span-12 lg:col-span-5 dh-surface-card rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] p-4 flex flex-col gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-neutral-900 dark:text-[#ededed]">
+                  1-Click Media Rescue
+                </h3>
+                <p className="text-[11px] text-neutral-500 dark:text-[#85858b] mt-0.5">
+                  Channel:{' '}
+                  <span className={cn('font-medium', adbAuthorized || mtpAvailable ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}>
+                    {adbAuthorized ? 'ADB High-Speed Pull' : mtpAvailable ? 'Windows MTP (No ADB)' : 'Waiting for unlocked channel'}
+                  </span>
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-neutral-500 dark:text-[#85858b]">
                 {selectedCats.size} selected
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="flex flex-col gap-2">
               {RESCUE_CATEGORIES.map((cat) => {
                 const checked = selectedCats.has(cat.id);
                 const meta = probe?.adb?.categories?.[cat.id];
@@ -566,7 +534,7 @@ export function EmergencyRescueModal({
                       'text-left rounded-xl p-2.5 border transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2',
                       checked
                         ? 'bg-emerald-500/[0.08] border-emerald-500/35 text-neutral-900 dark:text-[#ededed]'
-                        : 'bg-black/[0.02] dark:bg-white/[0.03] border-black/[0.07] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6]'
+                        : 'bg-[#fafafa] dark:bg-[#121214] border-black/[0.07] dark:border-white/[0.08] text-neutral-600 dark:text-[#a1a1a6]'
                     )}
                   >
                     <div className="min-w-0">
@@ -590,18 +558,18 @@ export function EmergencyRescueModal({
               })}
             </div>
 
-            {/* Destination folder picker */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.07] dark:border-white/[0.08] flex items-center text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate">
-                {backupDest || 'Destination: Desktop\\DriverHub-Rescue-<timestamp>'}
+            {/* Destination picker */}
+            <div className="flex items-center gap-2 pt-1">
+              <div className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#f4f4f5] dark:bg-[#121214] border border-black/[0.07] dark:border-white/[0.08] flex items-center text-[11px] font-mono text-neutral-600 dark:text-[#a1a1a6] truncate">
+                {backupDest || 'Desktop\\DriverHub-Rescue-<time>'}
               </div>
               <button
                 type="button"
                 disabled={backupBusy}
                 onClick={() => { void handleChooseDest(); }}
-                className="h-8 px-3 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-neutral-700 dark:text-[#ededed] cursor-pointer disabled:opacity-45 shrink-0"
+                className="h-8 px-2.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/75 dark:bg-[#232325] dark:hover:bg-[#2c2c30] border border-black/[0.08] dark:border-white/[0.08] text-xs font-medium text-neutral-700 dark:text-[#ededed] cursor-pointer disabled:opacity-45 shrink-0"
               >
-                Choose Folder
+                Folder
               </button>
             </div>
 
@@ -639,36 +607,38 @@ export function EmergencyRescueModal({
                     onClick={() => window.electronAPI?.openFolder?.(lastBackupOutput.outputDir)}
                     className="shrink-0 text-[11px] font-medium underline cursor-pointer"
                   >
-                    Open Folder
+                    Open
                   </button>
                 )}
               </div>
             )}
 
-            <div className="flex items-center gap-2">
-              {backupBusy ? (
-                <button
-                  type="button"
-                  onClick={() => window.electronAPI?.cancelEmergencyBackup?.()}
-                  className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium cursor-pointer"
-                >
-                  Cancel Backup
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={(!adbAuthorized && !mtpAvailable) || selectedCats.size === 0}
-                  onClick={() => { void handleStartBackup(); }}
-                  className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Rescue Selected Folders</span>
-                </button>
-              )}
-            </div>
+            {backupBusy ? (
+              <button
+                type="button"
+                onClick={() => window.electronAPI?.cancelEmergencyBackup?.()}
+                className="w-full h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium cursor-pointer"
+              >
+                Cancel Backup
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={(!adbAuthorized && !mtpAvailable) || selectedCats.size === 0}
+                onClick={() => { void handleStartBackup(); }}
+                className="w-full h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Rescue Selected Folders</span>
+              </button>
+            )}
+
+            <p className="text-[10.5px] text-neutral-500 dark:text-[#85858b] text-center">
+              Zero telemetry — PIN &amp; files never leave your PC
+            </p>
           </div>
-        )}
+        </div>
       </div>
-    </FluidDialog>
+    </div>
   );
-}
+});

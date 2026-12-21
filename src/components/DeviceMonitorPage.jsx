@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Terminal, 
   ArrowDownToLine, 
@@ -21,10 +21,6 @@ import { DROPLET_SPRING, GLASS_EXIT, getCoupledDisplacementTransition } from '..
 import { resetScrollContainerImmediate } from '../utils/originScrollEngine';
 import { useLanguage } from '../utils/i18n.jsx';
 
-const LazyEmergencyRescueModal = lazy(() =>
-  import('./EmergencyRescueModal').then((m) => ({ default: m.EmergencyRescueModal }))
-);
-
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
@@ -33,20 +29,18 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
   deviceStatus,
   onRefresh,
   onNavigateToDrivers,
+  onNavigateToRescue,
   onOpenPhoneStorage,
   onRebootBootloader,
   onRebootRecovery,
   onRebootSystem,
   onOpenShell,
-  onNotifyToast,
-  addLog,
   activityLogs = [],
   isRefreshing = false,
   isActive = false
 }) {
   const { t } = useLanguage();
   const [showUsbGuide, setShowUsbGuide] = useState(false);
-  const [rescueModalOpen, setRescueModalOpen] = useState(false);
   const pageScrollRef = useRef(null);
 
   useEffect(() => {
@@ -149,7 +143,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
               <AdaptiveButton
                 variant="secondary"
                 size="md"
-                onClick={() => setRescueModalOpen(true)}
+                onClick={() => onNavigateToRescue?.()}
                 label="Emergency Rescue"
                 icon={<ShieldHeart className="w-3.5 h-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />}
                 className="h-9 px-3 rounded-lg bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:bg-neutral-50 dark:hover:bg-[#232325] text-neutral-700 dark:text-[#ededed] text-xs"
@@ -267,7 +261,7 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
 
                 <button
                   type="button"
-                  onClick={() => setRescueModalOpen(true)}
+                  onClick={() => onNavigateToRescue?.()}
                   className="mt-5 h-8 px-3.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/15 border border-emerald-600/25 text-xs font-medium text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <ShieldHeart className="w-3.5 h-3.5" />
@@ -1099,19 +1093,6 @@ export const DeviceMonitorPage = React.memo(function DeviceMonitorPage({
           </div>
         </div>
       </FluidDialog>
-
-      <Suspense fallback={null}>
-        {rescueModalOpen && isActive && (
-          <LazyEmergencyRescueModal
-            isOpen={rescueModalOpen && isActive}
-            onOpenChange={setRescueModalOpen}
-            deviceStatus={deviceStatus}
-            onNavigateToDrivers={onNavigateToDrivers}
-            onNotifyToast={onNotifyToast}
-            addLog={addLog}
-          />
-        )}
-      </Suspense>
     </div>
   );
 });
