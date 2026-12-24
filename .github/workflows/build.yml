@@ -40,6 +40,46 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Upload Unsigned Windows Executables
+        if: github.event_name != 'pull_request'
+        id: upload-unsigned-executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: Driver-Hub-Windows-Unsigned
+          path: dist-electron/*.exe
+          retention-days: 1
+
+      - name: Submit Signing Request to SignPath
+        if: github.event_name != 'pull_request'
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: '870526aa-b616-4c19-a3ab-68196d84c524'
+          project-slug: 'DriverHub'
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned-executables.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist-electron-signed
+
+      - name: Stage Signed Binaries & Verify Signatures
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem dist-electron-signed -Recurse -Filter '*.exe'
+          if (-not $signed -or $signed.Count -eq 0) {
+            throw "No signed .exe files returned from SignPath."
+          }
+          foreach ($file in $signed) {
+            $dest = Join-Path "dist-electron" $file.Name
+            Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
+            $sig = Get-AuthenticodeSignature -FilePath $dest
+            Write-Output "$($file.Name): $($sig.Status) | Subject=$($sig.SignerCertificate.Subject) | Thumbprint=$($sig.SignerCertificate.Thumbprint)"
+            if ($sig.Status -eq 'NotSigned' -or -not $sig.SignerCertificate) {
+              throw "Signature missing on $($file.Name)!"
+            }
+          }
+
       - name: Generate SHA-256 Checksums
         shell: pwsh
         run: |
@@ -54,7 +94,6 @@ jobs:
           name: Driver-Hub-Windows-Dist
           path: |
             dist-electron/*.exe
-            dist-electron/*.blockmap
             dist-electron/SHA256SUMS.txt
           if-no-files-found: warn
 
@@ -64,7 +103,6 @@ jobs:
         with:
           files: |
             dist-electron/*.exe
-            dist-electron/*.blockmap
             dist-electron/SHA256SUMS.txt
           generate_release_notes: true
           draft: false
